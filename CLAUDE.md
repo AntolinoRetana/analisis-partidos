@@ -68,7 +68,8 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 - Ajuste por fuerza del rival: todos los equipos se calculan juntos, así marcar o recibir contra un rival fuerte
   pesa distinto que contra uno débil.
 - Más peso a partidos recientes (decaimiento por tiempo) y refuerzo extra a los últimos 5 de cada equipo
-  (de cualquier condición). La fuerza del refuerzo se fija con las temporadas de estudio; puede quedar en ×1.
+  (de cualquier condición). La fuerza del refuerzo se fija con las temporadas de estudio. En la calibración del
+  2026-12-02 todo refuerzo (×1.25 a ×3) empeoró el pronóstico: quedó en ×1, pendiente de que el usuario lo confirme.
 - Acercar a la media cuando hay pocos partidos (equipos ascendidos, inicio de temporada).
 - Corrección Dixon-Coles para los marcadores bajos (0-0, 1-0, 0-1, 1-1).
 - Matriz de marcadores → 1X2, doble oportunidad, más/menos 1.5/2.5/3.5, ambos marcan, goles por equipo,
@@ -183,7 +184,10 @@ aporta su propio modelo.
 ## Fase 2: plan aprobado (2026-12-02)
 
 Decisiones:
-- Proteger los exámenes: en la Fase 2 todo se ajusta solo con 2022/23 y 2023/24. No mirar 2024/25 ni 2025/26.
+- Proteger los exámenes: todos los parámetros del modelo (ρ de Dixon-Coles, vida media, refuerzo de los últimos 5,
+  acercar a la media, ascendidos) se ajustan solo con 2022/23 y 2023/24, pronosticando cada partido solo con
+  partidos anteriores. 2024/25 y 2025/26 nunca se usan para ajustar. Usar 2025/26 como datos para pronosticar
+  2026/27 sí está bien. 2021/22 se importa solo como historia previa para los primeros partidos de 2022/23.
 - xG: opción A (segunda lectura, fuera de la probabilidad oficial).
 - Goleadores de LaLiga y Premier desde football-data.org.
 - Consultas autorizadas a API-Football, una sola vez: copas europeas 2022-2024 (9; la Champions 2024 ya está

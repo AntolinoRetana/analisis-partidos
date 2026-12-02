@@ -43,6 +43,8 @@ docker compose exec app php artisan admin:crear CORREO
 | Correos de prueba (Mailpit) | http://localhost:8025 |
 | Pruebas | `docker compose exec app php artisan test` |
 | Plan y consumo de la API | `docker compose exec app php artisan api:estado` |
+| Calcular un partido de liga | `docker compose exec app php artisan modelo:partido "Real Madrid" Alaves --fecha=2026-11-28` |
+| Recalibrar parámetros (solo temporadas de estudio, ~10 min) | `docker compose exec app php artisan modelo:calibrar` |
 | Pasar lo ya descargado a las tablas | `docker compose exec app php artisan datos:reaplicar` |
 | Corregir nombres de equipos | http://localhost:8080/admin/equipos |
 | Recompilar estilos | `docker compose run --rm node npm run build` |

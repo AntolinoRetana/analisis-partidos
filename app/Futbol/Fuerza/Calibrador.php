@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Futbol\Fuerza;
+
+use InvalidArgumentException;
+
+// Prueba unos parámetros simulando el día a día: cada partido se pronostica solo con los anteriores
+final class Calibrador
+{
+    private const DIA = 86400;
+
+    public function __construct(private readonly AjusteDeFuerzas $ajuste) {}
+
+    // $ligas: [nombre => PartidoJugado[] ordenados por fecha, todos anteriores a los exámenes]
+    // Devuelve, por liga, los pronósticos: [[goles esperados local, visita, goles reales local, visita], ...]
+    public function pronosticar(array $ligas, Parametros $p, array $estudio): array
+    {
+        $this->revisarEstudio($estudio);
+        $salida = [];
+
+        foreach ($ligas as $nombre => $partidos) {
+            $porTemporada = [];
+
+            foreach ($partidos as $x) {
+                $porTemporada[$x->temporada][$x->local] = true;
+                $porTemporada[$x->temporada][$x->visita] = true;
+            }
+
+            // Agrupar por día: los partidos de un mismo día se pronostican con lo jugado hasta el día anterior
+            $dias = [];
+
+            foreach ($partidos as $x) {
+                if (in_array($x->temporada, $estudio, true)) {
+                    $dias[intdiv($x->fecha, self::DIA)][] = $x;
+                }
+            }
+
+            $fuerzas = null;
+            $salida[$nombre] = [];
+
+            foreach ($dias as $dia => $delDia) {
+                $temporada = $delDia[0]->temporada;
+                $ascendidos = HistorialDeLiga::ascendidos(
+                    array_keys($porTemporada[$temporada] ?? []),
+                    array_keys($porTemporada[$temporada - 1] ?? []),
+                );
+                $fuerzas = $this->ajuste->ajustar($partidos, $dia * self::DIA, $p, $ascendidos, $fuerzas);
+
+                foreach ($delDia as $x) {
+                    [$l, $v] = $fuerzas->golesEsperados($x->local, $x->visita);
+                    $salida[$nombre][] = [$l, $v, $x->golesLocal, $x->golesVisita];
+                }
+            }
+        }
+
+        return $salida;
+    }
+
+    // Puntaje: promedio del logaritmo de la probabilidad que se dio al marcador real (más alto es mejor).
+    // Se calcula para varios rho a la vez, porque rho no cambia las fuerzas.
+    public static function puntajes(array $pronosticos, array $rhos): array
+    {
+        $resultado = [];
+
+        foreach ($rhos as $rho) {
+            $suma = 0.0;
+            $n = 0;
+
+            foreach ($pronosticos as [$l, $v, $gl, $gv]) {
+                $suma += self::logProbabilidad($l, $v, $gl, $gv, $rho);
+                $n++;
+            }
+
+            $resultado[(string) $rho] = $n ? $suma / $n : NAN;
+        }
+
+        return $resultado;
+    }
+
+    public static function logProbabilidad(float $l, float $v, int $gl, int $gv, float $rho): float
+    {
+        $correccion = match (true) {
+            $gl === 0 && $gv === 0 => 1 - $l * $v * $rho,
+            $gl === 0 && $gv === 1 => 1 + $l * $rho,
+            $gl === 1 && $gv === 0 => 1 + $v * $rho,
+            $gl === 1 && $gv === 1 => 1 - $rho,
+            default => 1.0,
+        };
+
+        if ($correccion <= 0) {
+            return -INF;
+        }
+
+        return self::logPoisson($l, $gl) + self::logPoisson($v, $gv) + log($correccion);
+    }
+
+    private static function logPoisson(float $lambda, int $k): float
+    {
+        $logFactorial = 0.0;
+
+        for ($i = 2; $i <= $k; $i++) {
+            $logFactorial += log($i);
+        }
+
+        return -$lambda + $k * log($lambda) - $logFactorial;
+    }
+
+    // Nunca se calibra con temporadas de examen
+    private function revisarEstudio(array $estudio): void
+    {
+        if (array_diff($estudio, config('modelo.estudio')) !== []) {
+            throw new InvalidArgumentException('Solo se puede calibrar con las temporadas de estudio.');
+        }
+    }
+}

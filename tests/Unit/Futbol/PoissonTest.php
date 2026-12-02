@@ -80,6 +80,7 @@ it('aplica Dixon-Coles solo a 0-0, 1-0, 0-1 y 1-1', function () {
         ->and($con->probabilidad(2, 1))->toEqualWithDelta($sin->probabilidad(2, 1), 1e-12);
 });
 
+// Números del ejemplo explicado al usuario; no son parámetros del modelo
 it('reproduce el ejemplo Real Madrid vs Alavés', function () {
     $m = mercados(2.66, 0.72, -0.05);
     $top = $m->marcadoresMasProbables();

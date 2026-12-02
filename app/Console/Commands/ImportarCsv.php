@@ -9,10 +9,10 @@ use RuntimeException;
 
 class ImportarCsv extends Command
 {
-    // La primera temporada que se guarda
-    private const DESDE = 2022;
+    // La primera temporada que se guarda. 2021/22 es solo historia previa para pronosticar 2022/23.
+    private const DESDE = 2021;
 
-    protected $signature = 'csv:importar {--todas : Todas las temporadas desde 2022, no solo la actual}';
+    protected $signature = 'csv:importar {--todas : Todas las temporadas desde 2021, no solo la actual}';
 
     protected $description = 'Importa los CSV de football-data.co.uk de las ligas activas';
 
