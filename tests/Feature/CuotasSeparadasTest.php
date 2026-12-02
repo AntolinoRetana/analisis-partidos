@@ -20,3 +20,14 @@ it('no deja llegar a las cuotas desde los modelos que usa el motor', function ()
         }
     }
 });
+
+it('solo deja tocar las cuotas al importador y a su modelo', function () {
+    $conCuotas = collect(File::allFiles(app_path()))
+        ->filter(fn ($archivo) => $archivo->getExtension() === 'php'
+            && preg_match('/OddsReference|odds_reference/', $archivo->getContents()))
+        ->map(fn ($archivo) => $archivo->getFilename())
+        ->sort()->values()->all();
+
+    // Para agregar la pantalla que muestra la cuota, sumarla aquí a propósito
+    expect($conCuotas)->toBe(['ImportadorDeTemporada.php', 'OddsReference.php']);
+});

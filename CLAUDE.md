@@ -173,6 +173,19 @@ aporta su propio modelo.
 
 Todo lo que se deje para después se anota aquí, en la sección de su fase.
 
+### Pendientes para cerrar la Fase 1
+
+**Paso 16**
+
+1. El sistema debe funcionar bien con el plan gratis de API-Football y quedar listo para Pro: con solo cambiar el plan
+   y el límite en `.env`, Champions, Europa League y Conference se completan (córners, faltas, tarjetas, remates,
+   lesionados) sin tocar código.
+2. football-data.org (plan gratis, clave propia en `.env`) como fuente secundaria de goles, resultados y goleadores
+   de la temporada actual para Champions y Brasileirão. Solo donde API-Football gratis y los CSV no lleguen.
+3. Guardar el xG de los CSV.
+4. Tabla de equivalencias de nombres de equipos entre fuentes, con pantalla de admin para corregirlas.
+5. Sección en este archivo con las fuentes por competición: qué funciona gratis y qué solo con Pro.
+
 ### Pendientes antes de usar el sistema para apostar
 
 - El plan gratis de API-Football solo permite las temporadas 2022 a 2024 (comprobado el 2026-12-02).
@@ -192,13 +205,36 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 - Los partidos de una fecha se piden una sola vez: los resultados y cambios de horario hay que actualizarlos
   por partido o ajustar esa regla.
 
-- Los equipos importados de los CSV no tienen `api_football_id`: hay que emparejarlos con los de la API
-  (los nombres difieren, por ejemplo "Ath Madrid") antes de guardar partidos de la API, para no duplicarlos.
-- Los CSV de la temporada 2026/27 traen goles esperados (columnas `HxG` y `AxG`), que hoy no se guardan.
-  Decidir si el modelo los usa.
-
+- Decidir cómo usa el modelo el xG de los CSV (se guarda en el paso 16; solo lo traen algunas temporadas).
 - Los CSV de LaLiga no traen el árbitro (los de Premier sí). Para el mercado de tarjetas de LaLiga habrá que
   sacarlo de la API.
+
+- Mercado de doble oportunidad (1X, X2, 12).
+- Mercado de goleador del partido: goles esperados del equipo × % de goles del equipo que hace el jugador, con
+  Poisson. Con plan gratis, usar los goleadores de football-data.org y mostrar "si es titular".
+- Modelo cruzado de competiciones (Champions, Europa, Conference y copas nacionales): usar los datos de liga de cada
+  equipo (incluidas segundas divisiones), con un factor de fuerza por liga/división y otro por competición.
+  Calcular los factores con los partidos 2022-2024 de API-Football (gasta consultas: avisar antes).
+  Permitir ingresar un partido a mano.
+- Calendarios de Champions, Europa, Conference y Libertadores desde openfootball (GitHub), con ingreso manual
+  como respaldo.
+- Árbitro ingresado a mano cuando la fuente no lo traiga; el sistema arma su historial de tarjetas.
+- Ligas sin córners ni tarjetas (Liga MX, MLS, Brasil, Argentina): modelo solo de goles y "sin datos" en los demás
+  mercados.
+
+### Pendientes para la Fase 3
+
+- Cada pronóstico indica qué datos le faltaron y aplica la regla de calidad de datos.
+- Botón por partido para marcar a mano bajas importantes: recalcula y baja la confianza.
+
+### Pendientes para la Fase 4
+
+- Validar el modelo cruzado. Los factores salen de 2022-2024, que son las mismas temporadas de la prueba: calcularlos
+  solo con partidos anteriores a cada partido probado, para que los aciertos no salgan inflados.
+
+### Pendientes para la Fase 6
+
+- Telegram: aviso 1 hora antes del partido para confirmar alineaciones y bajas.
 
 ### Pendientes para la Fase 7
 
