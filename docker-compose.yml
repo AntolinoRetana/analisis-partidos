@@ -42,16 +42,14 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # Colas y tareas programadas: se activan al instalar Laravel (paso 3)
+  # Colas y tareas programadas
   queue:
     <<: *php
     command: php artisan queue:work --tries=3
-    profiles: ["laravel"]
 
   scheduler:
     <<: *php
     command: php artisan schedule:work
-    profiles: ["laravel"]
 
   mailpit:
     image: axllent/mailpit:latest
