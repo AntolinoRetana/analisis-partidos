@@ -15,6 +15,13 @@ class DatosDeFutbol
 
     public function __construct(private CacheDeRespuestas $cache) {}
 
+    // Lista de ligas: cambia poco, 1 vez por semana
+    public function ligas(): array
+    {
+        return $this->cache->obtener('leagues', [],
+            fn (ApiResponse $r) => $r->fetched_at->gt(now()->subWeek()));
+    }
+
     // Tabla de posiciones: 1 vez al día por liga
     public function posiciones(int $liga, int $temporada): array
     {

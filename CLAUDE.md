@@ -173,6 +173,11 @@ aporta su propio modelo.
 
 Todo lo que se deje para después se anota aquí, en la sección de su fase.
 
+### Pendientes antes de usar el sistema para apostar
+
+- El plan gratis de API-Football solo permite las temporadas 2022 a 2024 (comprobado el 2026-12-02).
+  Para partidos actuales hay que pasar al plan Pro y subir `API_FOOTBALL_DAILY_LIMIT`.
+
 ### Pendientes para la Fase 2
 
 - Pasar las respuestas guardadas de la API (partidos y posiciones) a las tablas `fixtures` y `standings`.
