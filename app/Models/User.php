@@ -13,6 +13,19 @@ class User extends Authenticatable implements MustVerifyEmail
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public const ADMIN = 'admin';
+
+    public const USUARIO = 'usuario';
+
+    protected $attributes = [
+        'role' => self::USUARIO,
+    ];
+
+    public function esAdmin(): bool
+    {
+        return $this->role === self::ADMIN;
+    }
+
     /**
      * The attributes that are mass assignable.
      *

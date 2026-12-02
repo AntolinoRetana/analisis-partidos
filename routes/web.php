@@ -16,4 +16,8 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
+Route::view('/admin', 'admin.index')
+    ->middleware(['auth', 'verified', 'admin'])
+    ->name('admin.index');
+
 require __DIR__.'/auth.php';
