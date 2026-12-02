@@ -178,12 +178,27 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 - El plan gratis de API-Football solo permite las temporadas 2022 a 2024 (comprobado el 2026-12-02).
   Para partidos actuales hay que pasar al plan Pro y subir `API_FOOTBALL_DAILY_LIMIT`.
 
+### Por decidir después de la Fase 4
+
+- Opción para pronosticar las ligas cubiertas por los CSV sin el plan Pro: football-data.co.uk publica los próximos
+  partidos en `https://www.football-data.co.uk/fixtures.csv` (fecha, hora, equipos, árbitro y cuotas; se revisó el
+  2026-12-02 y solo traía unos pocos días). Sin lesionados, sancionados ni alineaciones. Las cuotas de ese archivo
+  van solo a `odds_reference`.
+
 ### Pendientes para la Fase 2
 
 - Pasar las respuestas guardadas de la API (partidos y posiciones) a las tablas `fixtures` y `standings`.
   Las reglas de estadísticas de equipo y H2H dependen de que `fixtures` esté al día.
 - Los partidos de una fecha se piden una sola vez: los resultados y cambios de horario hay que actualizarlos
   por partido o ajustar esa regla.
+
+- Los equipos importados de los CSV no tienen `api_football_id`: hay que emparejarlos con los de la API
+  (los nombres difieren, por ejemplo "Ath Madrid") antes de guardar partidos de la API, para no duplicarlos.
+- Los CSV de la temporada 2026/27 traen goles esperados (columnas `HxG` y `AxG`), que hoy no se guardan.
+  Decidir si el modelo los usa.
+
+- Los CSV de LaLiga no traen el árbitro (los de Premier sí). Para el mercado de tarjetas de LaLiga habrá que
+  sacarlo de la API.
 
 ### Pendientes para la Fase 7
 
