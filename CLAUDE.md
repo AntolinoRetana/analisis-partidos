@@ -168,3 +168,15 @@ aporta su propio modelo.
   con analogías sencillas, y confirmar que se entendió antes de seguir.
 - Respuestas al punto, claras y concisas.
 - Antes de cualquier acción que gaste muchas consultas de la API, avisar cuántas se van a usar.
+
+## Pendientes para otras fases
+
+Todo lo que se deje para después se anota aquí, en la sección de su fase.
+
+### Pendientes para la Fase 7
+
+- Configurar el proxy de confianza para Tailscale Funnel. Sin eso, la app ve a todos los visitantes con la misma IP
+  y comparten los límites de intentos.
+- Probar las imágenes Docker en ARM64 (solo se probaron en amd64).
+- Configurar un servicio SMTP real (en desarrollo se usa Mailpit).
+- Crear el administrador en la Pi con `php artisan admin:crear`.
