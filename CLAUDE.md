@@ -173,6 +173,13 @@ aporta su propio modelo.
 
 Todo lo que se deje para después se anota aquí, en la sección de su fase.
 
+### Pendientes para la Fase 2
+
+- Pasar las respuestas guardadas de la API (partidos y posiciones) a las tablas `fixtures` y `standings`.
+  Las reglas de estadísticas de equipo y H2H dependen de que `fixtures` esté al día.
+- Los partidos de una fecha se piden una sola vez: los resultados y cambios de horario hay que actualizarlos
+  por partido o ajustar esa regla.
+
 ### Pendientes para la Fase 7
 
 - Configurar el proxy de confianza para Tailscale Funnel. Sin eso, la app ve a todos los visitantes con la misma IP

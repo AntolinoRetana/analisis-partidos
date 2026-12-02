@@ -8,6 +8,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Fixture extends Model
 {
+    // Estados de la API para un partido que ya terminó
+    public const TERMINADO = ['FT', 'AET', 'PEN', 'AWD', 'WO'];
+
     protected $guarded = ['id'];
 
     protected function casts(): array
