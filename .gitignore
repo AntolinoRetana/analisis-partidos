@@ -1,0 +1,29 @@
+# Secretos
+.env
+.env.*
+!.env.example
+auth.json
+
+# Dependencias y archivos generados
+/vendor
+/node_modules
+/public/build
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+.phpunit.result.cache
+/.phpunit.cache
+
+# Datos y copias de seguridad
+/backups
+*.sql
+*.dump
+
+# Editores y sistema
+/.idea
+/.vscode
+.DS_Store
+Thumbs.db
+*.log
+.claude/settings.local.json

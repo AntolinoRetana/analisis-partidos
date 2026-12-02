@@ -1,0 +1,170 @@
+# CLAUDE.md — Sistema de análisis de partidos
+
+Instrucciones del proyecto para Claude Code. Léelas completas antes de cada tarea.
+
+## Qué es
+
+Sistema web multiusuario que analiza partidos de fútbol antes de jugarse (estilo Previa90) y genera
+pronósticos con nivel de confianza, armador de folds, registro de apuestas e historial de aciertos.
+Más adelante se agregan NBA, NFL y UFC como módulos.
+
+## Stack
+
+- Laravel 12 + PHP 8.3+, PostgreSQL, Docker Compose.
+- Desarrollo: Windows 11 + WSL 2 (Ubuntu), proyecto en `~/proyectos/`.
+- Producción: Raspberry Pi 5 (8 GB, ARM64) con el mismo `docker-compose.yml`, publicado con Tailscale Funnel.
+- Las imágenes Docker deben funcionar en amd64 y arm64.
+- Diseño mobile-first (se usa sobre todo desde el celular). Interfaz en español.
+- Zona horaria de la app: `America/El_Salvador`. La API entrega fechas en UTC: guardar en UTC, mostrar en hora local.
+
+## Reglas de oro (no negociables)
+
+1. **El modelo NUNCA usa cuotas de casas de apuestas.** Todo pronóstico sale solo de datos de fútbol.
+   - Las cuotas (Bet365, desde API-Football o los CSV) se guardan en una tabla aparte (`odds_reference`).
+   - Las clases del modelo no pueden leer esa tabla. Solo la capa de presentación la muestra, al final,
+     como "Cuota Bet365 (referencia)". Un campo opcional deja al usuario comparar la cuota con la probabilidad del modelo.
+   - Si alguna vez una tarea pide mezclar cuotas en el cálculo, detente y avisa.
+2. **La IA (si se agrega) solo explica lo que el modelo ya calculó.** Nunca calcula ni cambia probabilidades.
+3. **Nunca subir secretos.** La API key va en `.env`. `.env` está en `.gitignore`. Nunca escribir claves en el código ni en commits.
+4. **Respetar la cuota de la API.** Toda llamada pasa por un solo servicio que cuenta consultas y bloquea al llegar al límite.
+
+## Estilo de código
+
+- Comentarios cortos, en español sencillo y fáciles de entender.
+- No poner nombres de personas (autor, integrantes) en el código ni en comentarios.
+- Código claro antes que ingenioso. Servicios pequeños con una sola responsabilidad.
+- Tests (Pest o PHPUnit) para el motor de cálculo: Poisson, confianza, folds.
+
+## Fuentes de datos
+
+### API-Football (api-sports.io)
+- Base: `https://v3.football.api-sports.io`, header `x-apisports-key`.
+- La misma clave sirve para las otras APIs de API-Sports (basketball, american-football, mma).
+- Plan gratis: 100 consultas/día por API, se reinicia a las 00:00 UTC (6:00 p. m. hora de El Salvador).
+  Luego se pasará al plan Pro (7,500/día). El límite debe ser configurable en `.env`.
+- Verificar con `/status` qué temporadas permite el plan antes de cargar datos.
+- Obtener los IDs de ligas con `/leagues` (no inventarlos) y guardarlos en la tabla de competiciones.
+
+### CSV de football-data.co.uk
+- Partidos con remates, remates a puerta, córners, faltas y tarjetas de las ligas europeas principales.
+- Se descargan una vez por semana. Las columnas de cuotas se ignoran (excepto las de Bet365, que van a `odds_reference`).
+- Ahorran consultas: córners, remates y tarjetas salen de aquí cuando la liga está cubierta.
+
+### Estrategia de caché (obligatoria)
+- Tabla de posiciones: 1 vez al día por liga.
+- Partidos del día: 1 consulta por fecha.
+- Estadísticas de equipo: se refrescan solo si el equipo jugó desde la última descarga.
+- Partido terminado: se descarga una sola vez y queda guardado para siempre.
+- Historial entre dos equipos (H2H): se guarda y solo se refresca si volvieron a enfrentarse.
+- Contador de consultas visible para el administrador.
+
+## Modelo de análisis (fútbol)
+
+### Goles (Poisson)
+- Goles esperados de cada equipo a partir de: ataque del local en casa, defensa del visitante fuera, y viceversa,
+  relativos al promedio de la liga.
+- Más peso a partidos recientes (decaimiento por tiempo).
+- Ajuste por fuerza del rival.
+- Matriz de marcadores → 1X2, más/menos 1.5/2.5/3.5, ambos marcan, goles por equipo, marcadores más probables (top 5).
+- Ambos marcan = P(local ≥ 1) × P(visitante ≥ 1), validado con datos reales (ver abajo).
+
+### Otros mercados
+- Córners, tarjetas (por equipo y totales, con datos del árbitro cuando esté designado), remates y remates a puerta.
+- Mercados por equipo: equipo marca, goles de un equipo, tarjeta para cada equipo, gana un equipo concreto.
+
+### Detector de patrones
+- Frecuencias "N de los últimos M" en últimos 5, 10 y 20 partidos, separando casa y fuera, más el H2H.
+- Ejemplos: "Atlético marcó en 18 de sus últimos 20 de visita", "9 de 10 H2H con menos de 3.5 goles".
+- Listar automáticamente las rachas fuertes de cada partido.
+
+### Factores de contexto
+- Posición y lo que se juega en la tabla (título, Europa, descenso).
+- Forma (últimos 5), rachas, lesionados y suspendidos, goleador disponible.
+- Cansancio: días de descanso y si viene de Champions/copa.
+- Alineaciones confirmadas: recalcular 1 hora antes del partido.
+
+## Escala de confianza
+
+| Nivel | Probabilidad del modelo | Condición |
+|---|---|---|
+| Alta | ≥ 75 % | Modelo, patrones de temporada, últimos 5 y H2H coinciden; sin bajas clave |
+| Media-alta | 65–75 % | La mayoría de señales coincide |
+| Media | 55–65 % | Alguna señal en contra |
+| Baja / no recomendado | < 55 % | O señales contradictorias, o pocos datos |
+
+Reglas de tope:
+- **Calidad de datos:** si la liga o el partido tiene pocos datos, nunca puede ser "Alta".
+- **Copas:** confianza máxima "Media" hasta que salgan las alineaciones (rotaciones).
+- **Amistosos, femeninas y asiáticas:** confianza máxima "Media".
+- El análisis de copas se hace sobre los 90 minutos (sin prórroga ni penales).
+- Los umbrales deben ser configurables: se ajustarán con la prueba de temporadas pasadas.
+
+## Funciones del sistema
+
+- **Reporte del partido** estilo Previa90: tarjetas con números + texto resumen.
+- **Lista del día** ordenada de mayor a menor confianza.
+- **Armador de folds** (el usuario suele hacer folds de 5 a 10): elige cantidad, toma los pronósticos de mayor
+  confianza y muestra la probabilidad combinada real (producto de las probabilidades) de forma muy visible.
+- **Historial de aciertos:** cada pronóstico se guarda y se marca acierto/fallo al terminar el partido.
+  Estadísticas por nivel de confianza, mercado, liga y tamaño de fold.
+- **Prueba con temporadas pasadas (backtesting):** 3 temporadas, usando solo datos anteriores a cada partido.
+- **Registro de apuestas** por usuario: monto, resultado, ganancia/pérdida, rendimiento mensual.
+- **Unidades según confianza** (configurable por usuario): alta 2u, media-alta 1u, media 0.5u, baja no apostar.
+- **Límite de pérdidas** semanal por usuario con aviso al alcanzarlo.
+- **Panel de estadísticas** y **segunda opinión** (comparar con `/predictions` de API-Football, sin mezclarlo en el modelo).
+- **Bot de Telegram:** pronósticos de la mañana y avisos de bajas de último momento.
+- **Equipos favoritos** por usuario.
+
+## Usuarios y seguridad
+
+- Registro abierto con verificación por correo. Roles: `admin` y `usuario`.
+- Todos ven los mismos pronósticos; cada usuario tiene su propio registro de apuestas, unidades, folds y Telegram.
+- Límite de intentos (rate limiting) en login y registro.
+- Copias de seguridad automáticas de PostgreSQL (en la Pi, a un disco externo).
+
+## Ligas por fases
+
+1. **Núcleo:** LaLiga, Premier League, Serie A, Bundesliga, Ligue 1 + sus copas (Copa del Rey, Supercopa de España,
+   FA Cup, Carabao Cup, DFB-Pokal, Supercopa alemana, Coppa Italia, Supercoppa, Coupe de France);
+   Champions, Europa League, Conference; Liga MX, MLS, Brasil, Argentina; Libertadores, Sudamericana,
+   Concacaf Champions Cup, Copa do Brasil, Copa Argentina.
+2. **Ampliación:** más ligas disponibles en Bet365 (Portugal, Países Bajos, Turquía, segundas divisiones…),
+   eliminatorias y Nations League en fechas FIFA.
+3. **Extra:** femeninas, asiáticas y amistosos (confianza máxima "Media").
+
+Durante el desarrollo se trabaja con pocas ligas para no gastar la cuota.
+
+## Otros deportes (fases posteriores)
+
+Arquitectura por módulos: la base (usuarios, historial, folds, apuestas, Telegram, panel) es común y cada deporte
+aporta su propio modelo.
+- **NBA:** ritmo de juego y eficiencia ofensiva/defensiva → puntos totales y hándicap.
+- **NFL:** pocos partidos por temporada, alta variación.
+- **UFC/MMA:** datos por peleador; muestras pequeñas, confianza casi nunca "Alta".
+
+## IA local (fase opcional al final)
+
+- Ollama en la Pi con un modelo pequeño (~3B). Laravel la llama por HTTP local.
+- Solo redacta reportes, responde preguntas y resume bajas a partir de números ya calculados.
+- Los reportes se generan de madrugada para que estén listos en la mañana.
+
+## Orden de construcción
+
+1. Base: Docker Compose (app, PostgreSQL, colas, scheduler), Laravel 12, autenticación, servicio de API con contador
+   y caché, importación de CSV, ligas del núcleo.
+2. Motor Poisson + mercados + reporte del partido.
+3. Escala de confianza, detector de patrones e historial de aciertos.
+4. Prueba con 3 temporadas pasadas (antes de usar el sistema para apostar).
+5. Registro de apuestas, unidades, límite de pérdidas y armador de folds.
+6. Panel de estadísticas y bot de Telegram.
+7. Despliegue en la Raspberry Pi (Tailscale Funnel, copias de seguridad).
+8. Ampliación de ligas, otros deportes e IA local.
+
+## Forma de trabajar
+
+- Trabajar una fase a la vez. Antes de empezar una fase, mostrar el plan y esperar confirmación.
+- Al terminar cada fase, mostrar la lista completa de fases con las terminadas tachadas (~~así~~).
+- El motor de cálculo (Poisson, confianza, patrones) es tema nuevo para el usuario: explicarlo paso a paso,
+  con analogías sencillas, y confirmar que se entendió antes de seguir.
+- Respuestas al punto, claras y concisas.
+- Antes de cualquier acción que gaste muchas consultas de la API, avisar cuántas se van a usar.
