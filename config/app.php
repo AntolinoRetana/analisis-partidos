@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Zona para mostrar fechas (en la base siempre se guarda en UTC)
+    'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'America/El_Salvador'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
