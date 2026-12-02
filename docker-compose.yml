@@ -51,6 +51,17 @@ services:
     <<: *php
     command: php artisan schedule:work
 
+  # Solo para compilar estilos: docker compose run --rm node npm run build
+  node:
+    image: node:22-bookworm-slim
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /var/www/html
+    environment:
+      HOME: /tmp
+    volumes:
+      - .:/var/www/html
+    profiles: ["tools"]
+
   mailpit:
     image: axllent/mailpit:latest
     ports:

@@ -1,19 +1,13 @@
 <?php
 
-namespace Tests\Feature;
+use App\Models\User;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\TestCase;
+it('manda al login a quien no ha iniciado sesión', function () {
+    $this->get('/dashboard')->assertRedirect('/login');
+});
 
-class ExampleTest extends TestCase
-{
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
-    {
-        $response = $this->get('/');
-
-        $response->assertStatus(200);
-    }
-}
+it('pide verificar el correo antes de entrar al panel', function () {
+    $this->actingAs(User::factory()->unverified()->create())
+        ->get('/dashboard')
+        ->assertRedirect('/verify-email');
+});
