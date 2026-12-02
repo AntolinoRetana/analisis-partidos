@@ -61,14 +61,25 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 ## Modelo de análisis (fútbol)
 
 ### Goles (Poisson)
-- Goles esperados de cada equipo a partir de: ataque del local en casa, defensa del visitante fuera, y viceversa,
-  relativos al promedio de la liga.
-- Más peso a partidos recientes (decaimiento por tiempo).
-- Ajuste por fuerza del rival.
-- Matriz de marcadores → 1X2, más/menos 1.5/2.5/3.5, ambos marcan, goles por equipo, marcadores más probables (top 5).
-- Ambos marcan = P(local ≥ 1) × P(visitante ≥ 1), validado con datos reales (ver abajo).
+- Goles esperados de cada equipo = promedio de la liga × ataque propio × debilidad defensiva del rival,
+  × factor de localía de la liga para el local.
+- Ataque y defensa se calculan con **todos** los partidos del equipo (casa y fuera), no separando casa/visita:
+  la localía va en un factor por liga, para no perder la mitad de los datos.
+- Ajuste por fuerza del rival: todos los equipos se calculan juntos, así marcar o recibir contra un rival fuerte
+  pesa distinto que contra uno débil.
+- Más peso a partidos recientes (decaimiento por tiempo) y refuerzo extra a los últimos 5 de cada equipo
+  (de cualquier condición). La fuerza del refuerzo se fija con las temporadas de estudio; puede quedar en ×1.
+- Acercar a la media cuando hay pocos partidos (equipos ascendidos, inicio de temporada).
+- Corrección Dixon-Coles para los marcadores bajos (0-0, 1-0, 0-1, 1-1).
+- Matriz de marcadores → 1X2, doble oportunidad, más/menos 1.5/2.5/3.5, ambos marcan, goles por equipo,
+  marcadores más probables (top 5).
+- Ambos marcan se suma de la matriz. Sin Dixon-Coles es igual a P(local ≥ 1) × P(visitante ≥ 1). Se valida con
+  datos reales.
+- xG: se calcula y se muestra como segunda lectura, sin entrar en la probabilidad oficial hasta validarlo con 2026/27.
 
 ### Otros mercados
+- Córners con binomial negativa: en 2022/23 y 2023/24 su variación es 1.45 (LaLiga) y 1.57 (Premier) veces la media,
+  mientras que los goles están en 0.96 y 1.02 (Poisson les queda bien). Revisar lo mismo con tarjetas y remates.
 - Córners, tarjetas (por equipo y totales, con datos del árbitro cuando esté designado), remates y remates a puerta.
 - Mercados por equipo: equipo marca, goles de un equipo, tarjeta para cada equipo, gana un equipo concreto.
 
@@ -168,6 +179,34 @@ aporta su propio modelo.
   con analogías sencillas, y confirmar que se entendió antes de seguir.
 - Respuestas al punto, claras y concisas.
 - Antes de cualquier acción que gaste muchas consultas de la API, avisar cuántas se van a usar.
+
+## Fase 2: plan aprobado (2026-12-02)
+
+Decisiones:
+- Proteger los exámenes: en la Fase 2 todo se ajusta solo con 2022/23 y 2023/24. No mirar 2024/25 ni 2025/26.
+- xG: opción A (segunda lectura, fuera de la probabilidad oficial).
+- Goleadores de LaLiga y Premier desde football-data.org.
+- Consultas autorizadas a API-Football, una sola vez: copas europeas 2022-2024 (9; la Champions 2024 ya está
+  guardada) y copas nacionales del núcleo 2022-2024 (27).
+- Importar los CSV extra de football-data.co.uk (ligas europeas, segundas divisiones y, si existen, Liga MX, MLS,
+  Brasil y Argentina), verificándolos antes.
+- Reporte: diseño propio inspirado en las capturas de Previa90 que mandará el usuario. Incluye la forma de los
+  últimos 5 de cada equipo (rival, resultado, casa/fuera).
+
+Pasos:
+1. Calculadora Poisson con Dixon-Coles: matriz de marcadores y mercados de goles.
+2. Fuerza de los equipos (todos los partidos, localía por liga, rival, reciente con refuerzo a los últimos 5,
+   acercar a la media, ascendidos).
+3. xG como segunda lectura.
+4. Tabla de posiciones calculada con nuestros resultados.
+5. Córners (binomial negativa), tarjetas y remates; árbitro a mano; "sin datos" en ligas sin estadísticas.
+6. Goleador.
+7. Datos para el modelo cruzado (CSV extra + 36 consultas autorizadas).
+8. Modelo cruzado + ingreso manual de partidos.
+9. Próximos partidos (`fixtures.csv`, football-data.org, openfootball).
+10. Guardar cada pronóstico con la versión del modelo y los datos faltantes.
+11. Reporte del partido y lista de próximos partidos.
+12. Control de calibración con 2022/23 y 2023/24.
 
 ## Fuentes de datos por competición
 
