@@ -12,7 +12,8 @@ Docker con Docker Compose. No hace falta instalar PHP, Composer ni Node.
 cp .env.example .env
 ```
 
-En `.env`, completar `DB_PASSWORD` (cualquier contraseña larga) y `API_FOOTBALL_KEY`.
+En `.env`, completar `DB_PASSWORD` (cualquier contraseña larga), `API_FOOTBALL_KEY` y `FOOTBALL_DATA_ORG_KEY`
+(cuenta gratis en https://www.football-data.org/client/register).
 Las claves van solo en `.env`, nunca en `.env.example`.
 
 ```bash
@@ -29,6 +30,7 @@ Cargar datos y crear el administrador:
 ```bash
 docker compose exec app php artisan ligas:cargar          # 1 consulta a la API
 docker compose exec app php artisan csv:importar --todas  # no gasta consultas
+docker compose exec app php artisan datos:actualizar      # Champions y Brasileirão (football-data.org)
 docker compose exec app php artisan admin:crear CORREO
 ```
 
@@ -41,8 +43,12 @@ docker compose exec app php artisan admin:crear CORREO
 | Correos de prueba (Mailpit) | http://localhost:8025 |
 | Pruebas | `docker compose exec app php artisan test` |
 | Plan y consumo de la API | `docker compose exec app php artisan api:estado` |
+| Pasar lo ya descargado a las tablas | `docker compose exec app php artisan datos:reaplicar` |
+| Corregir nombres de equipos | http://localhost:8080/admin/equipos |
 | Recompilar estilos | `docker compose run --rm node npm run build` |
 | Tras cambiar `.env` o código de colas | `docker compose restart app queue scheduler` |
 
-El martes a las 4:00 (hora de El Salvador) se importan solos los CSV de la temporada actual,
-si los contenedores están encendidos.
+Si los contenedores están encendidos, se ejecutan solos (hora de El Salvador): los CSV los martes a las 4:00 y
+`datos:actualizar` todos los días a las 6:00.
+
+Qué cubre cada fuente: ver "Fuentes de datos por competición" en [CLAUDE.md](CLAUDE.md).

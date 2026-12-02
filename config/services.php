@@ -35,10 +35,16 @@ return [
         ],
     ],
 
+    'football_data_org' => [
+        'key' => env('FOOTBALL_DATA_ORG_KEY'),
+        'base_url' => env('FOOTBALL_DATA_ORG_BASE_URL', 'https://api.football-data.org/v4'),
+    ],
+
     'api_football' => [
         'key' => env('API_FOOTBALL_KEY'),
         'base_url' => env('API_FOOTBALL_BASE_URL', 'https://v3.football.api-sports.io'),
         'daily_limit' => (int) env('API_FOOTBALL_DAILY_LIMIT', 100),
+        'plan' => env('API_FOOTBALL_PLAN', 'free'),
     ],
 
 ];

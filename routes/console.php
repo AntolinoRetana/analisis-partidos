@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // Los CSV se descargan una vez por semana (martes de madrugada)
 Schedule::command('csv:importar')->weeklyOn(2, '04:00')->timezone('America/El_Salvador')->withoutOverlapping();
+
+// Temporada actual de las competiciones sin CSV, cada mañana
+Schedule::command('datos:actualizar')->dailyAt('06:00')->timezone('America/El_Salvador')->withoutOverlapping();

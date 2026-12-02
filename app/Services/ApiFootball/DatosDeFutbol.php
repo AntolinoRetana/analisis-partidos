@@ -22,6 +22,27 @@ class DatosDeFutbol
             fn (ApiResponse $r) => $r->fetched_at->gt(now()->subWeek()));
     }
 
+    // Calendario completo de una competición: 1 vez al día
+    public function partidosDeLiga(int $liga, int $temporada): array
+    {
+        return $this->cache->obtener('fixtures', ['league' => $liga, 'season' => $temporada],
+            fn (ApiResponse $r) => $r->fetched_at->isSameDay(now()));
+    }
+
+    // Córners, tarjetas y remates de un partido terminado. Si llega vacío, se reintenta otro día.
+    public function estadisticasDePartido(int $id): array
+    {
+        return $this->cache->obtener('fixtures/statistics', ['fixture' => $id],
+            fn (ApiResponse $r) => ! empty($r->payload['response']) || $r->fetched_at->isSameDay(now()));
+    }
+
+    // Lesionados y suspendidos: 1 vez al día por competición
+    public function lesionados(int $liga, int $temporada): array
+    {
+        return $this->cache->obtener('injuries', ['league' => $liga, 'season' => $temporada],
+            fn (ApiResponse $r) => $r->fetched_at->isSameDay(now()));
+    }
+
     // Tabla de posiciones: 1 vez al día por liga
     public function posiciones(int $liga, int $temporada): array
     {

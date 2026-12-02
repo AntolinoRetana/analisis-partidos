@@ -1,0 +1,63 @@
+<?php
+
+namespace App\Services\FootballDataOrg;
+
+use App\Models\ApiResponse;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
+use RuntimeException;
+
+// Única puerta hacia football-data.org (fuente secundaria)
+class ClienteFootballDataOrg
+{
+    // Límite del plan gratis
+    private const POR_MINUTO = 10;
+
+    // Devuelve la respuesta guardada si es de hoy
+    public function get(string $ruta): array
+    {
+        $llave = "fdo:{$ruta}";
+        $guardada = ApiResponse::where('key', $llave)->first();
+
+        if ($guardada?->fetched_at->isSameDay(now())) {
+            return $guardada->payload;
+        }
+
+        $clave = config('services.football_data_org.key');
+
+        if (blank($clave)) {
+            throw new RuntimeException('Falta FOOTBALL_DATA_ORG_KEY en el archivo .env.');
+        }
+
+        if (! RateLimiter::attempt('football-data-org', self::POR_MINUTO, fn () => true)) {
+            throw new RuntimeException('football-data.org: demasiadas consultas en un minuto.');
+        }
+
+        try {
+            $respuesta = Http::baseUrl(config('services.football_data_org.base_url'))
+                ->withHeaders(['X-Auth-Token' => $clave])
+                ->timeout(30)
+                ->get($ruta);
+        } catch (ConnectionException) {
+            throw new RuntimeException('No se pudo conectar con football-data.org.');
+        }
+
+        if ($respuesta->failed() || ! is_array($respuesta->json())) {
+            throw new RuntimeException("football-data.org respondió con error {$respuesta->status()}.");
+        }
+
+        $datos = $this->sinCuotas($respuesta->json());
+        ApiResponse::updateOrCreate(['key' => $llave], ['payload' => $datos, 'fetched_at' => now()]);
+
+        return $datos;
+    }
+
+    // Regla de oro: las cuotas de esta fuente ni se guardan
+    public function sinCuotas(array $datos): array
+    {
+        unset($datos['odds']);
+
+        return array_map(fn ($v) => is_array($v) ? $this->sinCuotas($v) : $v, $datos);
+    }
+}

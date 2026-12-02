@@ -1,0 +1,124 @@
+<?php
+
+use App\Models\ApiResponse;
+use App\Models\Competition;
+use App\Models\Fixture;
+use App\Models\Injury;
+use App\Models\Scorer;
+use App\Models\Team;
+use App\Models\TeamAlias;
+use App\Models\User;
+use App\Services\Equipos\Equivalencias;
+use Illuminate\Support\Facades\Http;
+
+beforeEach(function () {
+    Http::preventStrayRequests();
+    config([
+        'services.api_football.key' => 'clave-de-prueba',
+        'services.api_football.daily_limit' => 100,
+        'services.api_football.plan' => 'free',
+        'services.football_data_org.key' => 'otra-clave',
+        'fuentes.pro_completar' => [2],
+        'fuentes.football_data_org' => [2 => 'CL'],
+    ]);
+    Competition::create(['api_football_id' => 2, 'name' => 'Champions', 'country' => 'World', 'type' => 'copa'])
+        ->seasons()->create(['year' => 2026, 'current' => true]);
+});
+
+function fdoFalso(): void
+{
+    $equipo = fn (int $id, string $n) => ['id' => $id, 'name' => $n, 'shortName' => $n];
+    Http::fake([
+        'api.football-data.org/v4/competitions/CL/matches' => Http::response(['filters' => ['season' => '2026'], 'matches' => [[
+            'id' => 900, 'utcDate' => '2026-11-25T20:00:00Z', 'status' => 'FINISHED', 'matchday' => 5,
+            'homeTeam' => $equipo(1, 'Club Atlético de Madrid'), 'awayTeam' => $equipo(2, 'Equipo Nuevo'),
+            'score' => ['duration' => 'PENALTY_SHOOTOUT', 'fullTime' => ['home' => 6, 'away' => 5],
+                'regularTime' => ['home' => 1, 'away' => 1], 'halfTime' => ['home' => 0, 'away' => 1]],
+            'odds' => ['homeWin' => 1.5],
+        ]]]),
+        'api.football-data.org/v4/competitions/CL/scorers' => Http::response(['filters' => ['season' => '2026'], 'scorers' => [
+            ['player' => ['id' => 7, 'name' => 'Delantero'], 'team' => $equipo(2, 'Equipo Nuevo'), 'goals' => 4, 'playedMatches' => 5],
+        ]]),
+    ]);
+}
+
+it('con plan gratis usa solo football-data.org, a los 90 minutos y sin cuotas', function () {
+    Team::create(['name' => 'Ath Madrid', 'csv_name' => 'Ath Madrid', 'country' => 'Spain']);
+    fdoFalso();
+
+    $this->artisan('datos:actualizar')->assertSuccessful();
+    $this->artisan('datos:actualizar')->assertSuccessful();
+
+    $partido = Fixture::sole();
+    expect([$partido->home_goals, $partido->away_goals, $partido->status])->toBe([1, 1, 'PEN'])
+        ->and($partido->homeTeam->name)->toBe('Ath Madrid')
+        ->and(Scorer::sole()->goals)->toBe(4)
+        ->and(ApiResponse::all()->toJson())->not->toContain('homeWin');
+    // Dos recursos, una sola vez al día, y nada a API-Football
+    Http::assertSentCount(2);
+});
+
+it('con plan pro completa estadísticas y lesionados sin tocar código', function () {
+    config(['services.api_football.plan' => 'pro']);
+    $equipo = fn (int $id) => ['id' => $id, 'name' => "Equipo $id"];
+    Http::fake([
+        '*/fixtures/statistics*' => Http::response(['errors' => [], 'response' => [['team' => $equipo(1), 'statistics' => [
+            ['type' => 'Corner Kicks', 'value' => 8], ['type' => 'Red Cards', 'value' => null],
+            ['type' => 'expected_goals', 'value' => '3.33'],
+        ]]]]),
+        '*/fixtures?*' => Http::response(['errors' => [], 'response' => [[
+            'fixture' => ['id' => 55, 'date' => '2026-11-25T20:00:00+00:00', 'status' => ['short' => 'AET'], 'referee' => 'Árbitro'],
+            'league' => ['round' => 'Final'], 'teams' => ['home' => $equipo(1), 'away' => $equipo(2)],
+            'score' => ['halftime' => ['home' => 0, 'away' => 0], 'fulltime' => ['home' => 1, 'away' => 1]],
+        ]]]),
+        '*/injuries*' => Http::response(['errors' => [], 'response' => [[
+            'player' => ['id' => 9, 'name' => 'Lesionado', 'type' => 'Missing Fixture', 'reason' => 'Injury'],
+            'team' => $equipo(2), 'fixture' => ['id' => 55],
+        ]]]),
+        '*/competitions/CL/scorers' => Http::response(['filters' => ['season' => '2026'], 'scorers' => []]),
+    ]);
+
+    $this->artisan('datos:actualizar')->assertSuccessful();
+
+    $stats = Fixture::sole()->stats()->sole();
+    expect([$stats->corners, $stats->red_cards, (float) $stats->xg])->toBe([8, 0, 3.33])
+        ->and(Injury::sole()->player_name)->toBe('Lesionado');
+    // 3 a API-Football y solo los goleadores a football-data.org
+    Http::assertSentCount(4);
+    Http::assertNotSent(fn ($r) => str_contains($r->url(), 'CL/matches'));
+});
+
+it('empareja nombres distintos y no adivina cuando hay dos candidatos', function () {
+    $atletico = Team::create(['name' => 'Ath Madrid', 'country' => 'Spain']);
+    Team::create(['name' => 'Arsenal', 'country' => 'England']);
+    Team::create(['name' => 'Arsenal FC', 'country' => 'Argentina']);
+    $e = app(Equivalencias::class);
+
+    expect($e->equipo('api_football', '530', 'Atletico Madrid')->id)->toBe($atletico->id)
+        ->and($atletico->fresh()->api_football_id)->toBe(530);
+
+    $e->equipo('football_data_org', '57', 'Arsenal');
+    expect(TeamAlias::where('external_id', '57')->value('status'))->toBe('nuevo');
+});
+
+it('deja al admin corregir un nombre y mueve los partidos', function () {
+    $bueno = Team::create(['name' => 'Club Correcto']);
+    fdoFalso();
+    $this->artisan('datos:actualizar')->assertSuccessful();
+    $alias = TeamAlias::where('name', 'Equipo Nuevo')->sole();
+    $viejo = $alias->team_id;
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)->get('/admin/equipos')->assertOk()->assertSee('Equipo Nuevo');
+    $this->actingAs($admin)->patch("/admin/equipos/{$alias->id}", ['equipo' => "Club Correcto #{$bueno->id}"])
+        ->assertSessionHasNoErrors();
+
+    expect(Fixture::sole()->away_team_id)->toBe($bueno->id)
+        ->and(Scorer::sole()->team_id)->toBe($bueno->id)
+        ->and(Team::find($viejo))->toBeNull();
+    Http::assertSentCount(2);
+});
+
+it('no deja entrar a un usuario normal a las equivalencias', function () {
+    $this->actingAs(User::factory()->create())->get('/admin/equipos')->assertForbidden();
+});

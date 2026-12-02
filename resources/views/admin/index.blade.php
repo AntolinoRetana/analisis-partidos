@@ -5,6 +5,10 @@
 
     <div class="py-6 sm:py-12">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+            <a href="{{ route('admin.equipos') }}" class="block bg-white shadow-sm rounded-lg p-6 text-gray-900 underline">
+                Corregir nombres de equipos
+            </a>
+
             <div class="bg-white shadow-sm rounded-lg p-6">
                 <h3 class="text-sm text-gray-500">Consultas a API-Football hoy</h3>
                 <p class="mt-1 text-3xl font-semibold text-gray-900">{{ $usadas }} de {{ $limite }}</p>

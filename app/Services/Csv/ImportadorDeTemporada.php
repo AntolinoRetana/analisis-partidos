@@ -7,6 +7,7 @@ use App\Models\Fixture;
 use App\Models\OddsReference;
 use App\Models\Season;
 use App\Models\Team;
+use App\Services\Equipos\Equivalencias;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -36,6 +37,8 @@ class ImportadorDeTemporada
         'B365>2.5' => ['goles_2.5', 'mas'],
         'B365<2.5' => ['goles_2.5', 'menos'],
     ];
+
+    public function __construct(private Equivalencias $equivalencias) {}
 
     // Devuelve cuántos partidos se guardaron
     public function importar(Competition $competicion, int $anio): int
@@ -119,10 +122,16 @@ class ImportadorDeTemporada
         );
 
         foreach ([0 => $local, 1 => $visita] as $lado => $equipo) {
-            $partido->stats()->updateOrCreate(
-                ['team_id' => $equipo->id],
-                array_map(fn (array $columnas) => $this->numero($fila, $columnas[$lado]), self::ESTADISTICAS),
-            );
+            $datos = array_map(fn (array $columnas) => $this->numero($fila, $columnas[$lado]), self::ESTADISTICAS);
+
+            // El xG solo viene en algunas temporadas: no borrar el que ya hubiera
+            $xg = $fila[['HxG', 'AxG'][$lado]] ?? null;
+
+            if (is_numeric($xg)) {
+                $datos['xg'] = $xg;
+            }
+
+            $partido->stats()->updateOrCreate(['team_id' => $equipo->id], $datos);
         }
 
         $this->guardarCuotas($partido, $fila);
@@ -142,10 +151,10 @@ class ImportadorDeTemporada
 
     private function equipo(Competition $competicion, string $nombre): Team
     {
-        return Team::firstOrCreate(
-            ['csv_name' => trim($nombre), 'country' => $competicion->country],
-            ['name' => trim($nombre)],
-        );
+        $nombre = trim($nombre);
+
+        return Team::where(['csv_name' => $nombre, 'country' => $competicion->country])->first()
+            ?? $this->equivalencias->equipo('csv', "{$competicion->country}|{$nombre}", $nombre, $competicion->country);
     }
 
     // Los CSV traen hora del Reino Unido; se guarda en UTC

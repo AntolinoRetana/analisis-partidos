@@ -169,22 +169,28 @@ aporta su propio modelo.
 - Respuestas al punto, claras y concisas.
 - Antes de cualquier acción que gaste muchas consultas de la API, avisar cuántas se van a usar.
 
+## Fuentes de datos por competición
+
+Estado al 2026-12-02. El plan gratis de API-Football solo permite las temporadas 2022 a 2024.
+
+| Competición | Temporada actual con plan gratis | Solo con API-Football Pro |
+|---|---|---|
+| LaLiga, Premier | CSV: resultados, remates, córners, faltas, tarjetas, xG. Árbitro solo en Premier | Lesionados y alineaciones (falta programarlo) |
+| Serie A, Bundesliga, Ligue 1 | CSV disponible, ligas aún sin activar | Lesionados y alineaciones (falta programarlo) |
+| Champions | football-data.org: resultados, goles y goleadores | Córners, faltas, tarjetas, remates, lesionados (automático) |
+| Europa League, Conference | Sin fuente | Partidos, córners, faltas, tarjetas, remates, lesionados (automático) |
+| Brasileirão | football-data.org: resultados, goles y goleadores | Córners, tarjetas, remates (falta programarlo) |
+| Resto del núcleo | Sin fuente | Falta programarlo |
+
+- Temporadas 2022 a 2024: API-Football gratis permite cualquier competición, gastando consultas.
+- Pasar a Pro: en `.env`, `API_FOOTBALL_PLAN=pro` y `API_FOOTBALL_DAILY_LIMIT=7500`; luego
+  `docker compose restart app queue scheduler`. La parte Pro está probada con respuestas simuladas, no con un plan Pro real.
+- Cuotas: solo las de Bet365 de los CSV, en `odds_reference`. Las de football-data.org no se guardan.
+- Los nombres de cada fuente se emparejan en `team_aliases` y se corrigen en `/admin/equipos`.
+
 ## Pendientes para otras fases
 
 Todo lo que se deje para después se anota aquí, en la sección de su fase.
-
-### Pendientes para cerrar la Fase 1
-
-**Paso 16**
-
-1. El sistema debe funcionar bien con el plan gratis de API-Football y quedar listo para Pro: con solo cambiar el plan
-   y el límite en `.env`, Champions, Europa League y Conference se completan (córners, faltas, tarjetas, remates,
-   lesionados) sin tocar código.
-2. football-data.org (plan gratis, clave propia en `.env`) como fuente secundaria de goles, resultados y goleadores
-   de la temporada actual para Champions y Brasileirão. Solo donde API-Football gratis y los CSV no lleguen.
-3. Guardar el xG de los CSV.
-4. Tabla de equivalencias de nombres de equipos entre fuentes, con pantalla de admin para corregirlas.
-5. Sección en este archivo con las fuentes por competición: qué funciona gratis y qué solo con Pro.
 
 ### Pendientes antes de usar el sistema para apostar
 
@@ -200,12 +206,17 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 
 ### Pendientes para la Fase 2
 
-- Pasar las respuestas guardadas de la API (partidos y posiciones) a las tablas `fixtures` y `standings`.
+- Pasar las posiciones de la API a la tabla `standings` (los partidos ya se pasan a `fixtures`).
   Las reglas de estadísticas de equipo y H2H dependen de que `fixtures` esté al día.
 - Los partidos de una fecha se piden una sola vez: los resultados y cambios de horario hay que actualizarlos
   por partido o ajustar esa regla.
 
-- Decidir cómo usa el modelo el xG de los CSV (se guarda en el paso 16; solo lo traen algunas temporadas).
+- Decidir cómo usa el modelo el xG. Los CSV de LaLiga y Premier solo lo traen en 2026/27: no hay xG en
+  2022/23 a 2025/26, así que no se puede validar con las temporadas de la Fase 4.
+- Con plan Pro, `datos:actualizar` solo completa Champions, Europa y Conference. Falta pedir lesionados y
+  alineaciones de las ligas (LaLiga, Premier, etc.).
+- Al activar Pro, revisar la pantalla de nombres de equipos. Si un nombre quedó sin emparejar, un partido puede
+  salir repetido (uno por fuente) y corregir el nombre no borra la copia.
 - Los CSV de LaLiga no traen el árbitro (los de Premier sí). Para el mercado de tarjetas de LaLiga habrá que
   sacarlo de la API.
 
@@ -229,8 +240,16 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 
 ### Pendientes para la Fase 4
 
-- Validar el modelo cruzado. Los factores salen de 2022-2024, que son las mismas temporadas de la prueba: calcularlos
-  solo con partidos anteriores a cada partido probado, para que los aciertos no salgan inflados.
+Método de prueba:
+
+1. Prueba hacia adelante (walk-forward): cada pronóstico usa solo partidos anteriores a su fecha.
+2. Separación por tiempo: 2022/23 y 2023/24 para calcular factores y umbrales; 2024/25 como examen 1 (ligas y copas
+   europeas, datos de API-Football) y 2025/26 como examen 2 (solo ligas de los CSV). No ajustar nada con los exámenes.
+3. Comparar aciertos de "estudio" contra "exámenes" para detectar si el modelo memoriza.
+4. Después, validar con la temporada actual 2026/27: pronósticos guardados antes del inicio de cada partido.
+
+También: validar el modelo cruzado de competiciones. Descargar los datos de API-Football que falten gasta consultas:
+avisar antes.
 
 ### Pendientes para la Fase 6
 

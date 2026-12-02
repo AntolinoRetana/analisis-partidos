@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\EquivalenciaController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,5 +21,10 @@ Route::middleware('auth')->group(function () {
 Route::get('/admin', [AdminController::class, 'index'])
     ->middleware(['auth', 'verified', 'admin'])
     ->name('admin.index');
+
+Route::middleware(['auth', 'verified', 'admin'])->group(function () {
+    Route::get('/admin/equipos', [EquivalenciaController::class, 'index'])->name('admin.equipos');
+    Route::patch('/admin/equipos/{alias}', [EquivalenciaController::class, 'update'])->name('admin.equipos.update');
+});
 
 require __DIR__.'/auth.php';

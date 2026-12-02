@@ -11,9 +11,9 @@ beforeEach(function () {
     Competition::create(['name' => 'La Liga', 'country' => 'Spain', 'type' => 'liga', 'csv_code' => 'SP1', 'active' => true])
         ->seasons()->create(['year' => 2026, 'current' => true]);
 
-    $csv = "\xEF\xBB\xBFDiv,Date,Time,HomeTeam,AwayTeam,FTHG,FTAG,HTHG,HTAG,Referee,HS,AS,HST,AST,HF,AF,HC,AC,HY,AY,HR,AR,B365H,B365D,B365A,BWH,MaxH,B365>2.5,B365<2.5\r\n"
-        ."SP1,21/08/2026,20:00,Betis,Getafe,2,1,1,0,,14,7,6,2,10,15,8,3,1,4,0,1,1.8,3.4,4.5,1.85,1.9,2.1,1.7\r\n"
-        ."SP1,28/08/2026,20:00,Getafe,Betis,,,,,,,,,,,,,,,,,,,,,,,\r\n"
+    $csv = "\xEF\xBB\xBFDiv,Date,Time,HomeTeam,AwayTeam,FTHG,FTAG,HTHG,HTAG,Referee,HS,AS,HST,AST,HF,AF,HC,AC,HY,AY,HR,AR,HxG,AxG,B365H,B365D,B365A,BWH,MaxH,B365>2.5,B365<2.5\r\n"
+        ."SP1,21/08/2026,20:00,Betis,Getafe,2,1,1,0,,14,7,6,2,10,15,8,3,1,4,0,1,1.45,0.6,1.8,3.4,4.5,1.85,1.9,2.1,1.7\r\n"
+        ."SP1,28/08/2026,20:00,Getafe,Betis,,,,,,,,,,,,,,,,,,,,,,,,,\r\n"
         .",,,,,,,,,,,,,,,,,,,,,,,,,,,,\r\n";
     Http::fake(['*' => Http::response($csv)]);
 });
@@ -25,7 +25,8 @@ it('guarda el partido jugado con sus estadísticas y la hora en UTC', function (
     expect($partido->kickoff_at->format('Y-m-d H:i'))->toBe('2026-08-21 19:00')
         ->and([$partido->home_goals, $partido->away_goals])->toBe([2, 1])
         ->and($partido->stats()->where('team_id', $partido->home_team_id)->value('corners'))->toBe(8)
-        ->and($partido->stats()->where('team_id', $partido->away_team_id)->value('red_cards'))->toBe(1);
+        ->and($partido->stats()->where('team_id', $partido->away_team_id)->value('red_cards'))->toBe(1)
+        ->and((float) $partido->stats()->where('team_id', $partido->home_team_id)->value('xg'))->toBe(1.45);
     Http::assertSent(fn ($r) => $r->url() === 'https://www.football-data.co.uk/mmz4281/2627/SP1.csv');
 });
 
