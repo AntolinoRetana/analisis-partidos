@@ -52,6 +52,7 @@ docker compose exec app php artisan admin:crear CORREO
 | Calcular un partido de copa o entre ligas | `docker compose exec app php artisan modelo:copa "Club Brugge" "Aston Villa" "UEFA Champions League" --fecha=2025-03-04` |
 | Ingresar un partido a mano | `docker compose exec app php artisan partido:ingresar "UEFA Europa League" Betis Celtic "2026-12-10 14:00"` (con `--marcador=2-1` cuando termine) |
 | Tabla de posiciones (también en una fecha pasada) | `docker compose exec app php artisan tabla:ver "La Liga" --temporada=2023 --fecha=2024-05-01` |
+| Ver si las probabilidades se cumplen (solo temporadas de estudio, ~2 min) | `docker compose exec app php artisan modelo:control-calibracion` |
 | Recalibrar parámetros (solo temporadas de estudio, ~10 min) | `docker compose exec app php artisan modelo:calibrar` |
 | Recalibrar el modelo cruzado (solo copas de estudio, ~1 min) | `docker compose exec app php artisan modelo:calibrar-cruzado` |
 | Unir dos equipos que son el mismo club | `docker compose exec app php artisan equipos:unir <id que queda> <id que sobra>` |

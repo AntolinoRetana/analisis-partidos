@@ -108,6 +108,18 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 - Cada pronóstico guarda la versión del modelo (`modelo.version`: subirla al cambiar el código del modelo) y una huella
   de los parámetros de `config/modelo.php`. Una versión nueva guarda otro pronóstico sin borrar el anterior.
 
+### Control de calibración (paso 12)
+- `modelo:control-calibracion` (~2 min, sin consultas, no cambia nada): junta las probabilidades del lado más probable
+  de cada mercado por niveles y las compara con lo que pasó. Solo 2022/23 y 2023/24, cada partido con datos anteriores.
+- Resultado del 2026-12-03 (todos los mercados juntos): lo que dice y lo que pasa difieren en 1.2 puntos o menos en
+  LaLiga + Premier (1520 partidos), en Serie A + Bundesliga + Ligue 1 (2058, no se usaron para ajustar) y en copas con
+  el modelo cruzado (651), salvo copas de 85 % o más (dijo 88.4 %, pasó 91.7 %). Ningún mercado salió inflado.
+- Se quedó corto: ganador 55-65 % en LaLiga + Premier (59.4 % → 65.2 %) y en copas (59.4 % → 68.1 %); goles por equipo
+  85 % o más en copas (88.4 % → 93.2 %). No se cambió el modelo.
+- Límites: los parámetros se ajustaron con esos mismos datos de LaLiga y Premier (resultado optimista). Calibrado no es
+  lo mismo que útil: córners y tarjetas calibran bien pero casi no superan al promedio de la liga. El goleador y el xG
+  no se revisan (no hay datos de esas temporadas). La prueba de verdad es la Fase 4.
+
 ### Reporte y lista (web)
 - `/dashboard`: próximos partidos (3, 7 o 14 días) en hora de El Salvador. El orden por confianza es de la Fase 3.
 - `/partidos/{id}`: reporte con el último pronóstico **guardado** (no recalcula). Diseño propio mobile-first;
@@ -281,7 +293,15 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 - El plan gratis de API-Football solo permite las temporadas 2022 a 2024 (comprobado el 2026-12-02).
   Para partidos actuales hay que pasar al plan Pro y subir `API_FOOTBALL_DAILY_LIMIT`.
 
-### Pendientes para la Fase 2
+### Pendientes para la Fase 2 (cerrada el 2026-12-03)
+
+Los 12 pasos están hechos. Quedan abiertos:
+- Ajustar el diseño del reporte cuando el usuario mande las capturas de Previa90.
+- Descargar Libertadores, Sudamericana, Concacaf y copas de Brasil y Argentina (autorizado) y recalibrar el cruzado.
+- Con plan Pro, pedir lesionados y alineaciones de las ligas.
+- La regla de pedir cada fecha una sola vez a API-Football (resultados y cambios de horario).
+
+Notas de la fase:
 
 - Las posiciones se calculan con nuestros resultados (`TablaDeLiga`, paso 4), no se guardan en `standings`.
   Esa tabla queda para comparar con la API cuando haya plan Pro. Zonas y sanciones en `config/ligas.php`
@@ -337,6 +357,8 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 
 ### Pendientes para la Fase 3
 
+- Del control de calibración (paso 12): el favorito 1X2 pasa del 75 % pocas veces (64 de 1520 partidos en LaLiga +
+  Premier) y "ambos marcan" casi nunca pasa del 65 %. Habrá pocos pronósticos de confianza "Alta" en esos mercados.
 - Cada pronóstico ya guarda qué datos le faltaron (paso 10, códigos en `config/modelo.php`, 'faltan'). Falta aplicar
   la regla de calidad de datos con esos códigos. Lesionados y alineaciones faltan siempre con el plan gratis.
 - Córners y tarjetas: confianza máxima "Media" por defecto, porque en la calibración el modelo apenas mejora a la
