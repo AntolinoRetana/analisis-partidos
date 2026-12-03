@@ -1,0 +1,113 @@
+<?php
+
+use App\Futbol\Pronostico\Pronosticador;
+use App\Futbol\Pronostico\VersionDelModelo;
+use App\Models\Competition;
+use App\Models\Fixture;
+use App\Models\Prediction;
+use App\Models\PredictionMarket;
+use App\Models\Scorer;
+use App\Models\Team;
+use App\Services\Pronosticos\GuardadorDePronosticos;
+use Illuminate\Support\Carbon;
+
+// Liga activa de 6 equipos con dos temporadas jugadas (con córners) y un partido por jugar
+beforeEach(function () {
+    $this->travelTo('2026-12-01 12:00');
+    $this->liga = Competition::create(['name' => 'La Liga', 'country' => 'Spain', 'type' => 'liga', 'csv_code' => 'SP1', 'active' => true]);
+    $this->equipos = collect(range(1, 6))->map(fn ($i) => Team::create(['name' => "Equipo {$i}", 'csv_name' => "Equipo {$i}", 'country' => 'Spain']));
+
+    foreach ([2025 => '2025-08-15', 2026 => '2026-08-15'] as $anio => $inicio) {
+        $this->temporadas[$anio] = $this->liga->seasons()->create(['year' => $anio, 'current' => $anio === 2026]);
+        $dia = 0;
+
+        foreach ($this->equipos as $local) {
+            foreach ($this->equipos as $visita) {
+                if ($local->is($visita) || ($anio === 2026 && $dia >= 12)) {
+                    continue;
+                }
+
+                $f = Fixture::create([
+                    'season_id' => $this->temporadas[$anio]->id, 'home_team_id' => $local->id, 'away_team_id' => $visita->id,
+                    'kickoff_at' => Carbon::parse($inicio)->addDays(4 * $dia++), 'status' => 'FT',
+                    // El equipo 1 es el más goleador
+                    'home_goals' => $local->id === $this->equipos[0]->id ? 3 : 1, 'away_goals' => $dia % 2,
+                ]);
+                $f->stats()->create(['team_id' => $local->id, 'corners' => 6, 'yellow_cards' => 2, 'red_cards' => 0]);
+                $f->stats()->create(['team_id' => $visita->id, 'corners' => 4, 'yellow_cards' => 2, 'red_cards' => 0]);
+            }
+        }
+    }
+
+    $this->partido = Fixture::create([
+        'season_id' => $this->temporadas[2026]->id, 'home_team_id' => $this->equipos[0]->id, 'away_team_id' => $this->equipos[1]->id,
+        'kickoff_at' => '2026-12-03 21:00', 'status' => 'NS',
+    ]);
+    Scorer::create(['season_id' => $this->temporadas[2026]->id, 'team_id' => $this->equipos[0]->id, 'player_id' => 9,
+        'player_name' => 'Goleador', 'goals' => 8, 'played' => 6, 'fetched_at' => now()]);
+});
+
+test('calcula todos los mercados y anota los datos que faltan', function () {
+    $p = app(Pronosticador::class)->pronosticar($this->partido->load('season.competition'), now()->getTimestamp());
+
+    expect($p->modelo)->toBe('liga')
+        ->and($p->probabilidad('1x2', 'local') + $p->probabilidad('1x2', 'empate') + $p->probabilidad('1x2', 'visita'))->toEqualWithDelta(1.0, 1e-6)
+        ->and($p->probabilidad('1x2', 'local'))->toBeGreaterThan($p->probabilidad('1x2', 'visita'))
+        ->and($p->probabilidad('goles', 'mas_2.5') + $p->probabilidad('goles', 'menos_2.5'))->toEqualWithDelta(1.0, 1e-6)
+        ->and($p->probabilidad('corners_total', 'mas_9.5'))->not->toBeNull()
+        ->and($p->probabilidad('goleador_local', 'Goleador'))->toBeGreaterThan(0.3)
+        // Sin remates en los datos, sin árbitro, sin goleadores del visitante; nunca hay lesionados ni alineaciones
+        ->and($p->faltan)->toContain('remates', 'remates_a_puerta', 'arbitro', 'goleadores', 'lesionados', 'alineaciones')
+        ->and($p->faltan)->not->toContain('corners', 'tarjetas', 'pocos_partidos');
+});
+
+test('guarda el pronóstico y lo reemplaza hasta que empieza el partido', function () {
+    $this->artisan('pronosticos:generar')->expectsOutputToContain('1 pronósticos guardados')->assertSuccessful();
+    $filas = PredictionMarket::count();
+    $this->artisan('pronosticos:generar')->assertSuccessful();
+
+    $p = Prediction::sole();
+    expect(PredictionMarket::count())->toBe($filas)
+        ->and($p->model_version)->toBe(config('modelo.version'))
+        ->and($p->fingerprint)->toBe(VersionDelModelo::huella())
+        ->and($p->data_until->format('Y-m-d H:i'))->toBe('2026-12-01 12:00')
+        ->and($p->missing)->toContain('alineaciones')
+        ->and($p->details['local']['partidos'])->toBeGreaterThan(0);
+
+    // Ya empezó: queda fijo
+    $this->travelTo('2026-12-03 21:01');
+    $this->artisan('pronosticos:generar')->expectsOutputToContain('0 pronósticos guardados')->assertSuccessful();
+    expect(Prediction::sole()->updated_at->format('Y-m-d'))->toBe('2026-12-01');
+    expect(fn () => app(GuardadorDePronosticos::class)->guardar($this->partido,
+        app(Pronosticador::class)->pronosticar($this->partido, now()->getTimestamp()), now()))->toThrow(RuntimeException::class);
+});
+
+test('una versión nueva del modelo guarda otro pronóstico, sin borrar el anterior', function () {
+    $this->artisan('pronosticos:generar')->assertSuccessful();
+    $huella = VersionDelModelo::huella();
+
+    config(['modelo.version' => '2.1', 'modelo.parametros.acercar' => 20.0]);
+    $this->artisan('pronosticos:generar')->assertSuccessful();
+
+    expect(Prediction::pluck('model_version')->sort()->values()->all())->toBe(['2.0', '2.1'])
+        ->and(VersionDelModelo::huella())->not->toBe($huella);
+});
+
+test('no pronostica ligas inactivas y avisa cuando un equipo no tiene datos', function () {
+    $extra = Competition::create(['name' => 'Championship', 'country' => 'England', 'type' => 'liga', 'csv_code' => 'E1']);
+    $temporadaExtra = $extra->seasons()->create(['year' => 2026, 'current' => true]);
+    Fixture::create(['season_id' => $temporadaExtra->id, 'home_team_id' => $this->equipos[2]->id, 'away_team_id' => $this->equipos[3]->id,
+        'kickoff_at' => '2026-12-02 20:00', 'status' => 'NS']);
+
+    $copa = Competition::create(['name' => 'UEFA Champions League', 'country' => 'World', 'type' => 'copa', 'api_football_id' => 2]);
+    $amateur = Team::create(['name' => 'Club Amateur']);
+    Fixture::create(['season_id' => $copa->seasons()->create(['year' => 2026])->id, 'home_team_id' => $this->equipos[0]->id,
+        'away_team_id' => $amateur->id, 'kickoff_at' => '2026-12-03 20:00', 'status' => 'NS']);
+
+    $this->artisan('pronosticos:generar')
+        ->expectsOutputToContain('Equipo 1 - Club Amateur: A uno de los dos equipos le faltan partidos de liga recientes.')
+        ->expectsOutputToContain('1 pronósticos guardados')
+        ->assertSuccessful();
+
+    expect(Prediction::sole()->fixture_id)->toBe($this->partido->id);
+});

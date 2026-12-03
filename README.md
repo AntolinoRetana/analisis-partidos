@@ -48,6 +48,7 @@ docker compose exec app php artisan admin:crear CORREO
 | Calcular un partido de liga | `docker compose exec app php artisan modelo:partido "Real Madrid" Alaves --fecha=2026-11-28` |
 | Ver los próximos partidos | `docker compose exec app php artisan partidos:proximos --dias=3` (`--todas` incluye las ligas extra) |
 | Bajar ya los próximos partidos de los CSV | `docker compose exec app php artisan csv:proximos` |
+| Guardar ya los pronósticos de los próximos días | `docker compose exec app php artisan pronosticos:generar --dias=3` |
 | Calcular un partido de copa o entre ligas | `docker compose exec app php artisan modelo:copa "Club Brugge" "Aston Villa" "UEFA Champions League" --fecha=2025-03-04` |
 | Ingresar un partido a mano | `docker compose exec app php artisan partido:ingresar "UEFA Europa League" Betis Celtic "2026-12-10 14:00"` (con `--marcador=2-1` cuando termine) |
 | Tabla de posiciones (también en una fecha pasada) | `docker compose exec app php artisan tabla:ver "La Liga" --temporada=2023 --fecha=2024-05-01` |
@@ -62,6 +63,6 @@ docker compose exec app php artisan admin:crear CORREO
 | Tras cambiar `.env` o código de colas | `docker compose restart app queue scheduler` |
 
 Si los contenedores están encendidos, se ejecutan solos (hora de El Salvador): los CSV los martes a las 4:00,
-`csv:proximos` todos los días a las 5:30 y `datos:actualizar` todos los días a las 6:00.
+`csv:proximos` todos los días a las 5:30, `datos:actualizar` a las 6:00 y `pronosticos:generar` a las 6:30.
 
 Qué cubre cada fuente: ver "Fuentes de datos por competición" en [CLAUDE.md](CLAUDE.md).

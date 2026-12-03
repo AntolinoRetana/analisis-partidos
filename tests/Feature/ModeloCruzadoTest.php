@@ -6,6 +6,7 @@ use App\Futbol\Cruzado\ParametrosCruzados;
 use App\Futbol\Cruzado\PartidoDeCopa;
 use App\Models\Competition;
 use App\Models\Fixture;
+use App\Models\Prediction;
 use App\Models\Team;
 use Illuminate\Support\Carbon;
 
@@ -138,4 +139,20 @@ test('el ingreso manual rechaza datos mal escritos', function () {
     $this->artisan('partido:ingresar', [...$args, 'competicion' => 'Super Cup'])->expectsOutputToContain('Usa el id')->assertFailed();
     $this->artisan('partido:ingresar', [...$args, 'local' => 'Inventado'])->assertFailed();
     $this->artisan('partido:ingresar', [...$args, 'competicion' => 'Spain Super Cup'])->expectsOutputToContain('no tiene una temporada')->assertFailed();
+});
+
+test('guarda el pronóstico de un partido de copa con el modelo cruzado', function () {
+    $this->travelTo('2024-09-10 12:00');
+    $partido = Fixture::create(['season_id' => $this->temporadasCopa[2024]->id, 'home_team_id' => $this->equipos[1][0]->id,
+        'away_team_id' => $this->equipos[0][1]->id, 'kickoff_at' => '2024-09-12 19:00', 'status' => 'NS']);
+
+    $this->artisan('pronosticos:generar')->expectsOutputToContain('1 pronósticos guardados')->assertSuccessful();
+
+    $p = Prediction::sole();
+    expect($p->fixture_id)->toBe($partido->id)
+        ->and($p->model)->toBe('cruzado')
+        // El equipo de la liga fuerte es favorito aunque juegue fuera
+        ->and($p->load('markets')->probabilidad('1x2', 'visita'))->toBeGreaterThan($p->probabilidad('1x2', 'local'))
+        ->and($p->missing)->toContain('corners', 'tarjetas', 'remates', 'remates_a_puerta', 'liga_poco_fiable')
+        ->and($p->details['visita']['factor_liga'])->toBeGreaterThan($p->details['local']['factor_liga']);
 });

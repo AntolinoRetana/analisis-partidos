@@ -16,3 +16,6 @@ Schedule::command('csv:proximos')->dailyAt('05:30')->timezone('America/El_Salvad
 
 // Temporada actual de las competiciones sin CSV y calendario de las 5 grandes ligas, cada mañana
 Schedule::command('datos:actualizar')->dailyAt('06:00')->timezone('America/El_Salvador')->withoutOverlapping();
+
+// Pronósticos de los próximos días, con los datos recién bajados
+Schedule::command('pronosticos:generar')->dailyAt('06:30')->timezone('America/El_Salvador')->withoutOverlapping();

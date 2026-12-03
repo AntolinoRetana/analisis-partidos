@@ -3,6 +3,28 @@
 // Parámetros del modelo de goles. Se ajustan solo con las temporadas de estudio: php artisan modelo:calibrar
 return [
 
+    // Versión del modelo que se guarda con cada pronóstico. Subirla al cambiar el código del modelo.
+    // (Un cambio en los parámetros de este archivo se nota solo: cambia la "huella".)
+    'version' => '2.0',
+
+    // Datos que pueden faltarle a un pronóstico (se guardan los códigos)
+    'faltan' => [
+        'lesionados' => 'Lesionados y sancionados',
+        'alineaciones' => 'Alineaciones',
+        'pocos_partidos' => 'Pocos partidos recientes de algún equipo',
+        'corners' => 'Córners',
+        'tarjetas' => 'Tarjetas',
+        'remates' => 'Remates',
+        'remates_a_puerta' => 'Remates a puerta',
+        'arbitro' => 'Árbitro o su historial',
+        'goleadores' => 'Goleadores',
+        'liga_poco_fiable' => 'Tipo de cambio de una liga con pocos cruces',
+        'copa_sin_calibrar' => 'Competición sin calibrar en el modelo cruzado',
+    ],
+
+    // Con menos partidos de liga en el último año, el equipo tiene "pocos partidos"
+    'pocos_partidos' => 10,
+
     // Temporadas con las que se ajustan los parámetros
     'estudio' => [2022, 2023],
 

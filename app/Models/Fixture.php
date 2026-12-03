@@ -35,6 +35,11 @@ class Fixture extends Model
         return $this->belongsTo(Team::class, 'away_team_id');
     }
 
+    public function predictions(): HasMany
+    {
+        return $this->hasMany(Prediction::class);
+    }
+
     public function stats(): HasMany
     {
         return $this->hasMany(FixtureStat::class);

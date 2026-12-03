@@ -99,6 +99,14 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 - En 2023/24 acertó el favorito 1X2 el 51.8 % (sin diferencia entre ligas: 45.2 %; promedio de cada copa: 44.9 %).
 - Solo goles: córners, tarjetas y remates salen "sin datos". Equipos sin liga con datos (amateurs) no se calculan.
 
+### Pronósticos guardados
+- `pronosticos:generar` (cada día a las 6:30) guarda los partidos por jugar de los próximos 3 días: ligas activas con
+  el modelo de liga y copas con el modelo cruzado. Tablas `predictions` (uno por partido y versión) y
+  `prediction_markets` (una fila por mercado y opción).
+- Se recalcula hasta el inicio del partido; desde ahí queda fijo y es el que se compara con el resultado.
+- Cada pronóstico guarda la versión del modelo (`modelo.version`: subirla al cambiar el código del modelo) y una huella
+  de los parámetros de `config/modelo.php`. Una versión nueva guarda otro pronóstico sin borrar el anterior.
+
 ### Detector de patrones
 - Frecuencias "N de los últimos M" en últimos 5, 10 y 20 partidos, separando casa y fuera, más el H2H.
 - Ejemplos: "Atlético marcó en 18 de sus últimos 20 de visita", "9 de 10 H2H con menos de 3.5 goles".
@@ -318,7 +326,8 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 
 ### Pendientes para la Fase 3
 
-- Cada pronóstico indica qué datos le faltaron y aplica la regla de calidad de datos.
+- Cada pronóstico ya guarda qué datos le faltaron (paso 10, códigos en `config/modelo.php`, 'faltan'). Falta aplicar
+  la regla de calidad de datos con esos códigos. Lesionados y alineaciones faltan siempre con el plan gratis.
 - Córners y tarjetas: confianza máxima "Media" por defecto, porque en la calibración el modelo apenas mejora a la
   referencia (promedio de la liga). Solo pueden subir si los exámenes de la Fase 4 demuestran que aciertan.
   Remates y remates a puerta siguen las reglas normales.
