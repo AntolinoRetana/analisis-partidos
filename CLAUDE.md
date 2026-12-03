@@ -97,7 +97,8 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
   × factor de su liga ÷ factor de la liga rival.
 - Parámetros calibrados el 2026-12-03 con las copas 2022/23 y 2023/24 (`modelo:calibrar-cruzado`). Los factores se
   ajustan solo con copas anteriores al 2024-07-01 y quedan fijos: las copas 2024/25 son examen.
-- En 2023/24 acertó el favorito 1X2 el 51.8 % (sin diferencia entre ligas: 45.2 %; promedio de cada copa: 44.9 %).
+- En 2023/24 acertó el favorito 1X2 el 51.6 % (sin diferencia entre ligas: 45.0 %; promedio de cada copa: 44.9 %),
+  recalibrado el 2026-12-03 tras corregir marcadores de prórroga de API-Football (versión 2.1).
 - Solo goles: córners, tarjetas y remates salen "sin datos". Equipos sin liga con datos (amateurs) no se calculan.
 
 ### Pronósticos guardados
@@ -255,6 +256,38 @@ Pasos:
 10. Guardar cada pronóstico con la versión del modelo y los datos faltantes.
 11. Reporte del partido y lista de próximos partidos.
 12. Control de calibración con 2022/23 y 2023/24.
+
+## Fase 3: plan aprobado (2026-12-03)
+
+Sin consultas a la API. No cambia ninguna probabilidad salvo al marcar una baja (paso 6).
+
+Decisiones:
+- Confianza = el menor entre el nivel por probabilidad y el nivel por señales, y después los topes. Se da al lado más
+  probable de cada mercado. Las señales nunca suben el nivel.
+- Señales (temporada local, temporada visitante, últimos 5 de cada uno, H2H) comparadas con la probabilidad del modelo:
+  en contra si su frecuencia está 15 puntos o más por debajo; a favor si está a 5 puntos o menos por debajo, o por
+  encima; neutral en medio. Valores en el config, se revisan en el paso 3. Con muestra chica la señal no cuenta.
+- Si ninguna señal tiene muestra suficiente, el nivel por señales es como máximo Media-alta.
+- Topes: `pocos_partidos`, `liga_poco_fiable` y `copa_sin_calibrar` impiden Alta; copas máximo Media hasta las
+  alineaciones; amistosos, femeninas y asiáticas máximo Media; córners, tarjetas y goleador máximo Media.
+- Bajas desconocidas (plan gratis): en ligas no bloquean Alta. Se muestra "Sin datos de bajas: revisa Sofascore antes
+  de apostar".
+- Si en el paso 3 las señales no mejoran el acierto, el nivel queda solo por probabilidad y topes, y los patrones se
+  muestran solo como información.
+- Bajas: solo el administrador las marca. Parte del jugador = (goles + asistencias del jugador) / (goles + asistencias
+  del equipo). Reemplazo 0.5, tope −30 % de ataque por equipo; defensa o portero ×1.03 / ×1.07 / ×1.12 a los goles que
+  recibe el equipo. La confianza baja un nivel solo si la baja es clave: atacante o mediocampista con 15 % o más de
+  los goles + asistencias del equipo, o defensa o portero de impacto medio o alto.
+- Estadísticas por tamaño de fold: en la Fase 5.
+
+Pasos:
+1. Detector de patrones (5/10/20 casa y fuera, H2H, rachas fuertes), solo con partidos anteriores.
+2. Escala de confianza con señales y topes, guardada en `prediction_markets`.
+3. Revisión de la escala con 2022/23 y 2023/24 (`confianza:control`).
+4. Lista ordenada por confianza y reporte con niveles, motivos y patrones.
+5. Historial de aciertos (`historial:marcar`, `/historial`).
+6. Ajuste por bajas.
+7. Cierre: pruebas, CLAUDE.md, lista de fases.
 
 ## Fuentes de datos por competición
 

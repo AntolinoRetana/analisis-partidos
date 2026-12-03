@@ -86,11 +86,12 @@ test('guarda el pronóstico y lo reemplaza hasta que empieza el partido', functi
 test('una versión nueva del modelo guarda otro pronóstico, sin borrar el anterior', function () {
     $this->artisan('pronosticos:generar')->assertSuccessful();
     $huella = VersionDelModelo::huella();
+    $anterior = config('modelo.version');
 
-    config(['modelo.version' => '2.1', 'modelo.parametros.acercar' => 20.0]);
+    config(['modelo.version' => 'prueba', 'modelo.parametros.acercar' => 20.0]);
     $this->artisan('pronosticos:generar')->assertSuccessful();
 
-    expect(Prediction::pluck('model_version')->sort()->values()->all())->toBe(['2.0', '2.1'])
+    expect(Prediction::pluck('model_version')->sort()->values()->all())->toBe([$anterior, 'prueba'])
         ->and(VersionDelModelo::huella())->not->toBe($huella);
 });
 

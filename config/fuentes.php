@@ -21,4 +21,11 @@ return [
     // LaLiga y Premier: los partidos salen de los CSV, los goleadores de aquí.
     'goleadores' => [2 => 'CL', 71 => 'BSA', 140 => 'PD', 39 => 'PL'],
 
+    // Partidos que API-Football trae mal y que no se pueden detectar solos: id del partido => datos correctos.
+    // Se aplican también al reaplicar las respuestas guardadas.
+    'correcciones_api_football' => [
+        // Final de la Carabao 2024: 0-0 a los 90 minutos, Liverpool ganó en la prórroga. La API dice FT 0-1.
+        1168059 => ['status' => 'AET', 'home_goals' => 0, 'away_goals' => 0],
+    ],
+
 ];

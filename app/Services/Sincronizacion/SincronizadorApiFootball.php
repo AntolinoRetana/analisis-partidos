@@ -38,23 +38,46 @@ class SincronizadorApiFootball
         $pais = $pais === 'World' ? null : $pais;
 
         foreach ($respuesta['response'] ?? [] as $x) {
-            $terminado = in_array($x['fixture']['status']['short'], Fixture::TERMINADO, true);
-            // Siempre el marcador de los 90 minutos
+            $estado = self::estado($x);
+            $terminado = in_array($estado, Fixture::TERMINADO, true);
+            // Siempre el marcador de los 90 minutos (sin prórroga ni penales)
             $final = $terminado ? $x['score']['fulltime'] : [];
             $descanso = $terminado ? $x['score']['halftime'] : [];
 
+            $datos = [
+                'kickoff_at' => Carbon::parse($x['fixture']['date'])->utc(),
+                'status' => $estado,
+                'round' => $x['league']['round'] ?? null,
+                'referee' => $x['fixture']['referee'] ?? null,
+                'home_goals' => $final['home'] ?? null,
+                'away_goals' => $final['away'] ?? null,
+                'home_goals_ht' => $descanso['home'] ?? null,
+                'away_goals_ht' => $descanso['away'] ?? null,
+            ];
+
+            // Errores de la fuente revisados a mano (config/fuentes.php)
+            $datos = array_replace($datos, config('fuentes.correcciones_api_football')[$x['fixture']['id']] ?? []);
+
             $this->partidos->guardar($temporada, 'api_football_id', $x['fixture']['id'],
-                $this->equipo($x['teams']['home'], $pais), $this->equipo($x['teams']['away'], $pais), [
-                    'kickoff_at' => Carbon::parse($x['fixture']['date'])->utc(),
-                    'status' => $x['fixture']['status']['short'],
-                    'round' => $x['league']['round'] ?? null,
-                    'referee' => $x['fixture']['referee'] ?? null,
-                    'home_goals' => $final['home'] ?? null,
-                    'away_goals' => $final['away'] ?? null,
-                    'home_goals_ht' => $descanso['home'] ?? null,
-                    'away_goals_ht' => $descanso['away'] ?? null,
-                ]);
+                $this->equipo($x['teams']['home'], $pais), $this->equipo($x['teams']['away'], $pais), $datos);
         }
+    }
+
+    // La API a veces marca "FT" un partido que tuvo prórroga o penales: se corrige con lo que trae en 'score'
+    private static function estado(array $x): string
+    {
+        $estado = $x['fixture']['status']['short'];
+        $conDatos = fn (?array $marcador) => ($marcador['home'] ?? null) !== null || ($marcador['away'] ?? null) !== null;
+
+        if ($estado !== 'FT') {
+            return $estado;
+        }
+
+        return match (true) {
+            $conDatos($x['score']['penalty'] ?? null) => 'PEN',
+            $conDatos($x['score']['extratime'] ?? null) => 'AET',
+            default => 'FT',
+        };
     }
 
     public function estadisticas(Fixture $partido, array $respuesta): void
