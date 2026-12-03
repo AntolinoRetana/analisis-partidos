@@ -13,6 +13,10 @@ return [
     // Solo se guardan partidos de equipos ya emparejados con su nombre del CSV, para no crear partidos repetidos.
     'calendario' => [140 => 'PD', 39 => 'PL', 135 => 'SA', 78 => 'BL1', 61 => 'FL1'],
 
+    // Ligas cuyo CSV ya trae el árbitro: no se toma el de football-data.org, que lo escribe distinto
+    // ("Michael Oliver" contra "M Oliver") y rompería su historial de tarjetas.
+    'arbitro_del_csv' => [39],
+
     // Goleadores de football-data.org (lista completa, con asistencias): id => código.
     // LaLiga y Premier: los partidos salen de los CSV, los goleadores de aquí.
     'goleadores' => [2 => 'CL', 71 => 'BSA', 140 => 'PD', 39 => 'PL'],

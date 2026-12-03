@@ -5,6 +5,10 @@
 
     <div class="py-6 sm:py-12">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
+            <a href="{{ route('admin.partidos.nuevo') }}" class="block bg-white shadow-sm rounded-lg p-6 text-gray-900 underline">
+                Ingresar un partido a mano
+            </a>
+
             <a href="{{ route('admin.equipos') }}" class="block bg-white shadow-sm rounded-lg p-6 text-gray-900 underline">
                 Corregir nombres de equipos
             </a>

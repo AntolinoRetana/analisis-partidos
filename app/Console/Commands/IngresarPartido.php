@@ -3,10 +3,11 @@
 namespace App\Console\Commands;
 
 use App\Models\Competition;
-use App\Models\Fixture;
 use App\Models\Team;
+use App\Services\Partidos\IngresoManual;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
+use RuntimeException;
 
 // Para partidos que ninguna fuente trae (por ejemplo, Europa League sin plan Pro)
 class IngresarPartido extends Command
@@ -20,10 +21,7 @@ class IngresarPartido extends Command
 
     protected $description = 'Guarda a mano un partido (si ya existe del mismo cruce, lo actualiza)';
 
-    // Una fuente que traiga el mismo cruce en estos días lo une con el ingresado a mano
-    private const DIAS_DE_MARGEN = 3;
-
-    public function handle(): int
+    public function handle(IngresoManual $ingreso): int
     {
         $copas = Competition::buscar($this->argument('competicion'));
 
@@ -39,48 +37,21 @@ class IngresarPartido extends Command
         $visita = $this->equipo($this->argument('visita'));
         $marcador = $this->marcador();
 
-        if (! $local || ! $visita || $marcador === false || $local->is($visita)) {
-            if ($local && $local->is($visita)) {
-                $this->error('Local y visita son el mismo equipo.');
-            }
-
+        if (! $local || ! $visita || $marcador === false) {
             return self::FAILURE;
         }
 
         $inicio = Carbon::parse($this->argument('fecha'), config('app.display_timezone'))->utc();
-        $dia = $inicio->toDateString();
-        $temporada = $competicion->seasons()->whereDate('starts_on', '<=', $dia)->whereDate('ends_on', '>=', $dia)->orderByDesc('year')->first();
 
-        if (! $temporada) {
-            $this->error("{$competicion->name} no tiene una temporada que incluya el {$dia}.");
+        try {
+            $partido = $ingreso->guardar($competicion, $local, $visita, $inicio, $marcador, (bool) $this->option('neutral'), $this->option('ronda'));
+        } catch (RuntimeException $e) {
+            $this->error($e->getMessage());
 
             return self::FAILURE;
         }
 
-        $partido = Fixture::where(['season_id' => $temporada->id, 'home_team_id' => $local->id, 'away_team_id' => $visita->id])
-            ->whereBetween('kickoff_at', [$inicio->copy()->subDays(self::DIAS_DE_MARGEN), $inicio->copy()->addDays(self::DIAS_DE_MARGEN)])
-            ->first() ?? new Fixture(['season_id' => $temporada->id, 'home_team_id' => $local->id, 'away_team_id' => $visita->id]);
-        $nuevo = ! $partido->exists;
-
-        $partido->fill([
-            'kickoff_at' => $inicio,
-            'status' => $marcador ? 'FT' : 'NS',
-            'home_goals' => $marcador[0] ?? null,
-            'away_goals' => $marcador[1] ?? null,
-        ]);
-
-        // Sin --neutral se deja como estaba: decide la regla de config/modelo.php
-        if ($this->option('neutral')) {
-            $partido->neutral = true;
-        }
-
-        if ($this->option('ronda')) {
-            $partido->round = $this->option('ronda');
-        }
-
-        $partido->save();
-
-        $this->info(($nuevo ? 'Guardado' : 'Actualizado')." (id {$partido->id}): {$local->name} vs {$visita->name}, {$competicion->name} {$temporada->year}, "
+        $this->info(($partido->wasRecentlyCreated ? 'Guardado' : 'Actualizado')." (id {$partido->id}): {$local->name} vs {$visita->name}, {$competicion->name} {$partido->season->year}, "
             .$inicio->copy()->local()->format('d/m/Y H:i').($marcador ? ", {$marcador[0]}-{$marcador[1]}" : ', por jugar').'.');
 
         return self::SUCCESS;

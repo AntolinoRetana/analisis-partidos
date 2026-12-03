@@ -107,6 +107,14 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 - Cada pronóstico guarda la versión del modelo (`modelo.version`: subirla al cambiar el código del modelo) y una huella
   de los parámetros de `config/modelo.php`. Una versión nueva guarda otro pronóstico sin borrar el anterior.
 
+### Reporte y lista (web)
+- `/dashboard`: próximos partidos (3, 7 o 14 días) en hora de El Salvador. El orden por confianza es de la Fase 3.
+- `/partidos/{id}`: reporte con el último pronóstico **guardado** (no recalcula). Diseño propio mobile-first;
+  **pendiente ajustarlo cuando el usuario mande las capturas de Previa90**.
+- Las cuotas solo las lee `Services/Presentacion/CuotasDeReferencia`, para la última tarjeta del reporte
+  ("Cuota Bet365 (referencia)") y el comparador opcional. Una prueba impide que el modelo la use.
+- Los cambios hechos a mano (árbitro, partido nuevo) recalculan el pronóstico en la cola (`CalcularPronostico`).
+
 ### Detector de patrones
 - Frecuencias "N de los últimos M" en últimos 5, 10 y 20 partidos, separando casa y fuera, más el H2H.
 - Ejemplos: "Atlético marcó en 18 de sus últimos 20 de visita", "9 de 10 H2H con menos de 3.5 goles".
@@ -287,9 +295,10 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 - Al activar Pro, revisar la pantalla de nombres de equipos. Al corregir un nombre, el partido que había quedado
   repetido (uno por fuente) se une solo; las cuotas Bet365 de la copia borrada vuelven en el siguiente `csv:importar`.
   Los nombres que no se parecen van en `config/equipos.php` y se aplican con `equipos:equivalencias`.
-- Los CSV de LaLiga no traen el árbitro (los de Premier sí): en LaLiga no hay historial de árbitros. Saldrá del
-  ingreso manual (botón en el reporte, paso 11) o de la API. Al ingresarlo a mano, elegirlo de una lista para que
-  el nombre coincida con el historial (en los CSV de Premier se escribe "M Oliver").
+- Los CSV de LaLiga no traen el árbitro (los de Premier sí). football-data.org trae el de los partidos de LaLiga
+  2026/27 y el administrador puede elegirlo en el reporte, de la lista de nombres guardados. En la Premier se ignora
+  el de football-data.org (`fuentes.arbitro_del_csv`): lo escribe distinto que los CSV ("Michael Oliver" contra
+  "M Oliver").
 
 - Mercado de doble oportunidad (1X, X2, 12).
 - Goleador (hecho en el paso 6): goles esperados del equipo × parte de los goles del equipo que hace el jugador
@@ -320,7 +329,8 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
   cruzado no sabe aún cuánto vale cada liga de América (factor 1, con aviso). Consultas autorizadas por el usuario
   (2026-12-03), una sola vez y cuando convenga: Libertadores, Sudamericana, Concacaf Champions Cup, Copa do Brasil y
   Copa Argentina 2022-2024 (unas 15). Después, agregarlas a `copas_cruzado` y correr `modelo:calibrar-cruzado`.
-- Ingreso manual: `partido:ingresar` (por consola). El botón en la web queda para el reporte (paso 11).
+- Ingreso manual: `partido:ingresar` o la pantalla `/admin/partidos/nuevo` (solo administrador). La pantalla no crea
+  equipos nuevos; para eso, `partido:ingresar --crear-equipos`.
 - API-Football gratis también limita a 10 consultas por minuto. El servicio espera su turno
   (`API_FOOTBALL_PER_MINUTE`). Las rechazadas por ese límite cuentan en nuestro contador, no en el de la API.
 
@@ -350,6 +360,11 @@ Método de prueba:
    europeas, datos de API-Football) y 2025/26 como examen 2 (solo ligas de los CSV). No ajustar nada con los exámenes.
 3. Comparar aciertos de "estudio" contra "exámenes" para detectar si el modelo memoriza.
 4. Después, validar con la temporada actual 2026/27: pronósticos guardados antes del inicio de cada partido.
+
+Revisar si las probabilidades de goleador están infladas (por ejemplo, Raphinha 62 % contra el Celta el 2026-12-03
+parece alto). Posibles causas a mirar: los goles incluyen penaltis, "partidos jugados" no son minutos, el valor
+`modelo.goleador.acercar` se eligió a mano y no hay goleadores de temporadas pasadas para calibrarlo. Comparar con el
+historial de aciertos de 2026/27.
 
 También: validar el modelo cruzado de competiciones con las copas 2024/25 (examen; los factores están congelados con
 el estudio). Después de los exámenes, decidir si los factores se reajustan con todas las copas guardadas.

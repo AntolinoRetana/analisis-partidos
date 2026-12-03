@@ -4,6 +4,7 @@ use App\Futbol\Pronostico\Pronosticador;
 use App\Futbol\Pronostico\VersionDelModelo;
 use App\Models\Competition;
 use App\Models\Fixture;
+use App\Models\FixtureStat;
 use App\Models\Prediction;
 use App\Models\PredictionMarket;
 use App\Models\Scorer;
@@ -110,4 +111,19 @@ test('no pronostica ligas inactivas y avisa cuando un equipo no tiene datos', fu
         ->assertSuccessful();
 
     expect(Prediction::sole()->fixture_id)->toBe($this->partido->id);
+});
+
+test('guarda la segunda lectura con xG sin cambiar la probabilidad oficial', function () {
+    $this->partido->load('season.competition');
+    $sin = app(Pronosticador::class)->pronosticar($this->partido, now()->getTimestamp());
+
+    // El visitante genera mucho más peligro que los goles que marca
+    FixtureStat::query()->get()->each(function ($x) {
+        $x->update(['xg' => $x->team_id === $this->equipos[1]->id ? 3.0 : 1.0]);
+    });
+    $con = app(Pronosticador::class)->pronosticar($this->partido, now()->getTimestamp());
+
+    expect($sin->detalles['xg'])->toBeNull()
+        ->and($con->detalles['xg']['goles_visita'])->toBeGreaterThan($con->golesVisita)
+        ->and($con->mercados)->toEqual($sin->mercados);
 });

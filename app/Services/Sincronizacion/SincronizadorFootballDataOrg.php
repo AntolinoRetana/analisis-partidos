@@ -23,6 +23,7 @@ class SincronizadorFootballDataOrg
     public function partidos(Season $temporada, array $respuesta, bool $soloConCsv = false): array
     {
         $saltados = [];
+        $arbitroDelCsv = in_array($temporada->competition->api_football_id, config('fuentes.arbitro_del_csv'), true);
 
         foreach ($respuesta['matches'] ?? [] as $x) {
             // En eliminatorias aún sin definir no hay equipos
@@ -58,7 +59,7 @@ class SincronizadorFootballDataOrg
                 'kickoff_at' => Carbon::parse($x['utcDate'])->utc(),
                 'status' => $estado,
                 'round' => isset($x['matchday']) ? "Jornada {$x['matchday']}" : ($x['stage'] ?? null),
-                'referee' => $x['referees'][0]['name'] ?? null,
+                'referee' => $arbitroDelCsv ? null : ($x['referees'][0]['name'] ?? null),
                 'home_goals' => $final['home'] ?? null,
                 'away_goals' => $final['away'] ?? null,
                 'home_goals_ht' => $final ? ($x['score']['halfTime']['home'] ?? null) : null,

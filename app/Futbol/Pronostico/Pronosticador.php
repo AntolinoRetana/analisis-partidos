@@ -75,6 +75,8 @@ final class Pronosticador
         $equipo = fn (int $id) => ['ataque' => exp($fuerzas->ataque($id)), 'recibe' => exp(-$fuerzas->defensa($id)), 'partidos' => $fuerzas->partidos[$id] ?? 0];
         $detalles = ['localia' => exp($fuerzas->localia), 'local' => $equipo($partido->home_team_id), 'visita' => $equipo($partido->away_team_id)];
 
+        $detalles['xg'] = $this->segundaLectura($partido, $liga, $anio, $corte, $partidos, $ascendidos);
+
         [$conteos, $faltan, $detalles['conteos']] = $this->conteos($partido, $liga, $anio, $corte, $partidos, $ascendidos);
 
         return ['liga', $gl, $gv, [...$this->mercadosDeGoles($gl, $gv), ...$conteos], $faltan, $detalles];
@@ -112,6 +114,27 @@ final class Pronosticador
         ];
 
         return ['cruzado', $gl, $gv, $this->mercadosDeGoles($gl, $gv), $faltan, $detalles];
+    }
+
+    // Segunda lectura con xG: se muestra al lado, no cambia la probabilidad oficial. null si hay pocos partidos.
+    private function segundaLectura(Fixture $partido, Competition $liga, int $anio, int $corte, array $partidos, array $ascendidos): ?array
+    {
+        foreach ([$partido->home_team_id, $partido->away_team_id] as $equipo) {
+            $conXg = count(array_filter($partidos, fn (PartidoJugado $x) => $x->tieneXg() && in_array($equipo, [$x->local, $x->visita], true)));
+
+            if ($conXg < config('modelo.minimo_partidos')) {
+                return null;
+            }
+        }
+
+        [$gl, $gv] = $this->fuerzas($liga, $anio, $corte, $partidos, $ascendidos, 'xg')->golesEsperados($partido->home_team_id, $partido->away_team_id);
+        $m = new MercadosDeGoles(new MatrizDeMarcadores($gl, $gv, (float) config('modelo.parametros.rho')));
+
+        return [
+            'goles_local' => $gl, 'goles_visita' => $gv,
+            'local' => $m->local(), 'empate' => $m->empate(), 'visita' => $m->visita(),
+            'mas_2.5' => $m->masDe(2.5), 'ambos' => $m->ambosMarcan(),
+        ];
     }
 
     private function mercadosDeGoles(float $gl, float $gv): array
@@ -254,7 +277,8 @@ final class Pronosticador
     private function fuerzas(Competition $liga, int $anio, int $corte, array $partidos, array $ascendidos, string $dato): Fuerzas
     {
         return $this->fuerzas["{$liga->id}|{$anio}|{$corte}|{$dato}"] ??=
-            $this->ajuste->ajustar($partidos, $corte, Parametros::desdeConfig($dato), $ascendidos, dato: $dato);
+            // El xG son goles esperados: usa los parámetros de los goles
+            $this->ajuste->ajustar($partidos, $corte, Parametros::desdeConfig($dato === 'xg' ? 'goles' : $dato), $ascendidos, dato: $dato);
     }
 
     private static function fila(string $mercado, string $opcion, float $probabilidad): array

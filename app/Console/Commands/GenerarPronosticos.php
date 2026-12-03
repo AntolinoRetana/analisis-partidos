@@ -24,8 +24,7 @@ class GenerarPronosticos extends Command
             ->when($this->option('partido'),
                 fn ($q, $ids) => $q->whereIn('id', $ids),
                 fn ($q) => $q->where('kickoff_at', '<=', $ahora->copy()->addDays((int) $this->option('dias'))))
-            // Ligas activas y copas (las ligas extra solo dan datos al modelo cruzado)
-            ->whereHas('season.competition', fn ($q) => $q->where('active', true)->orWhere('type', 'copa'))
+            ->deCompeticionesSeguidas()
             ->orderBy('kickoff_at')
             ->get();
 

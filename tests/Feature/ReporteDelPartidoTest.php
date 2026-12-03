@@ -1,0 +1,129 @@
+<?php
+
+use App\Jobs\CalcularPronostico;
+use App\Models\Competition;
+use App\Models\Fixture;
+use App\Models\OddsReference;
+use App\Models\Prediction;
+use App\Models\Team;
+use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
+
+// Liga de 4 equipos con una temporada y media jugada y un partido por jugar, ya pronosticado
+beforeEach(function () {
+    $this->travelTo('2026-12-01 12:00');
+    $this->liga = Competition::create(['name' => 'Premier League', 'country' => 'England', 'type' => 'liga', 'csv_code' => 'E0', 'active' => true]);
+    $this->equipos = collect(['Arsenal', 'Chelsea', 'Everton', 'Leeds'])->map(fn ($n) => Team::create(['name' => $n, 'csv_name' => $n, 'country' => 'England']));
+
+    foreach ([2025 => '2025-08-15', 2026 => '2026-08-15'] as $anio => $inicio) {
+        $this->temporada = $this->liga->seasons()->create(['year' => $anio, 'current' => $anio === 2026, 'starts_on' => $inicio, 'ends_on' => ($anio + 1).'-05-30']);
+        $dia = 0;
+
+        foreach ($this->equipos as $local) {
+            foreach ($this->equipos as $visita) {
+                if ($local->isNot($visita)) {
+                    Fixture::create(['season_id' => $this->temporada->id, 'home_team_id' => $local->id, 'away_team_id' => $visita->id,
+                        'kickoff_at' => Carbon::parse($inicio)->addDays(7 * $dia++), 'status' => 'FT', 'referee' => 'M Oliver',
+                        'home_goals' => $local->name === 'Arsenal' ? 3 : 1, 'away_goals' => $dia % 2]);
+                }
+            }
+        }
+    }
+
+    $this->partido = Fixture::create(['season_id' => $this->temporada->id, 'home_team_id' => $this->equipos[0]->id,
+        'away_team_id' => $this->equipos[1]->id, 'kickoff_at' => '2026-12-02 20:00', 'status' => 'NS']);
+    OddsReference::create(['fixture_id' => $this->partido->id, 'bookmaker' => 'Bet365', 'market' => '1x2', 'selection' => 'local', 'odd' => 1.73, 'source' => 'csv']);
+    $this->artisan('pronosticos:generar')->assertSuccessful();
+
+    $this->usuario = User::factory()->create();
+    $this->admin = User::factory()->create(['email' => 'admin@example.com']);
+    $this->admin->forceFill(['role' => User::ADMIN])->save();
+});
+
+it('pide sesión para ver la lista y el reporte', function () {
+    $this->get('/dashboard')->assertRedirect('/login');
+    $this->get("/partidos/{$this->partido->id}")->assertRedirect('/login');
+});
+
+it('lista los próximos partidos con su pronóstico, en hora local y sin cuotas', function () {
+    $this->actingAs($this->usuario)->get('/dashboard')
+        ->assertOk()
+        // 20:00 UTC = 14:00 en El Salvador
+        ->assertSeeInOrder(['Premier League', '14:00', 'Arsenal', 'Chelsea', 'Más de 2.5'])
+        ->assertDontSee('Bet365')
+        ->assertDontSee('1.73');
+});
+
+it('muestra el reporte con la cuota Bet365 solo al final, como referencia', function () {
+    $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")
+        ->assertOk()
+        ->assertSeeInOrder(['Resumen', 'El modelo ve favorito a Arsenal', 'Resultado (90 minutos)', 'Goles',
+            'Últimos 5 partidos', 'En la tabla', 'Córners', 'Goleadores', 'Datos que faltan', 'Alineaciones',
+            'Cuota Bet365 (referencia)', '1.73', 'Comparar una cuota'])
+        // Sin córners en estos datos
+        ->assertSee('Sin datos.')
+        // El formulario del árbitro es solo del administrador
+        ->assertDontSee('Árbitro (administrador)');
+});
+
+it('la cuota no cambia el pronóstico', function () {
+    $antes = Prediction::sole()->markets()->orderBy('id')->pluck('probability')->all();
+    OddsReference::query()->update(['odd' => 9.5]);
+
+    $this->artisan('pronosticos:generar')->assertSuccessful();
+
+    expect(Prediction::sole()->markets()->orderBy('id')->pluck('probability')->all())->toBe($antes);
+});
+
+it('explica por qué no hay pronóstico', function () {
+    Prediction::query()->delete();
+
+    $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")
+        ->assertOk()->assertSee('Sin pronóstico')->assertSee('Cuota Bet365 (referencia)')->assertDontSee('Comparar una cuota');
+});
+
+it('el administrador elige el árbitro de la lista y se recalcula', function () {
+    $ruta = "/partidos/{$this->partido->id}/arbitro";
+    $this->actingAs($this->usuario)->patch($ruta, ['arbitro' => 'M Oliver'])->assertForbidden();
+
+    $this->actingAs($this->admin)->patch($ruta, ['arbitro' => 'Michael Oliver'])->assertSessionHasErrors('arbitro');
+    expect($this->partido->fresh()->referee)->toBeNull();
+
+    Queue::fake();
+    $this->actingAs($this->admin)->patch($ruta, ['arbitro' => 'M Oliver'])->assertSessionHas('aviso');
+    expect($this->partido->fresh()->referee)->toBe('M Oliver');
+    Queue::assertPushed(CalcularPronostico::class, fn ($j) => $j->partidoId === $this->partido->id);
+
+    // Ya empezado, no se puede cambiar
+    $this->travelTo('2026-12-02 21:00');
+    $this->actingAs($this->admin)->patch($ruta, ['arbitro' => null])->assertForbidden();
+});
+
+it('el administrador ingresa un partido a mano y se pronostica', function () {
+    $datos = ['competicion' => $this->liga->id, 'local' => "Everton #{$this->equipos[2]->id}",
+        'visita' => "Leeds #{$this->equipos[3]->id}", 'fecha' => '2026-12-03T13:00'];
+
+    $this->actingAs($this->usuario)->get('/admin/partidos/nuevo')->assertForbidden();
+    $this->actingAs($this->usuario)->post('/admin/partidos', $datos)->assertForbidden();
+    $this->actingAs($this->admin)->get('/admin/partidos/nuevo')->assertOk()->assertSee('Everton #');
+
+    // La cola de pruebas se ejecuta al momento
+    $this->actingAs($this->admin)->post('/admin/partidos', $datos)->assertSessionHas('aviso');
+    $nuevo = Fixture::where('home_team_id', $this->equipos[2]->id)->where('status', 'NS')->sole();
+    expect($nuevo->kickoff_at->format('Y-m-d H:i'))->toBe('2026-12-03 19:00')
+        ->and($nuevo->predictions()->count())->toBe(1);
+
+    $this->actingAs($this->admin)->post('/admin/partidos', [...$datos, 'local' => 'Everton'])->assertSessionHasErrors('local');
+    $this->actingAs($this->admin)->post('/admin/partidos', [...$datos, 'goles_local' => 1, 'goles_visita' => 0])->assertSessionHasErrors('goles_local');
+});
+
+it('ingresar sin marcador no borra un resultado ya guardado', function () {
+    $jugado = Fixture::where('season_id', $this->temporada->id)->where('status', 'FT')->orderByDesc('kickoff_at')->first();
+    $fecha = $jugado->kickoff_at->copy()->setTimezone('America/El_Salvador')->format('Y-m-d\TH:i');
+
+    $this->actingAs($this->admin)->post('/admin/partidos', ['competicion' => $this->liga->id,
+        'local' => "X #{$jugado->home_team_id}", 'visita' => "Y #{$jugado->away_team_id}", 'fecha' => $fecha])->assertSessionHas('aviso');
+
+    expect($jugado->fresh()->only(['status', 'home_goals']))->toBe(['status' => 'FT', 'home_goals' => $jugado->home_goals]);
+});

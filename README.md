@@ -59,8 +59,10 @@ docker compose exec app php artisan admin:crear CORREO
 | Importar solo algunas ligas del CSV | `docker compose exec app php artisan csv:importar --todas --liga=SP2 --liga=new/MEX` |
 | Aplicar nombres nuevos de `config/equipos.php` | `docker compose exec app php artisan equipos:equivalencias` |
 | Corregir nombres de equipos | http://localhost:8080/admin/equipos |
+| Ver partidos y reportes | http://localhost:8080 (tras iniciar sesión) |
+| Ingresar un partido desde la web (administrador) | http://localhost:8080/admin/partidos/nuevo |
 | Recompilar estilos | `docker compose run --rm node npm run build` |
-| Tras cambiar `.env` o código de colas | `docker compose restart app queue scheduler` |
+| Tras cambiar `.env` o código que usen las colas o las tareas | `docker compose restart app queue scheduler` |
 
 Si los contenedores están encendidos, se ejecutan solos (hora de El Salvador): los CSV los martes a las 4:00,
 `csv:proximos` todos los días a las 5:30, `datos:actualizar` a las 6:00 y `pronosticos:generar` a las 6:30.

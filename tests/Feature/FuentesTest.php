@@ -197,3 +197,21 @@ it('espera su turno si se llenan las consultas del minuto', function () {
 
     Sleep::assertSleptTimes(1);
 });
+
+it('no cambia el árbitro de la Premier por el nombre de football-data.org', function () {
+    config(['fuentes.football_data_org' => [], 'fuentes.goleadores' => [], 'fuentes.calendario' => [39 => 'PL']]);
+    $liga = Competition::create(['api_football_id' => 39, 'name' => 'Premier League', 'country' => 'England', 'type' => 'liga', 'csv_code' => 'E0']);
+    $temporada = $liga->seasons()->create(['year' => 2026, 'current' => true]);
+    $arsenal = Team::create(['name' => 'Arsenal', 'csv_name' => 'Arsenal', 'country' => 'England']);
+    $chelsea = Team::create(['name' => 'Chelsea', 'csv_name' => 'Chelsea', 'country' => 'England']);
+    Fixture::create(['season_id' => $temporada->id, 'home_team_id' => $arsenal->id, 'away_team_id' => $chelsea->id,
+        'kickoff_at' => '2026-12-12 15:00', 'status' => 'NS', 'referee' => 'M Oliver']);
+    Http::fake(['*' => Http::response(['matches' => [[
+        'id' => 5, 'utcDate' => '2026-12-12T15:00:00Z', 'status' => 'TIMED', 'homeTeam' => ['id' => 1, 'name' => 'Arsenal'],
+        'awayTeam' => ['id' => 2, 'name' => 'Chelsea'], 'referees' => [['name' => 'Michael Oliver']],
+    ]]])]);
+
+    $this->artisan('datos:actualizar')->assertSuccessful();
+
+    expect(Fixture::sole()->referee)->toBe('M Oliver');
+});
