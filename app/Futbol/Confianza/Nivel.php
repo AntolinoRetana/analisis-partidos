@@ -15,6 +15,11 @@ enum Nivel: string
         return array_search($this, self::cases(), true);
     }
 
+    public function nombre(): string
+    {
+        return ['baja' => 'Baja', 'media' => 'Media', 'media_alta' => 'Media-alta', 'alta' => 'Alta'][$this->value];
+    }
+
     public function menor(self $otro): self
     {
         return $otro->orden() < $this->orden() ? $otro : $this;

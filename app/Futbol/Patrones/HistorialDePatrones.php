@@ -37,6 +37,15 @@ final class HistorialDePatrones
         );
     }
 
+    // Partidos terminados de unas temporadas antes de $hasta, vistos desde el local
+    public function partidosDe(array $temporadas, Carbon $hasta): array
+    {
+        return $this->terminados($hasta)
+            ->whereIn('fixtures.season_id', $temporadas)
+            ->get()
+            ->map(fn ($f) => self::desdeElEquipo($f, $f->home_team_id))->all();
+    }
+
     // Primer partido de la liga que juega el equipo esta temporada (la última con un partido suyo antes del corte)
     public function inicioDeTemporada(int $equipo, Carbon $hasta): ?int
     {

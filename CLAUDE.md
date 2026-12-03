@@ -125,7 +125,15 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
   no se revisan (no hay datos de esas temporadas). La prueba de verdad es la Fase 4.
 
 ### Reporte y lista (web)
-- `/dashboard`: próximos partidos (3, 7 o 14 días) en hora de El Salvador. El orden por confianza es de la Fase 3.
+- `/dashboard`: próximos partidos (3, 7 o 14 días) en hora de El Salvador. Dos vistas: "Partidos" (cada partido con
+  su mejor opción de cada tipo de mercado) y "Opciones" (todas las opciones de los partidos por jugar, en una lista).
+  Filtros por liga, tipo de mercado y nivel mínimo (por defecto Media-alta).
+- Orden (paso 4 de la Fase 3): primero el nivel y después "sobre lo normal" = probabilidad del modelo − lo que pasa
+  normalmente en la liga (`LoNormal`, temporada actual y anterior, guardado en `prediction_markets.usual`). No se
+  llama "ventaja" (suena a cuotas). El interruptor "Ocultar casi seguras" (encendido) esconde las opciones que pasan
+  el 85 % o más de las veces en la liga (`config/presentacion.php`), para que remates y "menos de 3.5" no tapen el resto.
+- Tipos de mercado (`Services/Presentacion/TiposDeMercado`): Ganador, Doble oportunidad, Goles totales, Ambos marcan,
+  Goles por equipo, Remates, Córners, Tarjetas, Goleador.
 - `/partidos/{id}`: reporte con el último pronóstico **guardado** (no recalcula). Diseño propio mobile-first;
   **pendiente ajustarlo cuando el usuario mande las capturas de Previa90**.
 - Las cuotas solo las lee `Services/Presentacion/CuotasDeReferencia`, para la última tarjeta del reporte
@@ -305,6 +313,8 @@ Decisiones:
   de control (−1.3 ± 0.7); saber el nivel no mejora el Brier. Las opciones que B manda a Baja en LaLiga + Premier
   pasaron el 71.4 %, más que sus Media (69.8 %). El usuario eligió la versión A (2.3).
   Opciones por jornada (10 partidos) con A, sin córners ni tarjetas: ~95-116 Alta con remates, ~47-50 sin remates.
+- Paso 4 hecho: lista y reporte con niveles. El reporte muestra "Confianza por mercado" (cada opción con nivel,
+  motivos y "sobre lo normal"), "Patrones (información)", "Rachas (información)" y el aviso de Sofascore.
 - Rachas en el reporte (paso 4): el filtro se aplica a todas las rachas de la muestra, antes de recortar a 8 (las
   guardadas en `details.rachas` aún no están filtradas). Solo las que superan en 15 puntos o más a la probabilidad del modelo para esa opción,
   ordenadas por esa diferencia. Sin probabilidad del modelo, se comparan con el promedio de su liga en las mismas
@@ -427,6 +437,9 @@ Notas de la fase:
 - Córners y tarjetas: confianza máxima "Media" por defecto, porque en la calibración el modelo apenas mejora a la
   referencia (promedio de la liga). Solo pueden subir si los exámenes de la Fase 4 demuestran que aciertan.
   Remates y remates a puerta siguen las reglas normales.
+- Historial de aciertos (paso 5): medir si las opciones con mucho "sobre lo normal" aciertan lo que dijo el modelo
+  (por ejemplo, separar por +0-10, +10-20 y +20 o más). Si fallan más de lo que dijo el modelo, "sobre lo normal" se
+  quita del orden de la lista.
 - Ajuste por bajas:
   1. Botón por partido para marcar los jugadores que no juegan.
   2. Atacantes y mediocampistas: bajar el ataque del equipo según su porcentaje de goles + asistencias del equipo

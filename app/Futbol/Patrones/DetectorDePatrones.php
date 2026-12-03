@@ -90,13 +90,13 @@ final class DetectorDePatrones
         ];
     }
 
-    // Rachas fuertes del partido, de la más fuerte a la menos fuerte.
-    // Cada una: ['sujeto' => , 'condicion' => , 'evento' => , 'pasaron' => , 'partidos' => ]
-    public function rachas(): array
+    // Todas las rachas fuertes, sin juntar familias.
+    // Cada una: ['sujeto' => , 'condicion' => , 'evento' => , 'pasaron' => , 'partidos' => , 'familia' => , 'orden' => ]
+    public function candidatas(): array
     {
         $minimo = $this->config['racha']['minimo'];
         $minimoPartidos = $this->config['racha']['partidos'];
-        $mejores = [];
+        $candidatas = [];
 
         foreach (['local' => ['casa', 'todos'], 'visita' => ['fuera', 'todos'], 'h2h' => ['todos']] as $sujeto => $condiciones) {
             $ventanas = $sujeto === 'h2h' ? [$this->config['h2h']] : $this->config['ventanas'];
@@ -106,30 +106,69 @@ final class DetectorDePatrones
                     foreach ($ventanas as $ventana) {
                         $f = $this->frecuencia($codigo, $sujeto, $condicion, $ventana);
 
-                        if ($f['partidos'] < $minimoPartidos || $f['pasaron'] < $minimo * $f['partidos'] - 1e-9) {
-                            continue;
-                        }
-
-                        $racha = ['sujeto' => $sujeto, 'condicion' => $condicion, 'evento' => $codigo] + $f;
-                        $clave = "{$sujeto}|{$evento['familia']}";
-
-                        // De una misma familia queda una sola: la más exigente y, a igualdad, la de más partidos
-                        if (! isset($mejores[$clave]) || self::mejor($racha, $evento['orden'], $mejores[$clave])) {
-                            $mejores[$clave] = $racha + ['orden' => $evento['orden']];
+                        if ($f['partidos'] >= $minimoPartidos && $f['pasaron'] >= $minimo * $f['partidos'] - 1e-9) {
+                            $candidatas[] = ['sujeto' => $sujeto, 'condicion' => $condicion, 'evento' => $codigo] + $f
+                                + ['familia' => $evento['familia'], 'orden' => $evento['orden']];
                         }
                     }
                 }
             }
         }
 
-        $rachas = array_map(fn (array $r) => array_diff_key($r, ['orden' => 0]), array_values($mejores));
-        usort($rachas, fn ($a, $b) => [$b['pasaron'] / $b['partidos'], $b['partidos']] <=> [$a['pasaron'] / $a['partidos'], $a['partidos']]);
-
-        return array_slice($rachas, 0, $this->config['mostrar']);
+        return $candidatas;
     }
 
-    private static function mejor(array $racha, float $orden, array $actual): bool
+    // Rachas fuertes del partido, de la más fuerte a la menos fuerte.
+    // Cada una: ['sujeto' => , 'condicion' => , 'evento' => , 'pasaron' => , 'partidos' => ]
+    public function rachas(): array
     {
-        return [$orden, $racha['partidos'], $racha['pasaron']] > [$actual['orden'], $actual['partidos'], $actual['pasaron']];
+        // De una misma familia queda una sola: la más exigente y, a igualdad, la de más partidos
+        $rachas = self::unaPorFamilia($this->candidatas(), fn (array $r) => [$r['orden'], $r['partidos'], $r['pasaron']]);
+        usort($rachas, fn ($a, $b) => [$b['pasaron'] / $b['partidos'], $b['partidos']] <=> [$a['pasaron'] / $a['partidos'], $a['partidos']]);
+
+        return array_slice(array_map(fn (array $r) => array_diff_key($r, ['familia' => 0, 'orden' => 0]), $rachas), 0, $this->config['mostrar']);
+    }
+
+    // Rachas que pasan más de lo esperado: $referencia(racha) da lo esperado (la probabilidad del modelo o lo normal
+    // en la liga) o null si no hay con qué comparar, y entonces no se muestra. Quedan las que lo superan en $minimo
+    // o más, una por familia, ordenadas por cuánto lo superan. Cada una trae además 'referencia' y 'sobre'.
+    public function rachasSobre(callable $referencia, float $minimo, int $mostrar): array
+    {
+        $rachas = [];
+
+        foreach ($this->candidatas() as $r) {
+            $esperado = $referencia($r);
+
+            if ($esperado === null) {
+                continue;
+            }
+
+            $sobre = $r['pasaron'] / $r['partidos'] - $esperado;
+
+            if ($sobre >= $minimo - 1e-9) {
+                $rachas[] = $r + ['referencia' => $esperado, 'sobre' => $sobre];
+            }
+        }
+
+        $rachas = self::unaPorFamilia($rachas, fn (array $r) => [$r['sobre'], $r['partidos']]);
+        usort($rachas, fn ($a, $b) => [$b['sobre'], $b['partidos']] <=> [$a['sobre'], $a['partidos']]);
+
+        return array_slice(array_map(fn (array $r) => array_diff_key($r, ['familia' => 0, 'orden' => 0]), $rachas), 0, $mostrar);
+    }
+
+    // La mejor de cada sujeto y familia según $puntaje (arreglo que se compara en orden)
+    private static function unaPorFamilia(array $rachas, callable $puntaje): array
+    {
+        $mejores = [];
+
+        foreach ($rachas as $r) {
+            $clave = "{$r['sujeto']}|{$r['familia']}";
+
+            if (! isset($mejores[$clave]) || $puntaje($r) > $puntaje($mejores[$clave])) {
+                $mejores[$clave] = $r;
+            }
+        }
+
+        return array_values($mejores);
     }
 }

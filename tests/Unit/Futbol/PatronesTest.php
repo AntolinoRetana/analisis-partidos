@@ -2,6 +2,7 @@
 
 use App\Futbol\Patrones\DetectorDePatrones;
 use App\Futbol\Patrones\Eventos;
+use App\Futbol\Patrones\LoNormal;
 use App\Futbol\Patrones\MuestraDePatrones;
 use App\Futbol\Patrones\PartidoDelEquipo;
 
@@ -110,4 +111,32 @@ it('guarda la muestra y la recupera igual', function () {
     $copia = MuestraDePatrones::desdeArreglo(json_decode(json_encode($m->aArreglo()), true));
 
     expect($copia)->toEqual($m);
+});
+
+it('compara las rachas con lo esperado y deja solo las que lo superan por 15 puntos', function () {
+    // Marcó en los 6 en casa y 2 o más en 5 de 6
+    $d = detectorDePrueba([[true, 2, 1], [true, 3, 1], [true, 2, 2], [true, 2, 0], [true, 1, 2], [true, 4, 2]]);
+    $esperado = ['marca' => 0.90, 'marca_mas_1.5' => 0.50];
+
+    $rachas = $d->rachasSobre(fn (array $r) => $r['sujeto'] === 'local' ? ($esperado[$r['evento']] ?? null) : null, 0.15, 8);
+
+    // "Marcó" (100 % contra 90 %) no llega; "2 o más" (5 de 6 contra 50 %) sí. Sin referencia, no se muestra.
+    expect(array_column($rachas, 'evento'))->toBe(['marca_mas_1.5'])
+        ->and($rachas[0]['sobre'])->toEqualWithDelta(5 / 6 - 0.5, 1e-9)
+        ->and($rachas[0]['referencia'])->toBe(0.50);
+});
+
+it('calcula lo normal en la liga desde el local y desde el visitante', function () {
+    // 4 partidos vistos desde el local: el local ganó 3
+    $partidos = historiaDePrueba([[true, 2, 0], [true, 1, 0], [true, 0, 1], [true, 3, 1]]);
+    $normal = LoNormal::calcular($partidos, Eventos::catalogo(PATRONES_LINEAS), 4);
+
+    expect($normal['partidos'])->toBe(4)
+        ->and($normal['local']['gana'])->toBe(0.75)
+        ->and($normal['visita']['gana'])->toBe(0.25)
+        ->and($normal['local']['total_mas_2.5'])->toBe(0.25)
+        // Sin córners en estos partidos: no se calcula
+        ->and($normal['local'])->not->toHaveKey('corners_total_mas_9.5')
+        // Con un mínimo mayor que los partidos, nada
+        ->and(LoNormal::calcular($partidos, Eventos::catalogo(PATRONES_LINEAS), 5)['local'])->toBe([]);
 });

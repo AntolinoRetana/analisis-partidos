@@ -2,14 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Futbol\Confianza\Nivel;
 use App\Futbol\Tabla\TablaDeLiga;
 use App\Jobs\CalcularPronostico;
 use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Prediction;
+use App\Services\Presentacion\ConfianzaDelPartido;
 use App\Services\Presentacion\CuotasDeReferencia;
 use App\Services\Presentacion\FormaDelEquipo;
+use App\Services\Presentacion\MejoresOpciones;
 use App\Services\Presentacion\ResumenDelPartido;
+use App\Services\Presentacion\TiposDeMercado;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -20,11 +24,17 @@ class PartidoController extends Controller
 {
     private const DIAS = [3, 7, 14];
 
-    // Próximos partidos, desde el inicio de hoy (hora de El Salvador)
+    // Próximos partidos, desde el inicio de hoy (hora de El Salvador), con la mejor opción de cada tipo de mercado.
+    // Vista "partidos": una tarjeta por partido. Vista "opciones": todas juntas, para armar folds.
+    // Orden: nivel de confianza y después "sobre lo normal" en la liga.
     public function index(Request $request): View
     {
         $dias = in_array((int) $request->query('dias'), self::DIAS, true) ? (int) $request->query('dias') : self::DIAS[1];
         $competicion = (int) $request->query('competicion') ?: null;
+        $vista = $request->query('vista') === 'opciones' ? 'opciones' : 'partidos';
+        $tipo = array_key_exists((string) $request->query('tipo'), TiposDeMercado::TIPOS) ? (string) $request->query('tipo') : null;
+        $nivel = Nivel::tryFrom((string) $request->query('nivel')) ?? Nivel::from(config('presentacion.nivel_por_defecto'));
+        $ocultar = $request->query('casi') !== '0';
         $desde = now()->local()->startOfDay()->utc();
 
         $partidos = Fixture::with(['homeTeam', 'awayTeam', 'season.competition', 'predictions.markets'])
@@ -35,16 +45,40 @@ class PartidoController extends Controller
             ->get();
 
         $competiciones = $partidos->pluck('season.competition')->unique('id')->sortBy('name')->values();
+        $partidos = $partidos->when($competicion, fn ($c) => $c->filter(fn (Fixture $f) => $f->season->competition_id === $competicion));
+        $pronosticos = $partidos->mapWithKeys(fn (Fixture $f) => [$f->id => $this->ultimoPronostico($f->predictions)]);
+        $mejores = $pronosticos->map(fn (?Prediction $p) => $p ? MejoresOpciones::de($p, $nivel, $tipo, $ocultar) : []);
+
+        // Dentro de cada día, primero los partidos con la mejor opción
+        $orden = function (Fixture $f) use ($mejores) {
+            $puntajes = array_map(MejoresOpciones::puntaje(...), $mejores[$f->id]);
+
+            return $puntajes === [] ? [0, 0, 0, 0, -$f->kickoff_at->getTimestamp()] : [1, ...max($puntajes), -$f->kickoff_at->getTimestamp()];
+        };
+
+        // Vista de opciones: solo partidos por jugar
+        $opciones = $partidos->filter(fn (Fixture $f) => $this->porJugar($f))
+            ->flatMap(fn (Fixture $f) => array_map(fn ($m) => ['partido' => $f, 'm' => $m], array_values($mejores[$f->id])))
+            ->sort(fn ($a, $b) => MejoresOpciones::puntaje($b['m']) <=> MejoresOpciones::puntaje($a['m']))
+            ->values();
 
         return view('partidos.index', [
             'dias' => $dias,
             'opcionesDias' => self::DIAS,
             'competicion' => $competicion,
             'competiciones' => $competiciones,
+            'vista' => $vista,
+            'tipo' => $tipo,
+            'nivel' => $nivel,
+            'ocultar' => $ocultar,
+            'filtros' => ['dias' => $dias, 'competicion' => $competicion, 'vista' => $vista, 'tipo' => $tipo,
+                'nivel' => $nivel->value, 'casi' => $ocultar ? null : '0'],
             'porDia' => $partidos
-                ->when($competicion, fn ($c) => $c->filter(fn (Fixture $f) => $f->season->competition_id === $competicion))
-                ->groupBy(fn (Fixture $f) => $f->kickoff_at->local()->toDateString()),
-            'pronosticos' => $partidos->mapWithKeys(fn (Fixture $f) => [$f->id => $this->ultimoPronostico($f->predictions)]),
+                ->groupBy(fn (Fixture $f) => $f->kickoff_at->local()->toDateString())
+                ->map(fn ($dia) => $dia->sort(fn ($a, $b) => $orden($b) <=> $orden($a))->values()),
+            'pronosticos' => $pronosticos,
+            'mejores' => $mejores,
+            'opciones' => $opciones,
         ]);
     }
 
@@ -79,6 +113,8 @@ class PartidoController extends Controller
             'tabla' => $tabla,
             'ligas' => $p?->model === 'cruzado' ? Competition::whereIn('id', [$p->details['local']['liga'], $p->details['visita']['liga']])->get()->keyBy('id') : collect(),
             'faltan' => $p ? array_map(fn ($c) => config("modelo.faltan.{$c}", $c), $p->missing) : [],
+            // Nivel de cada opción, patrones y rachas (los dos últimos, solo información)
+            'confianza' => $p ? new ConfianzaDelPartido($p, $local, $visita) : null,
             'porJugar' => $this->porJugar($partido),
             'arbitros' => $competicion->type === 'liga' ? $this->arbitros($competicion) : [],
             // Las cuotas se leen al final y solo se muestran

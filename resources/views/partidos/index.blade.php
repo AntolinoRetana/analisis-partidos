@@ -1,66 +1,115 @@
+@php
+    use App\Futbol\Confianza\Nivel;
+    use App\Services\Presentacion\ConfianzaDelPartido;
+    use App\Services\Presentacion\TiposDeMercado;
+
+    // Enlace con los filtros actuales y algún cambio
+    $url = fn (array $cambios) => route('dashboard', array_filter(array_merge($filtros, $cambios), fn ($v) => $v !== null));
+    $chip = fn (bool $activo) => 'px-3 py-1.5 rounded-full whitespace-nowrap shadow-sm '.($activo ? 'bg-gray-800 text-white' : 'bg-white text-gray-600');
+    $fila = fn ($f, $m) => (new ConfianzaDelPartido($pronosticos[$f->id], $f->homeTeam->name, $f->awayTeam->name))->fila($m);
+@endphp
+
 <x-app-layout>
-    <div class="max-w-2xl mx-auto px-3 py-4 space-y-4">
+    <div class="max-w-2xl mx-auto px-3 py-4 space-y-3">
         <div class="flex items-center justify-between gap-2">
             <h1 class="text-xl font-semibold text-gray-900">Próximos partidos</h1>
             <div class="flex rounded-lg bg-white shadow-sm text-sm overflow-hidden">
                 @foreach ($opcionesDias as $d)
-                    <a href="{{ route('dashboard', array_filter(['dias' => $d, 'competicion' => $competicion])) }}"
+                    <a href="{{ $url(['dias' => $d]) }}"
                        @class(['px-3 py-1.5', 'bg-gray-800 text-white' => $d === $dias, 'text-gray-600' => $d !== $dias])>{{ $d }} días</a>
                 @endforeach
             </div>
         </div>
 
+        <div class="flex rounded-lg bg-white shadow-sm text-sm overflow-hidden w-fit">
+            <a href="{{ $url(['vista' => null]) }}" @class(['px-3 py-1.5', 'bg-gray-800 text-white' => $vista === 'partidos', 'text-gray-600' => $vista !== 'partidos'])>Partidos</a>
+            <a href="{{ $url(['vista' => 'opciones']) }}" @class(['px-3 py-1.5', 'bg-gray-800 text-white' => $vista === 'opciones', 'text-gray-600' => $vista !== 'opciones'])>Opciones</a>
+        </div>
+
         @if ($competiciones->count() > 1)
             <div class="flex gap-2 overflow-x-auto pb-1 text-sm">
-                <a href="{{ route('dashboard', ['dias' => $dias]) }}"
-                   @class(['px-3 py-1.5 rounded-full whitespace-nowrap shadow-sm', 'bg-gray-800 text-white' => ! $competicion, 'bg-white text-gray-600' => $competicion])>Todas</a>
+                <a href="{{ $url(['competicion' => null]) }}" class="{{ $chip(! $competicion) }}">Todas</a>
                 @foreach ($competiciones as $c)
-                    <a href="{{ route('dashboard', ['dias' => $dias, 'competicion' => $c->id]) }}"
-                       @class(['px-3 py-1.5 rounded-full whitespace-nowrap shadow-sm', 'bg-gray-800 text-white' => $competicion === $c->id, 'bg-white text-gray-600' => $competicion !== $c->id])>{{ $c->name }}</a>
+                    <a href="{{ $url(['competicion' => $c->id]) }}" class="{{ $chip($competicion === $c->id) }}">{{ $c->name }}</a>
                 @endforeach
             </div>
         @endif
 
-        @forelse ($porDia as $partidos)
-            <div class="space-y-2">
-                <h2 class="text-sm font-semibold text-gray-500">{{ ucfirst($partidos->first()->kickoff_at->local()->translatedFormat('l j \d\e F')) }}</h2>
+        <div class="flex gap-2 overflow-x-auto pb-1 text-sm">
+            <a href="{{ $url(['tipo' => null]) }}" class="{{ $chip($tipo === null) }}">Todos los mercados</a>
+            @foreach (TiposDeMercado::TIPOS as $clave => $nombre)
+                <a href="{{ $url(['tipo' => $clave]) }}" class="{{ $chip($tipo === $clave) }}">{{ $nombre }}</a>
+            @endforeach
+        </div>
 
-                @foreach ($partidos as $f)
-                    @php($p = $pronosticos[$f->id])
-                    <a href="{{ route('partidos.show', $f) }}" class="block bg-white rounded-xl shadow-sm p-3 active:bg-gray-50">
-                        <div class="flex justify-between gap-2 text-xs text-gray-500">
-                            <span class="truncate">{{ $f->season->competition->name }}</span>
-                            <span class="whitespace-nowrap tabular-nums">{{ $f->kickoff_at->local()->format('H:i') }}</span>
-                        </div>
-                        <div class="mt-1 flex justify-between items-center gap-2">
-                            <div class="min-w-0 font-medium text-gray-900">
-                                <div class="truncate">{{ $f->homeTeam->name }}</div>
-                                <div class="truncate">{{ $f->awayTeam->name }}</div>
-                            </div>
-                            @if ($f->home_goals !== null)
-                                <div class="text-right font-bold text-gray-900 tabular-nums">
-                                    <div>{{ $f->home_goals }}</div>
-                                    <div>{{ $f->away_goals }}</div>
-                                </div>
-                            @elseif ($p)
-                                <div class="text-right text-xs text-gray-500 whitespace-nowrap">
-                                    <div>Más de 2.5: <b class="text-gray-900">{{ \App\Services\Presentacion\Porcentaje::texto($p->probabilidad('goles', 'mas_2.5')) }}</b></div>
-                                    <div>Ambos marcan: <b class="text-gray-900">{{ \App\Services\Presentacion\Porcentaje::texto($p->probabilidad('ambos_marcan', 'si')) }}</b></div>
-                                </div>
-                            @endif
-                        </div>
-                        @if ($p)
-                            <x-barra-1x2 class="mt-2" :local="$p->probabilidad('1x2', 'local')" :empate="$p->probabilidad('1x2', 'empate')" :visita="$p->probabilidad('1x2', 'visita')" />
-                        @else
-                            <p class="mt-2 text-xs text-gray-400">Sin pronóstico</p>
-                        @endif
+        <div class="flex flex-wrap items-center gap-2 text-sm">
+            <span class="text-gray-500">Desde:</span>
+            @foreach ([Nivel::Alta, Nivel::MediaAlta, Nivel::Media] as $n)
+                <a href="{{ $url(['nivel' => $n->value]) }}" class="{{ $chip($nivel === $n) }}">{{ $n->nombre() }}</a>
+            @endforeach
+            <a href="{{ $url(['casi' => $ocultar ? '0' : null]) }}" class="{{ $chip($ocultar) }}">{{ $ocultar ? '✓ ' : '' }}Ocultar casi seguras</a>
+        </div>
+
+        @if ($vista === 'opciones')
+            <x-tarjeta>
+                @forelse ($opciones as $o)
+                    @php($f = $o['partido'])
+                    <a href="{{ route('partidos.show', $f) }}" class="block border-b border-gray-100 last:border-0 active:bg-gray-50">
+                        <x-opcion :fila="$fila($f, $o['m'])" />
+                        <p class="-mt-1 pb-1.5 text-xs text-gray-500 truncate">
+                            {{ $f->homeTeam->name }} – {{ $f->awayTeam->name }} · {{ $f->season->competition->name }} ·
+                            {{ $f->kickoff_at->local()->translatedFormat('D d/m H:i') }}
+                        </p>
                     </a>
-                @endforeach
-            </div>
-        @empty
-            <x-tarjeta><p class="text-gray-600">No hay partidos guardados en esos días.</p></x-tarjeta>
-        @endforelse
+                @empty
+                    <p class="text-sm text-gray-600">Ninguna opción con estos filtros.</p>
+                @endforelse
+            </x-tarjeta>
+            <p class="text-xs text-gray-500">Una opción por partido y tipo de mercado, solo partidos por jugar. Para un fold, una sola opción por partido.</p>
+        @else
+            @forelse ($porDia as $partidos)
+                <div class="space-y-2">
+                    <h2 class="text-sm font-semibold text-gray-500">{{ ucfirst($partidos->first()->kickoff_at->local()->translatedFormat('l j \d\e F')) }}</h2>
 
-        <p class="text-xs text-gray-500">Horas de El Salvador. Por ahora van en orden de hora; el orden por confianza llega en la Fase 3.</p>
+                    @foreach ($partidos as $f)
+                        @php($p = $pronosticos[$f->id])
+                        <a href="{{ route('partidos.show', $f) }}" class="block bg-white rounded-xl shadow-sm p-3 active:bg-gray-50">
+                            <div class="flex justify-between gap-2 text-xs text-gray-500">
+                                <span class="truncate">{{ $f->season->competition->name }}</span>
+                                <span class="whitespace-nowrap tabular-nums">{{ $f->kickoff_at->local()->format('H:i') }}</span>
+                            </div>
+                            <div class="mt-1 flex justify-between items-center gap-2">
+                                <div class="min-w-0 font-medium text-gray-900 truncate">{{ $f->homeTeam->name }} – {{ $f->awayTeam->name }}</div>
+                                @if ($f->home_goals !== null)
+                                    <div class="font-bold text-gray-900 tabular-nums whitespace-nowrap">{{ $f->home_goals }} - {{ $f->away_goals }}</div>
+                                @endif
+                            </div>
+                            @if (! $p)
+                                <p class="mt-2 text-xs text-gray-400">Sin pronóstico</p>
+                            @elseif ($mejores[$f->id] === [])
+                                <p class="mt-2 text-xs text-gray-400">Ninguna opción con estos filtros</p>
+                            @else
+                                <div class="mt-1 divide-y divide-gray-100">
+                                    @foreach ($mejores[$f->id] as $t => $m)
+                                        <x-opcion :fila="$fila($f, $m)" :etiqueta="TiposDeMercado::TIPOS[$t]" />
+                                    @endforeach
+                                </div>
+                                @if (in_array('lesionados', $p->missing ?? [], true))
+                                    <p class="mt-1 text-xs text-amber-700">Sin datos de bajas: revisa Sofascore antes de apostar.</p>
+                                @endif
+                            @endif
+                        </a>
+                    @endforeach
+                </div>
+            @empty
+                <x-tarjeta><p class="text-gray-600">No hay partidos guardados en esos días.</p></x-tarjeta>
+            @endforelse
+        @endif
+
+        <p class="text-xs text-gray-500">
+            Horas de El Salvador. Orden: nivel de confianza y después cuánto pasa "sobre lo normal" (la probabilidad del
+            modelo menos lo que pasa en un partido cualquiera de la liga). Casi seguras: pasan en el
+            {{ round(config('presentacion.casi_segura') * 100) }} % o más de los partidos de la liga.
+        </p>
     </div>
 </x-app-layout>

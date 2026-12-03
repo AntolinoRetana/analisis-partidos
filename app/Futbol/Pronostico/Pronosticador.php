@@ -16,7 +16,9 @@ use App\Futbol\Goles\Goleadores;
 use App\Futbol\Goles\MatrizDeMarcadores;
 use App\Futbol\Goles\MercadosDeGoles;
 use App\Futbol\Patrones\DetectorDePatrones;
+use App\Futbol\Patrones\Eventos;
 use App\Futbol\Patrones\HistorialDePatrones;
+use App\Futbol\Patrones\LoNormal;
 use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Injury;
@@ -43,6 +45,7 @@ final class Pronosticador
         private HistorialDeCopas $copas,
         private FactoresDelEstudio $estudio,
         private HistorialDePatrones $patrones,
+        private LoNormal $normal,
     ) {}
 
     // $corte: solo se usan partidos anteriores a este momento (timestamp)
@@ -61,6 +64,8 @@ final class Pronosticador
         $detalles['patrones'] = $muestra->aArreglo();
         $detector = DetectorDePatrones::desdeConfig($muestra);
         $detalles['rachas'] = $detector->rachas();
+        // Lo normal en la liga, para ordenar la lista y comparar rachas
+        $detalles['normal'] = $this->normal->de($partido, $corte);
 
         $faltan = [
             ...$faltan,
@@ -72,19 +77,19 @@ final class Pronosticador
         ];
 
         $faltan = array_values(array_unique($faltan));
-        $mercados = $this->conConfianza([...$mercados, ...$filas['mercados']], $detector, $competicion, $faltan);
+        $mercados = $this->conConfianza([...$mercados, ...$filas['mercados']], $detector, $competicion, $faltan, $detalles['normal']['local']);
 
         return new Pronostico($modelo, $gl, $gv, $mercados, $faltan, $detalles);
     }
 
-    // A cada opción le pone su nivel de confianza, las señales y los motivos
-    private function conConfianza(array $mercados, DetectorDePatrones $detector, Competition $competicion, array $faltan): array
+    // A cada opción le pone su nivel de confianza, las señales, los motivos y lo normal en la liga
+    private function conConfianza(array $mercados, DetectorDePatrones $detector, Competition $competicion, array $faltan, array $normal): array
     {
         $escala = EscalaDeConfianza::desdeConfig();
         $copa = $competicion->type === 'copa';
         $menor = in_array(['pais' => $competicion->country, 'nombre' => $competicion->name], config('ligas.confianza_maxima_media'), true);
 
-        return array_map(function (array $m) use ($escala, $detector, $copa, $menor, $faltan) {
+        return array_map(function (array $m) use ($escala, $detector, $copa, $menor, $faltan, $normal) {
             if (! EscalaDeConfianza::llevaNivel($m['mercado'])) {
                 return $m;
             }
@@ -92,7 +97,8 @@ final class Pronosticador
             $r = $escala->evaluar($m['probabilidad'], $detector->senales($m['mercado'], $m['opcion']),
                 $escala->topes($m['mercado'], $copa, $faltan, $menor));
 
-            return $m + ['confianza' => $r['nivel']->value, 'senales' => $r['senales'], 'motivos' => $r['motivos']];
+            return $m + ['confianza' => $r['nivel']->value, 'senales' => $r['senales'], 'motivos' => $r['motivos'],
+                'normal' => $normal[Eventos::deMercado($m['mercado'], $m['opcion'], true)] ?? null];
         }, $mercados);
     }
 

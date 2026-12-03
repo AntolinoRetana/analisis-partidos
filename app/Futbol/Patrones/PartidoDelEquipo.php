@@ -26,6 +26,13 @@ final readonly class PartidoDelEquipo
         return $this->lado(1, $this->golesRival);
     }
 
+    // El mismo partido visto desde el rival
+    public function delRival(): self
+    {
+        return new self($this->fecha, ! $this->casa, $this->golesRival, $this->golesPropios,
+            array_map(fn (array $par) => [$par[1], $par[0]], $this->estadisticas));
+    }
+
     // Para guardarlo en el pronóstico con nombres cortos
     public function aArreglo(): array
     {

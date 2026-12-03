@@ -42,6 +42,7 @@ class GuardadorDePronosticos
                 'confidence' => $m['confianza'] ?? null,
                 'signals' => $m['senales'] ?? null,
                 'reasons' => ($m['motivos'] ?? []) ?: null,
+                'usual' => $m['normal'] ?? null,
             ], $p->mercados));
 
             return $guardado;

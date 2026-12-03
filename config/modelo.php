@@ -101,8 +101,10 @@ return [
         'racha' => ['minimo' => 0.8, 'partidos' => 5],
         // Rachas que se guardan por partido
         'mostrar' => 8,
-        // Señal "últimos N" de cada equipo (en cualquier condición) para la escala de confianza
+        // Señal "últimos N" de cada equipo (en cualquier condición), como información
         'ultimos' => 5,
+        // "Lo normal" en la liga: con menos partidos con el dato, no se calcula
+        'normal_minimo' => 50,
     ],
 
     // Líneas que se muestran

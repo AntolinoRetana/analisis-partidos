@@ -170,3 +170,19 @@ test('un cambio en la escala de confianza cambia la huella', function () {
 
     expect(VersionDelModelo::huella())->not->toBe($huella);
 });
+
+test('guarda lo normal en la liga de cada opción', function () {
+    // La liga de prueba tiene pocos partidos: se baja el mínimo
+    config(['modelo.patrones.normal_minimo' => 10]);
+    $this->artisan('pronosticos:generar')->assertSuccessful();
+    $p = Prediction::sole();
+    $fila = fn (string $mercado, string $opcion) => $p->markets->first(fn ($m) => $m->market === $mercado && $m->selection === $opcion);
+
+    // En la liga de prueba el local siempre marca al menos 1 y el visitante marca en la mitad
+    expect($fila('goles_local', 'marca')->usual)->toBe(1.0)
+        ->and($fila('goles_visita', 'marca')->usual)->toEqualWithDelta(0.5, 0.05)
+        ->and($fila('goles_local', 'marca')->usual + $fila('goles_local', 'no_marca')->usual)->toEqualWithDelta(1.0, 1e-4)
+        ->and($p->details['normal']['partidos'])->toBe(42)
+        // El goleador no tiene "lo normal"
+        ->and($fila('goleador_local', 'Goleador')->usual)->toBeNull();
+});

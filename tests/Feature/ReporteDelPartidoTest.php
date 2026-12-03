@@ -50,7 +50,7 @@ it('lista los próximos partidos con su pronóstico, en hora local y sin cuotas'
     $this->actingAs($this->usuario)->get('/dashboard')
         ->assertOk()
         // 20:00 UTC = 14:00 en El Salvador
-        ->assertSeeInOrder(['Premier League', '14:00', 'Arsenal', 'Chelsea', 'Más de 2.5'])
+        ->assertSeeInOrder(['Premier League', '14:00', 'Arsenal – Chelsea', 'Sin datos de bajas'])
         ->assertDontSee('Bet365')
         ->assertDontSee('1.73');
 });
@@ -58,8 +58,9 @@ it('lista los próximos partidos con su pronóstico, en hora local y sin cuotas'
 it('muestra el reporte con la cuota Bet365 solo al final, como referencia', function () {
     $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")
         ->assertOk()
-        ->assertSeeInOrder(['Resumen', 'El modelo ve favorito a Arsenal', 'Resultado (90 minutos)', 'Goles',
-            'Últimos 5 partidos', 'En la tabla', 'Córners', 'Goleadores', 'Datos que faltan', 'Alineaciones',
+        ->assertSeeInOrder(['Resumen', 'El modelo ve favorito a Arsenal', 'Sin datos de bajas: revisa Sofascore',
+            'Confianza por mercado', 'Ganador', 'Resultado (90 minutos)', 'Goles',
+            'Últimos 5 partidos', 'En la tabla', 'Córners', 'Goleadores', 'Patrones (información)', 'Datos que faltan', 'Alineaciones',
             'Cuota Bet365 (referencia)', '1.73'])
         // Solo se muestra: ni comparador ni opinión
         ->assertDontSee('Comparar una cuota')
