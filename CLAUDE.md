@@ -389,14 +389,23 @@ Reglas de decisión (fijadas antes de ver los exámenes; margen = 2 errores est�
 - Modelo cruzado: si el examen queda dentro del margen del estudio, se mantiene. Reajustar con todas las copas se
   decide después.
 - Bet365 y simulación de ganancia: solo informan.
-- **¿Listo para apostar con dinero real?** Sí, solo si en los dos exámenes, en Ganador y Goles totales con nivel Alta
-  o Media-alta: el modelo le gana a lo normal, está calibrado (±3 puntos) y la simulación de ganancia no es negativa
-  más allá del margen de error. Si no se cumple, en 2026/27 se usa solo de práctica (apuestas anotadas sin dinero)
-  hasta que el historial lo demuestre.
+- **¿Listo para apostar con dinero real?** (cambiada por el usuario el 2026-12-03, antes de correr nada) Sí, solo si en
+  los dos exámenes, en Ganador y en Goles totales (cada uno por separado) con nivel Alta o Media-alta: el modelo le gana
+  a lo normal (Brier más bajo), está calibrado (±3 puntos, Alta y Media-alta juntas), la ganancia simulada no es
+  negativa (0 o más) y hay al menos 200 apuestas simuladas en cada examen. Lo normal y la calibración con todas esas
+  opciones; la ganancia y las 200 apuestas, solo con las que tienen cuota Bet365 (en Goles totales, solo 2.5). Todas
+  las ligas juntas. Con menos de 200 apuestas no está demostrado. Si no se cumple, en 2026/27 se usa solo de práctica
+  (apuestas anotadas sin dinero) hasta que el historial lo demuestre.
+- Periodos: ligas por temporada (estudio 2022 y 2023, examen 1 = 2024, examen 2 = 2025; en las ligas de año calendario,
+  el año). Copas: examen desde el 2024-07-01, porque las anteriores ajustaron los factores del cruzado.
+- **Modelo congelado (paso 1, 2026-12-03):** versión 2.6, huella `6e1a6c79286a`. Todo en `config/examenes.php`.
+  `ModeloCongelado` impide correr los exámenes con otro modelo y `ModeloCongeladoTest` falla si se cambia
+  `config/modelo.php`, `config/confianza.php` o los topes de `config/ligas.php` durante la Fase 4. Al cerrar la fase,
+  una versión nueva deja esa prueba al día (los resultados de los exámenes son de la 2.6).
 
 Pasos:
-0. Copas de América 2022-2024 (15 consultas autorizadas) y recalibrar el modelo cruzado.
-1. Congelar el modelo (versión y huella) y escribir las reglas en `config/examenes.php`.
+0. Copas de América 2022-2024 (15 consultas autorizadas) y recalibrar el modelo cruzado. Hecho (versión 2.6).
+1. Congelar el modelo (versión y huella) y escribir las reglas en `config/examenes.php`. Hecho.
 2. Motor del examen (`examen:correr`): cada partido solo con datos anteriores, mismo código para estudio y exámenes,
    tabla `examen_opciones` sin cuotas.
 3. Acierto, Brier y calibración por nivel y tipo de mercado, estudio contra exámenes.
