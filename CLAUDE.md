@@ -69,7 +69,7 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
   pesa distinto que contra uno débil.
 - Más peso a partidos recientes (decaimiento por tiempo) y refuerzo extra a los últimos 5 de cada equipo
   (de cualquier condición). La fuerza del refuerzo se fija con las temporadas de estudio. En la calibración del
-  2026-12-02 todo refuerzo (×1.25 a ×3) empeoró el pronóstico: quedó en ×1, pendiente de que el usuario lo confirme.
+  2026-12-02 todo refuerzo (×1.25 a ×3) empeoró el pronóstico: quedó en ×1 (confirmado por el usuario).
 - Acercar a la media cuando hay pocos partidos (equipos ascendidos, inicio de temporada).
 - Corrección Dixon-Coles para los marcadores bajos (0-0, 1-0, 0-1, 1-1).
 - Matriz de marcadores → 1X2, doble oportunidad, más/menos 1.5/2.5/3.5, ambos marcan, goles por equipo,
@@ -279,7 +279,15 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 ### Pendientes para la Fase 3
 
 - Cada pronóstico indica qué datos le faltaron y aplica la regla de calidad de datos.
-- Botón por partido para marcar a mano bajas importantes: recalcula y baja la confianza.
+- Ajuste por bajas:
+  1. Botón por partido para marcar los jugadores que no juegan.
+  2. Atacantes y mediocampistas: bajar el ataque del equipo según su porcentaje de goles + asistencias del equipo
+     (goleadores de football-data.org), con un factor de reemplazo porque los suplentes también aportan.
+     Ojo: football-data.org da por defecto solo los 10 primeros goleadores; pedir la lista completa.
+  3. Defensas y portero: impacto bajo, medio o alto, elegido por el usuario, que sube los goles que recibe el equipo.
+  4. Recalcular todas las probabilidades y bajar la confianza un nivel.
+  5. No hay datos históricos de lesionados: este ajuste no entra en la calibración. Se revisa con el historial de
+     aciertos de la temporada actual (con baja marcada contra sin baja).
 
 ### Pendientes para la Fase 4
 
