@@ -61,7 +61,11 @@ test('calcula todos los mercados y anota los datos que faltan', function () {
         ->and($p->probabilidad('goleador_local', 'Goleador'))->toBeGreaterThan(0.3)
         // Sin remates en los datos, sin árbitro, sin goleadores del visitante; nunca hay lesionados ni alineaciones
         ->and($p->faltan)->toContain('remates', 'remates_a_puerta', 'arbitro', 'goleadores', 'lesionados', 'alineaciones')
-        ->and($p->faltan)->not->toContain('corners', 'tarjetas', 'pocos_partidos');
+        // Con varios valores, not->toContain pasa si falta uno solo: se revisan de a uno
+        ->and($p->faltan)->not->toContain('corners')
+        ->and($p->faltan)->not->toContain('tarjetas')
+        // Cada equipo juega 10 partidos por temporada: menos de 10 en el último año
+        ->and($p->faltan)->toContain('pocos_partidos');
 
     // Patrones: la muestra del local y sus rachas (el equipo 1 marca 3 en todos sus partidos de casa)
     $patrones = DetectorDePatrones::desdeConfig(MuestraDePatrones::desdeArreglo($p->detalles['patrones']));
@@ -148,13 +152,13 @@ test('guarda la confianza de cada opción y todos los lados tienen su fila', fun
         ->and($filas->whereNull('confidence')->pluck('market')->unique()->values()->all())->toEqualCanonicalizing(['marcador', 'doblete_local'])
         ->and($filas->where('probability', '<', 0.55)->whereNotNull('confidence')->pluck('confidence')->unique()->all())->toBe(['baja']);
 
-    // En casa el local marca siempre: las señales se guardan y la confianza queda según probabilidad y señales
+    // Las señales se guardan como información, pero no bajan el nivel: con dos en contra, el único motivo es el tope
+    // de pocos partidos (esta liga de prueba tiene pocos en el último año)
     $marca = $fila('goles_local', 'marca');
     expect($marca->signals['temporada_local'])->toBe([5, 5, 'favor'])
-        // Una a favor y dos en contra: Baja, aunque el modelo dé más del 75 %
+        ->and($marca->signals['h2h'][2])->toBe('contra')
         ->and($marca->probability)->toBeGreaterThan(0.75)
-        ->and($marca->confidence)->toBe('baja')
-        ->and($marca->reasons)->toBe(['en_contra:ultimos_visita', 'en_contra:h2h']);
+        ->and([$marca->confidence, $marca->reasons])->toBe(['media_alta', ['tope:pocos_partidos']]);
 
     // Córners nunca pasa de Media
     expect($filas->filter(fn ($m) => str_starts_with($m->market, 'corners_'))->whereIn('confidence', ['alta', 'media_alta']))->toBeEmpty();

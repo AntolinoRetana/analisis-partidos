@@ -14,7 +14,7 @@ class ControlarConfianza extends Command
 
     protected $description = 'Revisa la escala de confianza con las temporadas de estudio (no cambia nada ni gasta consultas)';
 
-    private const VERSIONES = ['A' => 'A: prob. y topes', 'B' => 'B: con señales (actual)', 'C' => 'C: señales si 2+ en contra'];
+    private const VERSIONES = ['A' => 'A: prob. y topes (actual)', 'B' => 'B: con señales', 'C' => 'C: señales si 2+ en contra'];
 
     private const GRUPOS = ['1X2 y doble oportunidad', 'Goles totales', 'Goles por equipo', 'Ambos marcan', 'Remates', 'Córners y tarjetas'];
 

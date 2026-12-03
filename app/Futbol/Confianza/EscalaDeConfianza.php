@@ -2,8 +2,8 @@
 
 namespace App\Futbol\Confianza;
 
-// Confianza de una opción: el menor entre el nivel por probabilidad y el nivel por señales, y después los topes.
-// Las señales y los topes solo bajan el nivel, nunca lo suben. No cambia ninguna probabilidad.
+// Confianza de una opción: nivel por probabilidad y después los topes. Las señales se leen siempre (información);
+// solo bajan el nivel si 'senales_bajan' está activo (desactivado desde la versión 2.3). No cambia ninguna probabilidad.
 final class EscalaDeConfianza
 {
     // Margen para comparar decimales
@@ -41,7 +41,7 @@ final class EscalaDeConfianza
         $porSenales = $this->porSenales(array_column($leidas, 2));
         $motivos = [];
 
-        if ($porSenales->orden() < $nivel->orden()) {
+        if ($this->config['senales_bajan'] && $porSenales->orden() < $nivel->orden()) {
             $contra = array_keys(array_filter($leidas, fn (array $s) => $s[2] === 'contra'));
             $motivos = $contra === [] ? ['sin_muestra'] : array_map(fn (string $s) => "en_contra:{$s}", $contra);
             $nivel = $porSenales;

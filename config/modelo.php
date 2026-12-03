@@ -5,7 +5,7 @@ return [
 
     // Versión del modelo que se guarda con cada pronóstico. Subirla al cambiar el código del modelo.
     // (Un cambio en los parámetros de este archivo se nota solo: cambia la "huella".)
-    'version' => '2.2',
+    'version' => '2.3',
 
     // Datos que pueden faltarle a un pronóstico (se guardan los códigos)
     'faltan' => [

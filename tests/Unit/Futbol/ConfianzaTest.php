@@ -3,9 +3,10 @@
 use App\Futbol\Confianza\EscalaDeConfianza;
 use App\Futbol\Confianza\Nivel;
 
-function escalaDePrueba(): EscalaDeConfianza
+// Por defecto con las señales activas, para probar sus reglas (se guardan para volver a revisarlas en la Fase 4)
+function escalaDePrueba(bool $senalesBajan = true): EscalaDeConfianza
 {
-    return new EscalaDeConfianza(require __DIR__.'/../../../config/confianza.php');
+    return new EscalaDeConfianza(['senales_bajan' => $senalesBajan] + require __DIR__.'/../../../config/confianza.php');
 }
 
 // Señales en el orden: temporada local, temporada visita, últimos local, últimos visita, H2H. Cada una [pasaron, partidos]
@@ -97,4 +98,17 @@ it('el marcador exacto y el doblete no llevan nivel', function () {
         ->and(EscalaDeConfianza::llevaNivel('doblete_local'))->toBeFalse()
         ->and(EscalaDeConfianza::llevaNivel('goleador_visita'))->toBeTrue()
         ->and(EscalaDeConfianza::llevaNivel('1x2'))->toBeTrue();
+});
+
+it('con la escala en uso (versión A) las señales se leen pero no bajan el nivel', function () {
+    $r = escalaDePrueba(false)->evaluar(0.80, senalesDePrueba([5, 10], [5, 10], [1, 5], [1, 5], [0, 3]));
+
+    expect((require __DIR__.'/../../../config/confianza.php')['senales_bajan'])->toBeFalse()
+        ->and($r['nivel'])->toBe(Nivel::Alta)
+        ->and($r['motivos'])->toBe([])
+        ->and($r['senales']['h2h'])->toBe([0, 3, 'contra'])
+        // Sin muestra tampoco baja
+        ->and(escalaDePrueba(false)->evaluar(0.85, null)['nivel'])->toBe(Nivel::Alta)
+        // Los topes sí
+        ->and(escalaDePrueba(false)->evaluar(0.85, null, ['copa' => Nivel::Media])['nivel'])->toBe(Nivel::Media);
 });

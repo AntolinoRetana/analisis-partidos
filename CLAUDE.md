@@ -272,7 +272,13 @@ Sin consultas a la API. No cambia ninguna probabilidad salvo al marcar una baja 
 Decisiones:
 - Confianza = el menor entre el nivel por probabilidad y el nivel por señales, y después los topes. Llevan nivel todas
   las opciones (menos de 55 % = Baja), no solo la más probable de cada pregunta; todos los lados tienen su fila.
-  Sin nivel: marcador exacto y doblete. En el goleador, solo "sí marca". Las señales nunca suben el nivel.
+  Sin nivel: marcador exacto y doblete. En el goleador, solo "sí marca".
+- **Versión 2.3 (decisión del usuario, 2026-12-03): el nivel sale solo de probabilidad y topes (versión A).** Las
+  señales y rachas se muestran solo como información. Por qué: en 2022/23 y 2023/24, a probabilidad parecida, lo que
+  las señales bajaban acertaba igual que lo que dejaban (LaLiga + Premier +0.2 ± 0.8 puntos; control −1.3 ± 0.7), y
+  saber el nivel con señales no mejoró el Brier (0.19241 contra 0.19227). La "Baja" por señales acertó más que su
+  "Media". Las reglas de señales quedan en el código (`confianza.senales_bajan` = false) para revisarlas en la Fase 4.
+  Lo de abajo (lectura de señales y su orden) es cómo se leen; ya no cambia el nivel.
 - Señales (temporada local, temporada visitante, últimos 5 de cada uno, H2H) comparadas con la probabilidad del modelo:
   en contra si su frecuencia está 15 puntos o más por debajo; a favor si está a 5 puntos o menos por debajo, o por
   encima; neutral en medio. Valores en `config/confianza.php`, se revisan en el paso 3. Con muestra chica la señal no
@@ -297,7 +303,8 @@ Decisiones:
   (probabilidad y topes), B (con señales, la actual) y C (señales solo con 2 o más en contra). Resultado del 2026-12-03:
   a probabilidad parecida, lo que B baja falla igual en LaLiga + Premier (+0.2 ± 0.8 puntos) y apenas más en las ligas
   de control (−1.3 ± 0.7); saber el nivel no mejora el Brier. Las opciones que B manda a Baja en LaLiga + Premier
-  pasaron el 71.4 %, más que sus Media (69.8 %). Pendiente: que el usuario decida la versión (la escala sigue en B).
+  pasaron el 71.4 %, más que sus Media (69.8 %). El usuario eligió la versión A (2.3).
+  Opciones por jornada (10 partidos) con A, sin córners ni tarjetas: ~95-116 Alta con remates, ~47-50 sin remates.
 - Rachas en el reporte (paso 4): el filtro se aplica a todas las rachas de la muestra, antes de recortar a 8 (las
   guardadas en `details.rachas` aún no están filtradas). Solo las que superan en 15 puntos o más a la probabilidad del modelo para esa opción,
   ordenadas por esa diferencia. Sin probabilidad del modelo, se comparan con el promedio de su liga en las mismas

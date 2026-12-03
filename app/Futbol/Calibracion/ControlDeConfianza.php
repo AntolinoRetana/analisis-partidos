@@ -27,7 +27,7 @@ use RuntimeException;
 // Repite las temporadas de estudio, le pone confianza a cada opción y mira si pasó. No guarda ni cambia nada.
 // Nunca lee partidos de las temporadas de examen. El goleador no entra: no hay goleadores de esas temporadas.
 // Cada fila que entrega: ['liga', 'partido', 'grupo', 'p', 'paso' (0 o 1), 'A', 'B', 'C'] (niveles como números).
-//  A: probabilidad y topes. B: probabilidad, señales y topes (la actual).
+//  A: probabilidad y topes (la que se usa desde la versión 2.3). B: probabilidad, señales y topes.
 //  C: las señales solo bajan el nivel si hay 2 o más en contra.
 final class ControlDeConfianza
 {
@@ -176,6 +176,8 @@ final class ControlDeConfianza
     private function partido(string $liga, Fixture $fixture, array $opciones, int $gl, int $gv, array $estadisticas, bool $copa, array $faltan, Closure $fila): void
     {
         $escala = EscalaDeConfianza::desdeConfig();
+        // La versión B siempre con señales, sea cual sea la escala en uso
+        $conSenales = new EscalaDeConfianza(['senales_bajan' => true] + config('confianza'));
         $detector = DetectorDePatrones::desdeConfig($this->patrones->muestra($fixture, $fixture->kickoff_at->getTimestamp()));
         $this->eventos ??= Eventos::catalogo(config('modelo.lineas'));
         // Lo que pasó, visto desde el local
@@ -195,7 +197,7 @@ final class ControlDeConfianza
 
             $topes = $escala->topes($mercado, $copa, $faltan);
             $a = array_reduce($topes, fn (Nivel $n, Nivel $tope) => $n->menor($tope), $escala->porProbabilidad(round($p, 5)));
-            $b = $escala->evaluar($p, $detector->senales($mercado, $opcion), $topes);
+            $b = $conSenales->evaluar($p, $detector->senales($mercado, $opcion), $topes);
             $enContra = count(array_filter($b['senales'] ?? [], fn (array $s) => $s[2] === 'contra'));
 
             $fila([
