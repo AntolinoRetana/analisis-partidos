@@ -18,6 +18,7 @@ class Fixture extends Model
     {
         return [
             'kickoff_at' => 'datetime',
+            'absences_reviewed_at' => 'datetime',
         ];
     }
 
@@ -45,6 +46,11 @@ class Fixture extends Model
     public function predictions(): HasMany
     {
         return $this->hasMany(Prediction::class);
+    }
+
+    public function absences(): HasMany
+    {
+        return $this->hasMany(Absence::class);
     }
 
     public function stats(): HasMany

@@ -2,6 +2,8 @@
 
 namespace App\Futbol\Pronostico;
 
+use App\Futbol\Bajas\AjustePorBajas;
+use App\Futbol\Bajas\ParteDelJugador;
 use App\Futbol\Confianza\EscalaDeConfianza;
 use App\Futbol\Conteos\FactorDeArbitro;
 use App\Futbol\Conteos\MercadosDeConteo;
@@ -19,6 +21,7 @@ use App\Futbol\Patrones\DetectorDePatrones;
 use App\Futbol\Patrones\Eventos;
 use App\Futbol\Patrones\HistorialDePatrones;
 use App\Futbol\Patrones\LoNormal;
+use App\Models\Absence;
 use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Injury;
@@ -34,6 +37,10 @@ final class Pronosticador
     // Con menos partidos contra otras ligas, el tipo de cambio de la liga es poco fiable
     private const POCOS_CRUCES = 20;
 
+    // Mercados que cambian con las bajas (córners, tarjetas y remates no se ajustan)
+    private const CON_BAJAS = ['1x2', 'doble_oportunidad', 'ambos_marcan', 'goles_local', 'goles_visita', 'goles', 'marcador',
+        'goleador_local', 'goleador_visita', 'doblete_local', 'doblete_visita'];
+
     // Lo ya calculado en esta corrida, para no repetirlo con cada partido de la misma liga
     private array $partidos = [];
 
@@ -46,6 +53,7 @@ final class Pronosticador
         private FactoresDelEstudio $estudio,
         private HistorialDePatrones $patrones,
         private LoNormal $normal,
+        private ParteDelJugador $partes,
     ) {}
 
     // $corte: solo se usan partidos anteriores a este momento (timestamp)
@@ -56,7 +64,23 @@ final class Pronosticador
             ? $this->deLiga($partido, $competicion, $corte)
             : $this->cruzado($partido, $competicion);
 
-        [$filas, $sinGoleadores] = $this->goleadores($partido, $corte, $gl, $gv);
+        // Bajas marcadas por el administrador: cambian los goles esperados y quitan al jugador del goleador.
+        // Se guarda también la probabilidad sin el ajuste, para que el historial compare.
+        [$estadoBajas, $ajuste, $ausentes] = $this->bajas($partido);
+        $sinAjuste = null;
+
+        if ($ajuste !== null) {
+            $sinAjuste = [...array_values(array_filter($mercados, fn ($m) => in_array($m['mercado'], self::CON_BAJAS, true))),
+                ...$this->goleadores($partido, $corte, $gl, $gv)[0]['mercados']];
+            $detalles['bajas'] = ['esperados_sin' => [$gl, $gv], 'jugadores' => $ajuste['jugadores'], 'clave' => $ajuste['clave']];
+            [$gl, $gv] = AjustePorBajas::golesEsperados($gl, $gv, $ajuste);
+            $mercados = [...array_values(array_filter($mercados, fn ($m) => ! in_array($m['mercado'], self::CON_BAJAS, true))),
+                ...$this->mercadosDeGoles($gl, $gv)];
+        }
+
+        $detalles['bajas'] = ['estado' => $estadoBajas] + ($detalles['bajas'] ?? []);
+
+        [$filas, $sinGoleadores] = $this->goleadores($partido, $corte, $gl, $gv, $ausentes);
         $detalles['goleadores'] = $filas['detalle'];
 
         // Patrones: se guarda la muestra (para la tabla del reporte) y las rachas fuertes
@@ -77,25 +101,43 @@ final class Pronosticador
         ];
 
         $faltan = array_values(array_unique($faltan));
-        $mercados = $this->conConfianza([...$mercados, ...$filas['mercados']], $detector, $competicion, $faltan, $detalles['normal']['local']);
+        $mercados = $this->conConfianza([...$mercados, ...$filas['mercados']], $detector, $competicion, $faltan,
+            $detalles['normal']['local'], ($ajuste['clave'] ?? []) !== []);
+
+        if ($sinAjuste !== null) {
+            $antes = [];
+
+            foreach ($sinAjuste as $m) {
+                $antes["{$m['mercado']}|{$m['opcion']}"] = $m['probabilidad'];
+            }
+
+            $mercados = array_map(fn (array $m) => in_array($m['mercado'], self::CON_BAJAS, true)
+                ? $m + ['sin_bajas' => $antes["{$m['mercado']}|{$m['opcion']}"] ?? null] : $m, $mercados);
+        }
 
         return new Pronostico($modelo, $gl, $gv, $mercados, $faltan, $detalles);
     }
 
-    // A cada opción le pone su nivel de confianza, las señales, los motivos y lo normal en la liga
-    private function conConfianza(array $mercados, DetectorDePatrones $detector, Competition $competicion, array $faltan, array $normal): array
+    // A cada opción le pone su nivel de confianza, las señales, los motivos y lo normal en la liga.
+    // Con una baja clave, todas las opciones del partido bajan un nivel.
+    private function conConfianza(array $mercados, DetectorDePatrones $detector, Competition $competicion, array $faltan, array $normal, bool $bajaClave = false): array
     {
         $escala = EscalaDeConfianza::desdeConfig();
         $copa = $competicion->type === 'copa';
         $menor = in_array(['pais' => $competicion->country, 'nombre' => $competicion->name], config('ligas.confianza_maxima_media'), true);
 
-        return array_map(function (array $m) use ($escala, $detector, $copa, $menor, $faltan, $normal) {
+        return array_map(function (array $m) use ($escala, $detector, $copa, $menor, $faltan, $normal, $bajaClave) {
             if (! EscalaDeConfianza::llevaNivel($m['mercado'])) {
                 return $m;
             }
 
             $r = $escala->evaluar($m['probabilidad'], $detector->senales($m['mercado'], $m['opcion']),
                 $escala->topes($m['mercado'], $copa, $faltan, $menor));
+
+            if ($bajaClave && $r['nivel'] !== $r['nivel']->unoMenos()) {
+                $r['nivel'] = $r['nivel']->unoMenos();
+                $r['motivos'][] = 'baja_clave';
+            }
 
             return $m + ['confianza' => $r['nivel']->value, 'senales' => $r['senales'], 'motivos' => $r['motivos'],
                 'normal' => $normal[Eventos::deMercado($m['mercado'], $m['opcion'], true)] ?? null];
@@ -252,8 +294,9 @@ final class Pronosticador
     }
 
     // Goleador: los goles esperados del equipo se reparten según lo que aporta cada jugador en la temporada.
+    // $ausentes: [lado => [nombres]] de baja; salen del mercado y su parte se reparte entre los demás.
     // Devuelve [['mercados' => , 'detalle' => ], si a algún equipo le faltan datos]
-    private function goleadores(Fixture $partido, int $corte, float $gl, float $gv): array
+    private function goleadores(Fixture $partido, int $corte, float $gl, float $gv, array $ausentes = []): array
     {
         $c = config('modelo.goleador');
         $mercados = $detalle = [];
@@ -284,6 +327,8 @@ final class Pronosticador
                 continue;
             }
 
+            $lista = self::sinAusentes($lista, $ausentes[$lado] ?? [], $esperados);
+
             foreach (array_slice($lista, 0, $c['mostrar']) as $j) {
                 $mercados[] = self::fila("goleador_{$lado}", $j['nombre'], $j['marca']);
                 $mercados[] = self::fila("doblete_{$lado}", $j['nombre'], $j['dos_o_mas']);
@@ -293,6 +338,61 @@ final class Pronosticador
         }
 
         return [['mercados' => $mercados, 'detalle' => $detalle], $falta];
+    }
+
+    // Quita a los jugadores de baja; los demás hacen una parte mayor de los goles que quedan
+    private static function sinAusentes(array $lista, array $fuera, float $esperados): array
+    {
+        if ($fuera === []) {
+            return $lista;
+        }
+
+        $parteFuera = array_sum(array_map(fn ($j) => in_array($j['nombre'], $fuera, true) ? $j['parte'] : 0.0, $lista));
+        $escala = 1 / (1 - min(0.9, $parteFuera));
+        $quedan = [];
+
+        foreach ($lista as $j) {
+            if (in_array($j['nombre'], $fuera, true)) {
+                continue;
+            }
+
+            $parte = min(1.0, $j['parte'] * $escala);
+            $media = $esperados * $parte;
+            $quedan[] = ['parte' => $parte, 'media' => $media, 'marca' => 1 - exp(-$media), 'dos_o_mas' => 1 - exp(-$media) * (1 + $media)] + $j;
+        }
+
+        usort($quedan, fn ($a, $b) => $b['marca'] <=> $a['marca']);
+
+        return $quedan;
+    }
+
+    // Bajas del partido: [estado, ajuste de AjustePorBajas o null si no hay, [lado => [nombres]]]
+    private function bajas(Fixture $partido): array
+    {
+        $marcadas = Absence::where('fixture_id', $partido->id)->orderBy('id')->get();
+
+        if ($marcadas->isEmpty()) {
+            return [$partido->absences_reviewed_at ? 'revisadas' : 'sin_revisar', null, []];
+        }
+
+        $lados = [$partido->home_team_id => 'local', $partido->away_team_id => 'visita'];
+        $partes = [];
+        $bajas = $ausentes = [];
+
+        foreach ($marcadas as $a) {
+            $lado = $lados[$a->team_id] ?? null;
+
+            if ($lado === null) {
+                continue;
+            }
+
+            $partes[$lado] ??= $this->partes->delEquipo($partido, $a->team_id);
+            $bajas[] = ['lado' => $lado, 'nombre' => $a->player_name, 'puesto' => $a->position, 'impacto' => $a->impact,
+                'parte' => $partes[$lado][$a->player_name]['parte'] ?? null];
+            $ausentes[$lado][] = $a->player_name;
+        }
+
+        return ['con_bajas', AjustePorBajas::desdeConfig()->calcular($bajas), $ausentes];
     }
 
     // Algún equipo con pocos partidos de liga en el último año (recién llegado, inicio de temporada...)

@@ -5,7 +5,7 @@ return [
 
     // Versión del modelo que se guarda con cada pronóstico. Subirla al cambiar el código del modelo.
     // (Un cambio en los parámetros de este archivo se nota solo: cambia la "huella".)
-    'version' => '2.3',
+    'version' => '2.4',
 
     // Datos que pueden faltarle a un pronóstico (se guardan los códigos)
     'faltan' => [
@@ -91,6 +91,24 @@ return [
     // 'acercar': partidos imaginarios hacia su ritmo en todos los partidos del equipo.
     // Elegido a mano (no hay goleadores de temporadas pasadas): revisar con el historial de 2026/27.
     'goleador' => ['minimo_partidos' => 3, 'acercar' => 5.0, 'mostrar' => 5],
+
+    // Ajuste por bajas marcadas por el administrador (elegido a mano: no hay lesionados de temporadas pasadas
+    // para calibrarlo; se revisa con el historial). Solo cambia los goles, el marcador y el goleador.
+    'bajas' => [
+        // Atacante o mediocampista de la tabla de goleadores: el ataque baja su parte de goles + asistencias del
+        // equipo × (1 − reemplazo), porque el suplente también aporta
+        'reemplazo' => 0.5,
+        // Atacante o mediocampista elegido por impacto (no está en la tabla de goleadores)
+        'impacto_ataque' => ['bajo' => 0.03, 'medio' => 0.07, 'alto' => 0.12],
+        // Lo más que puede bajar el ataque de un equipo, sumando sus bajas
+        'tope_ataque' => 0.30,
+        // Defensa o portero: multiplica los goles que recibe el equipo; varios se multiplican entre sí
+        'impacto_defensa' => ['bajo' => 1.03, 'medio' => 1.07, 'alto' => 1.12],
+        'tope_defensa' => 1.25,
+        // Baja clave (la confianza de todo el partido baja un nivel): parte de 15 % o más, o impacto medio o alto
+        'clave_parte' => 0.15,
+        'clave_impacto' => ['medio', 'alto'],
+    ],
 
     // Detector de patrones: "N de los últimos M", solo con partidos anteriores al inicio
     'patrones' => [

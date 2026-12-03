@@ -94,7 +94,11 @@
                                         <x-opcion :fila="$fila($f, $m)" :etiqueta="TiposDeMercado::TIPOS[$t]" />
                                     @endforeach
                                 </div>
-                                @if (in_array('lesionados', $p->missing ?? [], true))
+                                @if ($p->absences === 'con_bajas')
+                                    <p class="mt-1 text-xs text-gray-600">Con bajas marcadas (ya en el cálculo).</p>
+                                @elseif ($p->absences === 'revisadas')
+                                    <p class="mt-1 text-xs text-green-700">Bajas revisadas: sin novedades.</p>
+                                @elseif (in_array('lesionados', $p->missing ?? [], true))
                                     <p class="mt-1 text-xs text-amber-700">Sin datos de bajas: revisa Sofascore antes de apostar.</p>
                                 @endif
                             @endif

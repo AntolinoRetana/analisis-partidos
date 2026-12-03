@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\BajasController;
 use App\Http\Controllers\EquivalenciaController;
 use App\Http\Controllers\HistorialController;
 use App\Http\Controllers\IngresoManualController;
@@ -34,6 +35,9 @@ Route::middleware(['auth', 'verified', 'admin'])->group(function () {
     Route::get('/admin/partidos/nuevo', [IngresoManualController::class, 'create'])->name('admin.partidos.nuevo');
     Route::post('/admin/partidos', [IngresoManualController::class, 'store'])->name('admin.partidos.store');
     Route::patch('/partidos/{partido}/arbitro', [PartidoController::class, 'arbitro'])->name('partidos.arbitro')->whereNumber('partido');
+    Route::post('/partidos/{partido}/bajas', [BajasController::class, 'store'])->name('partidos.bajas.store')->whereNumber('partido');
+    Route::delete('/partidos/{partido}/bajas/{baja}', [BajasController::class, 'destroy'])->name('partidos.bajas.destroy')->whereNumber(['partido', 'baja']);
+    Route::post('/partidos/{partido}/bajas-revisadas', [BajasController::class, 'revisadas'])->name('partidos.bajas.revisadas')->whereNumber('partido');
 });
 
 require __DIR__.'/auth.php';

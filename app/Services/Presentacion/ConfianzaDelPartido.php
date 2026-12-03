@@ -17,10 +17,10 @@ class ConfianzaDelPartido
 
     public function __construct(private Prediction $p, private string $local, private string $visita) {}
 
-    // Sin lesionados ni sancionados: hay que revisar las bajas por fuera
+    // Sin lesionados ni sancionados y sin revisión del administrador: hay que revisar las bajas por fuera
     public function sinDatosDeBajas(): bool
     {
-        return in_array('lesionados', $this->p->missing ?? [], true);
+        return $this->p->absences === 'sin_revisar' && in_array('lesionados', $this->p->missing ?? [], true);
     }
 
     // [tipo => ['nombre' => , 'opciones' => [fila, ...]]] con todas las opciones de 55 % o más, de la mejor a la peor

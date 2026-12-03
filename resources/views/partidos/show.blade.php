@@ -52,9 +52,7 @@
                 </ul>
             </x-tarjeta>
 
-            @if ($confianza->sinDatosDeBajas())
-                <p class="p-3 rounded-lg bg-amber-50 text-amber-800 text-sm">Sin datos de bajas: revisa Sofascore antes de apostar.</p>
-            @endif
+            @include('partidos._bajas')
 
             @php($porTipo = $confianza->porTipo())
             <x-tarjeta titulo="Confianza por mercado">

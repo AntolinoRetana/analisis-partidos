@@ -94,6 +94,28 @@
             @endif
         </x-tarjeta>
 
+        <x-tarjeta titulo="Ajuste por bajas: con ajuste contra sin ajuste">
+            @if ($ajusteBajas === null)
+                <p class="text-sm text-gray-500">Todavía no hay partidos jugados con bajas marcadas.</p>
+            @else
+                @php($textoBajas = ['gana' => ['El ajuste ayuda', 'text-emerald-700'], 'no_se_sabe' => ['Aún no se distingue', 'text-amber-700'], 'no_gana' => ['El ajuste NO ayuda', 'text-red-700 font-semibold']])
+                <div class="flex justify-between gap-2 text-sm">
+                    <span>Brier con ajuste contra sin ajuste</span>
+                    <span class="tabular-nums text-gray-600 whitespace-nowrap">{{ number_format($ajusteBajas['modelo'], 4) }} contra {{ number_format($ajusteBajas['normal'], 4) }}</span>
+                </div>
+                <div class="text-xs {{ $ajusteBajas['pocos'] ? 'text-gray-400' : $textoBajas[$ajusteBajas['veredicto']][1] }}">
+                    {{ $textoBajas[$ajusteBajas['veredicto']][0] }}
+                    ({{ $ajusteBajas['opciones'] }} opciones, {{ $ajusteBajas['partidos'] }} partidos{{ $ajusteBajas['pocos'] ? ', pocos datos' : '' }})
+                </div>
+            @endif
+            <p class="mt-2 text-xs text-gray-500">Solo los partidos con baja marcada y las opciones que cambian con ella (goles, marcador y goleador).</p>
+        </x-tarjeta>
+
+        <x-tarjeta titulo="Revisión de bajas">
+            @include('historial._tabla', ['grupos' => $porRevision, 'columna' => 'Bajas', 'nombres' => ['sin_revisar' => 'Sin revisar', 'revisadas' => 'Revisadas, sin novedades', 'con_bajas' => 'Con bajas marcadas']])
+            <p class="mt-2 text-xs text-gray-500">Opciones con nivel Media o más, según si se revisaron las bajas antes del partido.</p>
+        </x-tarjeta>
+
         <x-tarjeta titulo="Por tipo de mercado">
             @include('historial._tabla', ['grupos' => $porTipo, 'columna' => 'Mercado', 'nombres' => []])
             <p class="mt-2 text-xs text-gray-500">Desde aquí, solo opciones con nivel Media o más.</p>

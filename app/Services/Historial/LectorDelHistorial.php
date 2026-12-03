@@ -15,14 +15,15 @@ final class LectorDelHistorial
         $filas = $this->base($competicion)
             ->whereIn('pm.outcome', ['acierto', 'fallo'])
             ->when($version, fn ($q) => $q->where('p.model_version', $version))
-            ->get(['pm.market', 'pm.selection', 'pm.probability', 'pm.usual', 'pm.confidence', 'pm.outcome',
-                'p.id as prediccion', 'p.model_version', 'p.created_at', 'p.fixture_id', 'c.name as liga',
+            ->get(['pm.market', 'pm.selection', 'pm.probability', 'pm.usual', 'pm.confidence', 'pm.outcome', 'pm.probability_base',
+                'p.id as prediccion', 'p.model_version', 'p.absences', 'p.created_at', 'p.fixture_id', 'c.name as liga',
                 'f.kickoff_at', 'h.name as local', 'a.name as visita'])
             ->map(fn ($r) => [
                 'partido' => $r->fixture_id, 'prediccion' => $r->prediccion, 'version' => $r->model_version,
                 'creado' => $r->created_at, 'liga' => $r->liga, 'mercado' => $r->market, 'opcion' => $r->selection,
                 'p' => (float) $r->probability, 'paso' => $r->outcome === 'acierto' ? 1 : 0,
                 'usual' => $r->usual === null ? null : (float) $r->usual, 'nivel' => $r->confidence,
+                'sin_bajas' => $r->probability_base === null ? null : (float) $r->probability_base, 'bajas' => $r->absences,
                 'inicio' => $r->kickoff_at, 'local' => $r->local, 'visita' => $r->visita,
             ])
             ->filter(fn ($f) => $tipo === null || TiposDeMercado::de($f['mercado']) === $tipo)

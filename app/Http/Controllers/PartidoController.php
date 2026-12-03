@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Futbol\Bajas\ParteDelJugador;
 use App\Futbol\Confianza\Nivel;
 use App\Futbol\Tabla\TablaDeLiga;
 use App\Jobs\CalcularPronostico;
@@ -82,7 +83,7 @@ class PartidoController extends Controller
         ]);
     }
 
-    public function show(Fixture $partido, FormaDelEquipo $forma, ResumenDelPartido $resumen, TablaDeLiga $tablas, CuotasDeReferencia $cuotas): View
+    public function show(Fixture $partido, FormaDelEquipo $forma, ResumenDelPartido $resumen, TablaDeLiga $tablas, CuotasDeReferencia $cuotas, ParteDelJugador $partes): View
     {
         $partido->load(['homeTeam', 'awayTeam', 'season.competition', 'predictions.markets']);
         $competicion = $partido->season->competition;
@@ -116,6 +117,11 @@ class PartidoController extends Controller
             // Nivel de cada opción, patrones y rachas (los dos últimos, solo información)
             'confianza' => $p ? new ConfianzaDelPartido($p, $local, $visita) : null,
             'porJugar' => $this->porJugar($partido),
+            'bajas' => $partido->absences()->orderBy('id')->get(),
+            // Para el formulario del administrador: jugadores de la tabla de goleadores con su parte
+            'jugadores' => request()->user()->esAdmin() && $this->porJugar($partido)
+                ? ['local' => $partes->delEquipo($partido, $partido->home_team_id), 'visita' => $partes->delEquipo($partido, $partido->away_team_id)]
+                : [],
             'arbitros' => $competicion->type === 'liga' ? $this->arbitros($competicion) : [],
             // Las cuotas se leen al final y solo se muestran
             'cuotas' => $cuotas->de($partido),

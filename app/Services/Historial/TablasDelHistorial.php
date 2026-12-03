@@ -101,26 +101,48 @@ final class TablasDelHistorial
 
         $orden = array_values(TiposDeMercado::TIPOS);
         uksort($grupos, fn ($a, $b) => array_search($a, $orden, true) <=> array_search($b, $orden, true));
-        $salida = array_map(fn (array $g) => $this->brier($g), $grupos);
+        $salida = array_map(fn (array $g) => $this->brier($g, 'usual'), $grupos);
 
         if ($con !== []) {
-            $salida['Total'] = $this->brier($con);
+            $salida['Total'] = $this->brier($con, 'usual');
         }
 
         return $salida;
     }
 
-    private function brier(array $filas): array
+    // Ajuste por bajas: Brier con el ajuste contra sin él, en las opciones que el ajuste toca (partidos con baja
+    // marcada). Mismo formato que brierContraLoNormal (en 'normal', el Brier sin ajuste); null sin datos.
+    public function ajustePorBajas(array $filas): ?array
+    {
+        $con = array_values(array_filter($filas, fn ($f) => ($f['sin_bajas'] ?? null) !== null));
+
+        return $con === [] ? null : $this->brier($con, 'sin_bajas');
+    }
+
+    // Opciones con nivel Media o más según la revisión de bajas del partido
+    public function porRevision(array $filas): array
+    {
+        $grupos = array_fill_keys(['sin_revisar', 'revisadas', 'con_bajas'], []);
+
+        foreach (self::conNivel($filas) as $f) {
+            $grupos[$f['bajas'] ?? 'sin_revisar'][] = $f;
+        }
+
+        return array_map(fn (array $g) => $this->grupo($g), $grupos);
+    }
+
+    // Brier del modelo contra el de otra probabilidad de la fila ($referencia: 'usual' o 'sin_bajas')
+    private function brier(array $filas, string $referencia): array
     {
         $modelo = $normal = 0.0;
 
         foreach ($filas as $f) {
             $modelo += ($f['p'] - $f['paso']) ** 2;
-            $normal += ($f['usual'] - $f['paso']) ** 2;
+            $normal += ($f[$referencia] - $f['paso']) ** 2;
         }
 
         $n = count($filas);
-        [$media, $error] = MedidasDeConfianza::mediaPorPartido($filas, fn ($f) => ($f['p'] - $f['paso']) ** 2 - ($f['usual'] - $f['paso']) ** 2);
+        [$media, $error] = MedidasDeConfianza::mediaPorPartido($filas, fn ($f) => ($f['p'] - $f['paso']) ** 2 - ($f[$referencia] - $f['paso']) ** 2);
         $partidos = count(array_unique(array_column($filas, 'partido')));
 
         return ['opciones' => $n, 'partidos' => $partidos, 'modelo' => $modelo / $n, 'normal' => $normal / $n,

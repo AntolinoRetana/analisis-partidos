@@ -41,6 +41,8 @@ class HistorialController extends Controller
             'porVersion' => $tablas->por($todasLasVersiones, 'version'),
             'sobre' => $tablas->sobreLoNormal($filas),
             'brier' => $tablas->brierContraLoNormal($filas),
+            'ajusteBajas' => $tablas->ajustePorBajas($filas),
+            'porRevision' => $tablas->porRevision($filas),
             'ultimas' => array_slice($conNivel, 0, 30),
         ]);
     }

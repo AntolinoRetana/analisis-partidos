@@ -31,6 +31,7 @@ class GuardadorDePronosticos
                     'expected_away' => round($p->golesVisita, 3),
                     'missing' => $p->faltan,
                     'details' => $p->detalles,
+                    'absences' => $p->detalles['bajas']['estado'] ?? 'sin_revisar',
                 ],
             );
 
@@ -43,6 +44,7 @@ class GuardadorDePronosticos
                 'signals' => $m['senales'] ?? null,
                 'reasons' => ($m['motivos'] ?? []) ?: null,
                 'usual' => $m['normal'] ?? null,
+                'probability_base' => isset($m['sin_bajas']) ? round($m['sin_bajas'], 5) : null,
             ], $p->mercados));
 
             return $guardado;

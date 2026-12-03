@@ -13,7 +13,7 @@ class PredictionMarket extends Model
 
     protected function casts(): array
     {
-        return ['probability' => 'float', 'usual' => 'float', 'signals' => 'array', 'reasons' => 'array', 'settled_at' => 'datetime'];
+        return ['probability' => 'float', 'usual' => 'float', 'probability_base' => 'float', 'signals' => 'array', 'reasons' => 'array', 'settled_at' => 'datetime'];
     }
 
     public function prediction(): BelongsTo

@@ -303,6 +303,17 @@ Decisiones:
   del equipo). Reemplazo 0.5, tope −30 % de ataque por equipo; defensa o portero ×1.03 / ×1.07 / ×1.12 a los goles que
   recibe el equipo. La confianza baja un nivel solo si la baja es clave: atacante o mediocampista con 15 % o más de
   los goles + asistencias del equipo, o defensa o portero de impacto medio o alto.
+- Paso 6 hecho (versión 2.4, decisiones del usuario del 2026-12-03): `app/Futbol/Bajas`, tabla `absences`, valores en
+  `config/modelo.php` ('bajas'). La parte del jugador sale de la tabla de goleadores (temporada del partido o, en copas,
+  su liga más reciente). Un jugador fuera de la tabla (por ejemplo, un mediocampista con pocos goles) se marca por
+  impacto en el ataque: −3 % / −7 % / −12 % (medio o alto = baja clave). Varios defensas se multiplican, tope ×1.25.
+  Una baja clave baja un nivel todas las opciones del partido (motivo `baja_clave`). Córners, tarjetas y remates no se
+  ajustan. El jugador de baja sale del goleador y del doblete; los demás hacen una parte mayor de los goles que quedan.
+  Cada opción que cambia guarda su probabilidad sin bajas (`prediction_markets.probability_base`).
+  Solo antes del inicio; el pronóstico se recalcula en el momento (si no se puede, la baja no se guarda).
+  Botón "Bajas revisadas, sin novedades" (`fixtures.absences_reviewed_at`): no cambia probabilidades. Cada pronóstico
+  guarda `predictions.absences` ('sin_revisar', 'revisadas', 'con_bajas'). `/historial` compara el Brier con ajuste
+  contra sin ajuste (partidos con baja) y "dijo contra pasó" de revisados contra no revisados.
 - Estadísticas por tamaño de fold: en la Fase 5.
 - Paso 2 hecho: `app/Futbol/Confianza`, columnas `confidence`, `signals` y `reasons` en `prediction_markets` (versión
   2.2). Competiciones con tope por tipo (amistosos, femeninas, asiáticas): `config/ligas.php`,
@@ -378,6 +389,12 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 - El plan gratis de API-Football solo permite las temporadas 2022 a 2024 (comprobado el 2026-12-02).
   Para partidos actuales hay que pasar al plan Pro y subir `API_FOOTBALL_DAILY_LIMIT`.
 
+### Pendientes del plan Pro
+
+- Bajas desde la API: llenar las bajas con los lesionados y las alineaciones de API-Football, emparejar los nombres con
+  la tabla de goleadores (football-data.org) y dejar que el administrador solo revise y elija el impacto de defensas y
+  porteros.
+
 ### Pendientes para la Fase 2 (cerrada el 2026-12-03)
 
 Los 12 pasos están hechos. Quedan abiertos:
@@ -452,7 +469,7 @@ Notas de la fase:
 - Historial de aciertos (paso 5, ya se mide en `/historial`, tarjeta "Sobre lo normal"; falta decidir con datos): medir si las opciones con mucho "sobre lo normal" aciertan lo que dijo el modelo
   (por ejemplo, separar por +0-10, +10-20 y +20 o más). Si fallan más de lo que dijo el modelo, "sobre lo normal" se
   quita del orden de la lista.
-- Ajuste por bajas:
+- Ajuste por bajas (hecho en el paso 6; queda revisarlo con el historial):
   1. Botón por partido para marcar los jugadores que no juegan.
   2. Atacantes y mediocampistas: bajar el ataque del equipo según su porcentaje de goles + asistencias del equipo
      (goleadores de football-data.org), con un factor de reemplazo porque los suplentes también aportan.
