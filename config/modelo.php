@@ -43,6 +43,28 @@ return [
     // Mínimo de partidos con el dato por equipo; con menos se muestra "sin datos"
     'minimo_partidos' => 5,
 
+    // Modelo cruzado (copas y partidos entre ligas): php artisan modelo:calibrar-cruzado
+    // Calibrado el 2026-12-03 con las copas 2022/23 y 2023/24 (649 partidos pronosticados de 2023/24).
+    // Los factores de liga y competición se ajustan solo con partidos anteriores a 'examenes_desde' y quedan fijos.
+    'cruzado' => [
+        // Partidos imaginarios contra otras ligas que acercan cada liga a la fuerza media
+        'acercar_liga' => 20.0,
+        // Partidos imaginarios que acercan cada copa a la media de todas (casi no hay diferencias entre copas)
+        'acercar_competicion' => 200.0,
+        // Días para que un partido de copa pese la mitad (null = todos igual)
+        'vida_media' => 365.0,
+        // Sin partidos de liga en estos días, el equipo queda "sin datos"
+        'dias_sin_liga' => 400,
+        // En la calibración se pronostica desde aquí; los partidos anteriores (2022/23) sirven de arranque
+        'evaluar_desde' => '2023-07-01',
+        // Campo neutral (ids de API-Football): supercopas jugadas fuera del país, finales y semifinales en Wembley
+        'neutral' => [
+            'competiciones' => [556, 547],
+            'rondas' => ['Final'],
+            'rondas_por_competicion' => [45 => ['Semi-finals']],
+        ],
+    ],
+
     // Goleador: jugadores con al menos estos partidos jugados en la temporada (con menos, el promedio engaña).
     // 'acercar': partidos imaginarios hacia su ritmo en todos los partidos del equipo.
     // Elegido a mano (no hay goleadores de temporadas pasadas): revisar con el historial de 2026/27.

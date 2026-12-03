@@ -8,8 +8,6 @@ use App\Futbol\Conteos\MercadosDeConteo;
 use App\Futbol\Fuerza\Calibrador;
 use App\Futbol\Fuerza\HistorialDeLiga;
 use App\Futbol\Fuerza\Parametros;
-use App\Futbol\Goles\MatrizDeMarcadores;
-use App\Futbol\Goles\MercadosDeGoles;
 use App\Models\Competition;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -210,23 +208,9 @@ class CalibrarModelo extends Command
 
     private function medidas(array $lista, float $rho): array
     {
-        $log = $aciertos = $brier = 0.0;
+        [$prob, $aciertos, $brier] = Calibrador::medidas($lista, $rho);
 
-        foreach ($lista as [$l, $v, $gl, $gv]) {
-            $log += Calibrador::logProbabilidad($l, $v, $gl, $gv, $rho);
-            $m = new MercadosDeGoles(new MatrizDeMarcadores($l, $v, $rho));
-            $prob = [$m->local(), $m->empate(), $m->visita()];
-            $real = [1 => 0, 0 => 1, -1 => 2][$gl <=> $gv];
-            $aciertos += array_keys($prob, max($prob))[0] === $real ? 1 : 0;
-
-            foreach ($prob as $i => $q) {
-                $brier += ($q - ($i === $real ? 1 : 0)) ** 2;
-            }
-        }
-
-        $n = count($lista);
-
-        return [sprintf('%.2f%%', exp($log / $n) * 100), sprintf('%.1f%%', $aciertos / $n * 100), sprintf('%.4f', $brier / $n)];
+        return [sprintf('%.2f%%', $prob * 100), sprintf('%.1f%%', $aciertos * 100), sprintf('%.4f', $brier)];
     }
 
     private function medidasDeConteo(array $lista, ?float $d, array $lineas): array

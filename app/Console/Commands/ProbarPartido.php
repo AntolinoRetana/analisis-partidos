@@ -8,10 +8,9 @@ use App\Futbol\Fuerza\AjusteDeFuerzas;
 use App\Futbol\Fuerza\HistorialDeLiga;
 use App\Futbol\Fuerza\Parametros;
 use App\Futbol\Fuerza\PartidoJugado;
+use App\Futbol\Goles\Goleadores;
 use App\Futbol\Goles\MatrizDeMarcadores;
 use App\Futbol\Goles\MercadosDeGoles;
-use App\Models\Competition;
-use App\Futbol\Goles\Goleadores;
 use App\Models\Fixture;
 use App\Models\Scorer;
 use App\Models\Season;
@@ -227,9 +226,7 @@ class ProbarPartido extends Command
 
     private function equipo(string $nombre): ?Team
     {
-        $encontrados = Team::whereRaw('lower(name) = ?', [mb_strtolower($nombre)])
-            ->orWhereRaw('lower(csv_name) = ?', [mb_strtolower($nombre)])
-            ->get();
+        $encontrados = Team::porNombre($nombre);
 
         if ($encontrados->count() !== 1) {
             $this->error($encontrados->isEmpty() ? "No encuentro el equipo \"{$nombre}\"." : "Hay varios equipos llamados \"{$nombre}\".");

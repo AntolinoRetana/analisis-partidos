@@ -50,6 +50,14 @@ return [
         ['pais' => 'Turkey', 'nombre' => 'Süper Lig', 'csv' => 'T1'],
         ['pais' => 'Greece', 'nombre' => 'Super League 1', 'csv' => 'G1'],
         ['pais' => 'Scotland', 'nombre' => 'Premiership', 'csv' => 'SC0'],
+        // Solo resultados (archivos new/): modelo de goles; córners y tarjetas "sin datos"
+        ['pais' => 'Austria', 'nombre' => 'Bundesliga', 'csv' => 'new/AUT'],
+        ['pais' => 'Switzerland', 'nombre' => 'Super League', 'csv' => 'new/SWZ'],
+        ['pais' => 'Denmark', 'nombre' => 'Superliga', 'csv' => 'new/DNK'],
+        ['pais' => 'Norway', 'nombre' => 'Eliteserien', 'csv' => 'new/NOR'],
+        ['pais' => 'Sweden', 'nombre' => 'Allsvenskan', 'csv' => 'new/SWE'],
+        ['pais' => 'Poland', 'nombre' => 'Ekstraklasa', 'csv' => 'new/POL'],
+        ['pais' => 'Romania', 'nombre' => 'Liga I', 'csv' => 'new/ROU'],
     ],
 
     // Copas que se descargan de API-Football para el modelo cruzado (temporadas 2022 a 2024, una sola vez)

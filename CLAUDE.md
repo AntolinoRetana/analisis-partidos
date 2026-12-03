@@ -89,6 +89,16 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 - Córners, tarjetas (por equipo y totales, con datos del árbitro cuando esté designado), remates y remates a puerta.
 - Mercados por equipo: equipo marca, goles de un equipo, tarjeta para cada equipo, gana un equipo concreto.
 
+### Copas y partidos entre ligas (modelo cruzado)
+- Cada equipo llega con su ataque y defensa medidos en su propia liga (antes de la fecha del partido). Un factor por
+  liga hace de "tipo de cambio" entre ligas; cada copa tiene un pequeño ajuste propio de goles y localía.
+- Goles esperados = media de las copas × localía (nada en campo neutral) × fuerza en su liga (se traslada el 77 %)
+  × factor de su liga ÷ factor de la liga rival.
+- Parámetros calibrados el 2026-12-03 con las copas 2022/23 y 2023/24 (`modelo:calibrar-cruzado`). Los factores se
+  ajustan solo con copas anteriores al 2024-07-01 y quedan fijos: las copas 2024/25 son examen.
+- En 2023/24 acertó el favorito 1X2 el 51.5 % (sin diferencia entre ligas: 46.1 %; promedio de cada copa: 45.0 %).
+- Solo goles: córners, tarjetas y remates salen "sin datos". Equipos sin liga con datos (amateurs) no se calculan.
+
 ### Detector de patrones
 - Frecuencias "N de los últimos M" en últimos 5, 10 y 20 partidos, separando casa y fuera, más el H2H.
 - Ejemplos: "Atlético marcó en 18 de sus últimos 20 de visita", "9 de 10 H2H con menos de 3.5 goles".
@@ -229,7 +239,7 @@ Estado al 2026-12-02. El plan gratis de API-Football solo permite las temporadas
 | Europa League, Conference | Sin fuente | Partidos, córners, faltas, tarjetas, remates, lesionados (automático) |
 | Brasileirão | football-data.org: resultados, goles y goleadores. CSV `new/BRA`: resultados | Córners, tarjetas, remates (falta programarlo) |
 | Liga MX, MLS, Argentina | CSV `new/MEX`, `new/USA`, `new/ARG`: solo resultados | Falta programarlo |
-| Ligas extra (solo datos del modelo cruzado) | CSV: Championship, League One y Two, Segunda, Serie B, 2. Bundesliga, Ligue 2, Eredivisie, Bélgica, Portugal, Turquía, Grecia, Escocia | - |
+| Ligas extra (solo datos del modelo cruzado) | CSV: Championship, League One y Two, Segunda, Serie B, 2. Bundesliga, Ligue 2, Eredivisie, Bélgica, Portugal, Turquía, Grecia, Escocia. CSV `new/` (solo resultados): Austria, Suiza, Dinamarca, Noruega, Suecia, Polonia, Rumania | - |
 | Copas nacionales y europeas 2022-2024 | Descargadas una vez con `copas:descargar` (solo resultados) | - |
 | Resto del núcleo (Libertadores, Sudamericana, Concacaf, copas de Brasil y Argentina) | Sin fuente | Falta programarlo |
 
@@ -295,12 +305,15 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 - Ligas sin córners ni tarjetas (Liga MX, MLS, Brasil, Argentina): modelo solo de goles y "sin datos" en los demás
   mercados.
 
-- Modelo cruzado (paso 8): cobertura de los datos del paso 7, partidos 2022-2024 con los dos equipos con datos
-  de liga: Carabao, Supercopas y Coppa Italia 95-100 %; DFB-Pokal 57 %; Champions 47 %; Europa League 35 %;
-  Copa del Rey 26 %; Coupe de France 15 %; FA Cup 11 %; Conference 7 %. Lo que falta son clubes amateur (sin datos,
-  ni los habrá) y clubes de ligas sin CSV de football-data.co.uk en `mmz4281`. Hay archivos `new/` (solo
-  resultados) de Austria, Suiza, Dinamarca, Noruega, Suecia, Polonia, Rumania y otros: decidir en el paso 8 si se
-  agregan para Champions y Europa League.
+- Modelo cruzado (paso 8, hecho): con Austria, Suiza, Dinamarca, Noruega, Suecia, Polonia y Rumania, partidos
+  2022-2024 con los dos equipos con datos de liga: Carabao y Supercopas 100 %; Coppa Italia 95 %; DFB-Pokal 57 %;
+  Champions 58 %; Europa League 56 %; Copa del Rey 26 %; Conference 21 %; Coupe de France 15 %; FA Cup 11 %.
+  Lo que falta son clubes amateur (sin datos, ni los habrá) y clubes de ligas sin CSV (Chequia, Croacia, Serbia,
+  Ucrania, Israel, Chipre, Hungría, Eslovaquia...). Si un día se quiere subir la Conference, harían falta esas ligas.
+- Libertadores, Sudamericana, Concacaf y las copas de Brasil y Argentina no tienen partidos en el estudio: el modelo
+  cruzado no sabe aún cuánto vale cada liga de América (factor 1, con aviso). Hace falta descargar sus copas
+  2022-2024 (gasta consultas: avisar antes).
+- Ingreso manual: `partido:ingresar` (por consola). El botón en la web queda para el reporte (paso 11).
 - API-Football gratis también limita a 10 consultas por minuto. El servicio espera su turno
   (`API_FOOTBALL_PER_MINUTE`). Las rechazadas por ese límite cuentan en nuestro contador, no en el de la API.
 
@@ -330,8 +343,9 @@ Método de prueba:
 3. Comparar aciertos de "estudio" contra "exámenes" para detectar si el modelo memoriza.
 4. Después, validar con la temporada actual 2026/27: pronósticos guardados antes del inicio de cada partido.
 
-También: validar el modelo cruzado de competiciones. Descargar los datos de API-Football que falten gasta consultas:
-avisar antes.
+También: validar el modelo cruzado de competiciones con las copas 2024/25 (examen; los factores están congelados con
+el estudio). Después de los exámenes, decidir si los factores se reajustan con todas las copas guardadas.
+Descargar los datos de API-Football que falten gasta consultas: avisar antes.
 
 ### Pendientes para la Fase 6
 

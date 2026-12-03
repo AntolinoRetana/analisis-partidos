@@ -3,6 +3,8 @@
 namespace App\Futbol\Fuerza;
 
 use App\Futbol\Conteos\BinomialNegativa;
+use App\Futbol\Goles\MatrizDeMarcadores;
+use App\Futbol\Goles\MercadosDeGoles;
 use InvalidArgumentException;
 
 // Prueba unos parámetros simulando el día a día: cada partido se pronostica solo con los anteriores
@@ -96,6 +98,29 @@ final class Calibrador
         }
 
         return $resultado;
+    }
+
+    // $lista: [[esperado local, visita, real local, visita], ...]
+    // Devuelve [prob. media del marcador real, acierto del favorito 1X2, Brier 1X2 (menor es mejor)]
+    public static function medidas(array $lista, float $rho): array
+    {
+        $log = $aciertos = $brier = 0.0;
+
+        foreach ($lista as [$l, $v, $gl, $gv]) {
+            $log += self::logProbabilidad($l, $v, (int) $gl, (int) $gv, $rho);
+            $m = new MercadosDeGoles(new MatrizDeMarcadores($l, $v, $rho));
+            $prob = [$m->local(), $m->empate(), $m->visita()];
+            $real = [1 => 0, 0 => 1, -1 => 2][$gl <=> $gv];
+            $aciertos += array_keys($prob, max($prob))[0] === $real ? 1 : 0;
+
+            foreach ($prob as $i => $q) {
+                $brier += ($q - ($i === $real ? 1 : 0)) ** 2;
+            }
+        }
+
+        $n = count($lista);
+
+        return $n ? [exp($log / $n), $aciertos / $n, $brier / $n] : [NAN, NAN, NAN];
     }
 
     public static function logProbabilidad(float $l, float $v, int $gl, int $gv, float $rho): float
