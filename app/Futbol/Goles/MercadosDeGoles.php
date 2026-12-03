@@ -117,10 +117,14 @@ final class MercadosDeGoles
             'goles_totales' => $lineas,
             'ambos_marcan' => ['si' => $this->ambosMarcan(), 'no' => 1 - $this->ambosMarcan()],
             'goles_local' => [
-                'marca' => $this->localMarca(), 'mas_1.5' => $this->localMasDe(1.5), 'mas_2.5' => $this->localMasDe(2.5),
+                'marca' => $this->localMarca(), 'no_marca' => 1 - $this->localMarca(),
+                'mas_1.5' => $this->localMasDe(1.5), 'menos_1.5' => 1 - $this->localMasDe(1.5),
+                'mas_2.5' => $this->localMasDe(2.5), 'menos_2.5' => 1 - $this->localMasDe(2.5),
             ],
             'goles_visita' => [
-                'marca' => $this->visitaMarca(), 'mas_1.5' => $this->visitaMasDe(1.5), 'mas_2.5' => $this->visitaMasDe(2.5),
+                'marca' => $this->visitaMarca(), 'no_marca' => 1 - $this->visitaMarca(),
+                'mas_1.5' => $this->visitaMasDe(1.5), 'menos_1.5' => 1 - $this->visitaMasDe(1.5),
+                'mas_2.5' => $this->visitaMasDe(2.5), 'menos_2.5' => 1 - $this->visitaMasDe(2.5),
             ],
             'marcadores' => $this->marcadoresMasProbables(),
         ];

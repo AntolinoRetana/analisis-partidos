@@ -39,6 +39,9 @@ class GuardadorDePronosticos
                 'market' => $m['mercado'],
                 'selection' => mb_substr($m['opcion'], 0, 120),
                 'probability' => round($m['probabilidad'], 5),
+                'confidence' => $m['confianza'] ?? null,
+                'signals' => $m['senales'] ?? null,
+                'reasons' => ($m['motivos'] ?? []) ?: null,
             ], $p->mercados));
 
             return $guardado;

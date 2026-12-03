@@ -135,3 +135,34 @@ test('guarda la segunda lectura con xG sin cambiar la probabilidad oficial', fun
         ->and($con->detalles['xg']['goles_visita'])->toBeGreaterThan($con->golesVisita)
         ->and($con->mercados)->toEqual($sin->mercados);
 });
+
+test('guarda la confianza de cada opción y todos los lados tienen su fila', function () {
+    $this->artisan('pronosticos:generar')->assertSuccessful();
+    $filas = Prediction::sole()->markets;
+    $fila = fn (string $mercado, string $opcion) => $filas->first(fn ($m) => $m->market === $mercado && $m->selection === $opcion);
+
+    expect($fila('goles_local', 'no_marca')->probability)->toEqualWithDelta(1 - $fila('goles_local', 'marca')->probability, 1e-4)
+        ->and($fila('goles_visita', 'menos_1.5'))->not->toBeNull()
+        ->and($fila('tarjetas_ambos', 'no'))->not->toBeNull()
+        // Todas llevan nivel menos el marcador exacto y el doblete
+        ->and($filas->whereNull('confidence')->pluck('market')->unique()->values()->all())->toEqualCanonicalizing(['marcador', 'doblete_local'])
+        ->and($filas->where('probability', '<', 0.55)->whereNotNull('confidence')->pluck('confidence')->unique()->all())->toBe(['baja']);
+
+    // En casa el local marca siempre: las señales se guardan y la confianza queda según probabilidad y señales
+    $marca = $fila('goles_local', 'marca');
+    expect($marca->signals['temporada_local'])->toBe([5, 5, 'favor'])
+        // Una a favor y dos en contra: Baja, aunque el modelo dé más del 75 %
+        ->and($marca->probability)->toBeGreaterThan(0.75)
+        ->and($marca->confidence)->toBe('baja')
+        ->and($marca->reasons)->toBe(['en_contra:ultimos_visita', 'en_contra:h2h']);
+
+    // Córners nunca pasa de Media
+    expect($filas->filter(fn ($m) => str_starts_with($m->market, 'corners_'))->whereIn('confidence', ['alta', 'media_alta']))->toBeEmpty();
+});
+
+test('un cambio en la escala de confianza cambia la huella', function () {
+    $huella = VersionDelModelo::huella();
+    config(['confianza.en_contra' => 0.2]);
+
+    expect(VersionDelModelo::huella())->not->toBe($huella);
+});

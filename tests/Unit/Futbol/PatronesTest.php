@@ -36,6 +36,12 @@ it('lee una opción de mercado desde cada equipo', function () {
         ->and(Eventos::deMercado('doble_oportunidad', 'x2', false))->toBe('no_pierde')
         ->and(Eventos::deMercado('goles_local', 'marca', false))->toBe('recibe')
         ->and(Eventos::deMercado('goles_visita', 'mas_1.5', true))->toBe('recibe_mas_1.5')
+        // Las opciones contrarias
+        ->and(Eventos::deMercado('goles_local', 'no_marca', false))->toBe('cero')
+        ->and(Eventos::deMercado('goles_visita', 'no_marca', true))->toBe('cero')
+        ->and(Eventos::deMercado('goles_visita', 'no_marca', false))->toBe('no_marca')
+        ->and(Eventos::deMercado('goles_local', 'menos_1.5', false))->toBe('recibe_menos_1.5')
+        ->and(Eventos::deMercado('tarjetas_ambos', 'no', true))->toBe('tarjetas_no_ambos')
         ->and(Eventos::deMercado('goles', 'menos_2.5', false))->toBe('total_menos_2.5')
         ->and(Eventos::deMercado('corners_local', 'mas_4.5', false))->toBe('corners_rival_mas_4.5')
         ->and(Eventos::deMercado('corners_quien_mas', 'visita', true))->toBe('corners_menos_que_rival')

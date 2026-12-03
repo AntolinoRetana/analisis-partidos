@@ -270,12 +270,15 @@ Pasos:
 Sin consultas a la API. No cambia ninguna probabilidad salvo al marcar una baja (paso 6).
 
 Decisiones:
-- Confianza = el menor entre el nivel por probabilidad y el nivel por señales, y después los topes. Se da al lado más
-  probable de cada mercado. Las señales nunca suben el nivel.
+- Confianza = el menor entre el nivel por probabilidad y el nivel por señales, y después los topes. Llevan nivel todas
+  las opciones (menos de 55 % = Baja), no solo la más probable de cada pregunta; todos los lados tienen su fila.
+  Sin nivel: marcador exacto y doblete. En el goleador, solo "sí marca". Las señales nunca suben el nivel.
 - Señales (temporada local, temporada visitante, últimos 5 de cada uno, H2H) comparadas con la probabilidad del modelo:
   en contra si su frecuencia está 15 puntos o más por debajo; a favor si está a 5 puntos o menos por debajo, o por
-  encima; neutral en medio. Valores en el config, se revisan en el paso 3. Con muestra chica la señal no cuenta.
-- Si ninguna señal tiene muestra suficiente, el nivel por señales es como máximo Media-alta.
+  encima; neutral en medio. Valores en `config/confianza.php`, se revisan en el paso 3. Con muestra chica la señal no
+  cuenta (temporada y últimos 5: menos de 5 partidos; H2H: menos de 3).
+- Nivel por señales, en este orden: ninguna con muestra suficiente → Media-alta; ninguna en contra → Alta (las
+  neutrales no bajan); más de la mitad a favor → Media-alta; más en contra que a favor → Baja; si no, Media.
 - Topes: `pocos_partidos`, `liga_poco_fiable` y `copa_sin_calibrar` impiden Alta; copas máximo Media hasta las
   alineaciones; amistosos, femeninas y asiáticas máximo Media; córners, tarjetas y goleador máximo Media.
 - Bajas desconocidas (plan gratis): en ligas no bloquean Alta. Se muestra "Sin datos de bajas: revisa Sofascore antes
@@ -287,14 +290,18 @@ Decisiones:
   recibe el equipo. La confianza baja un nivel solo si la baja es clave: atacante o mediocampista con 15 % o más de
   los goles + asistencias del equipo, o defensa o portero de impacto medio o alto.
 - Estadísticas por tamaño de fold: en la Fase 5.
-- Rachas en el reporte (paso 4): solo las que superan en 15 puntos o más a la probabilidad del modelo para esa opción,
+- Paso 2 hecho: `app/Futbol/Confianza`, columnas `confidence`, `signals` y `reasons` en `prediction_markets` (versión
+  2.2). Competiciones con tope por tipo (amistosos, femeninas, asiáticas): `config/ligas.php`,
+  'confianza_maxima_media' (vacío).
+- Rachas en el reporte (paso 4): el filtro se aplica a todas las rachas de la muestra, antes de recortar a 8 (las
+  guardadas en `details.rachas` aún no están filtradas). Solo las que superan en 15 puntos o más a la probabilidad del modelo para esa opción,
   ordenadas por esa diferencia. Sin probabilidad del modelo, se comparan con el promedio de su liga en las mismas
   temporadas; si tampoco hay, no se muestran.
 
 Pasos:
 1. Detector de patrones (5/10/20 casa y fuera, H2H, rachas fuertes), solo con partidos anteriores.
 2. Escala de confianza con señales y topes, guardada en `prediction_markets`.
-3. Revisión de la escala con 2022/23 y 2023/24 (`confianza:control`).
+3. Revisión de la escala con 2022/23 y 2023/24 (`confianza:control`), con todas las opciones con nivel.
 4. Lista ordenada por confianza y reporte con niveles, motivos y patrones.
 5. Historial de aciertos (`historial:marcar`, `/historial`).
 6. Ajuste por bajas.

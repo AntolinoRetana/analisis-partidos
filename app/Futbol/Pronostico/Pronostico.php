@@ -10,7 +10,8 @@ final readonly class Pronostico
         public string $modelo,
         public float $golesLocal,
         public float $golesVisita,
-        // [['mercado' => , 'opcion' => , 'probabilidad' => ], ...]
+        // [['mercado' => , 'opcion' => , 'probabilidad' => ], ...]; las que llevan nivel de confianza traen además
+        // 'confianza' => , 'senales' => , 'motivos' =>
         public array $mercados,
         // Códigos de los datos que faltaron (config/modelo.php, 'faltan')
         public array $faltan,

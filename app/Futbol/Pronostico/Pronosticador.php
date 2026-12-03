@@ -2,6 +2,7 @@
 
 namespace App\Futbol\Pronostico;
 
+use App\Futbol\Confianza\EscalaDeConfianza;
 use App\Futbol\Conteos\FactorDeArbitro;
 use App\Futbol\Conteos\MercadosDeConteo;
 use App\Futbol\Cruzado\FactoresDelEstudio;
@@ -58,7 +59,8 @@ final class Pronosticador
         // Patrones: se guarda la muestra (para la tabla del reporte) y las rachas fuertes
         $muestra = $this->patrones->muestra($partido, $corte);
         $detalles['patrones'] = $muestra->aArreglo();
-        $detalles['rachas'] = DetectorDePatrones::desdeConfig($muestra)->rachas();
+        $detector = DetectorDePatrones::desdeConfig($muestra);
+        $detalles['rachas'] = $detector->rachas();
 
         $faltan = [
             ...$faltan,
@@ -69,7 +71,29 @@ final class Pronosticador
             'alineaciones',
         ];
 
-        return new Pronostico($modelo, $gl, $gv, [...$mercados, ...$filas['mercados']], array_values(array_unique($faltan)), $detalles);
+        $faltan = array_values(array_unique($faltan));
+        $mercados = $this->conConfianza([...$mercados, ...$filas['mercados']], $detector, $competicion, $faltan);
+
+        return new Pronostico($modelo, $gl, $gv, $mercados, $faltan, $detalles);
+    }
+
+    // A cada opción le pone su nivel de confianza, las señales y los motivos
+    private function conConfianza(array $mercados, DetectorDePatrones $detector, Competition $competicion, array $faltan): array
+    {
+        $escala = EscalaDeConfianza::desdeConfig();
+        $copa = $competicion->type === 'copa';
+        $menor = in_array(['pais' => $competicion->country, 'nombre' => $competicion->name], config('ligas.confianza_maxima_media'), true);
+
+        return array_map(function (array $m) use ($escala, $detector, $copa, $menor, $faltan) {
+            if (! EscalaDeConfianza::llevaNivel($m['mercado'])) {
+                return $m;
+            }
+
+            $r = $escala->evaluar($m['probabilidad'], $detector->senales($m['mercado'], $m['opcion']),
+                $escala->topes($m['mercado'], $copa, $faltan, $menor));
+
+            return $m + ['confianza' => $r['nivel']->value, 'senales' => $r['senales'], 'motivos' => $r['motivos']];
+        }, $mercados);
     }
 
     private function deLiga(Fixture $partido, Competition $liga, int $corte): array
@@ -214,6 +238,7 @@ final class Pronosticador
 
             if ($dato === 'tarjetas') {
                 $filas[] = self::fila('tarjetas_ambos', 'si', $m['ambos_al_menos_uno']);
+                $filas[] = self::fila('tarjetas_ambos', 'no', 1 - $m['ambos_al_menos_uno']);
             }
         }
 

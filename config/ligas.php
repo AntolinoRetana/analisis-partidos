@@ -76,6 +76,10 @@ return [
         ['pais' => 'France', 'nombre' => 'Coupe de France'],
     ],
 
+    // Amistosos, femeninas y asiáticas: confianza máxima "Media". Formato: ['pais' => , 'nombre' => ].
+    // Aún no hay ninguna guardada (Fase 8).
+    'confianza_maxima_media' => [],
+
     // Zonas de la tabla por id de API-Football. Son aproximadas: cambian por el coeficiente UEFA y por quién gana
     // las copas. 'desempate': 'enfrentamientos' (LaLiga) o 'diferencia' (Premier).
     'zonas' => [

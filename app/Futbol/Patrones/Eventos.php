@@ -40,6 +40,10 @@ final class Eventos
         $agregar('marca', 'marcó', 'propio', 'marca', 1, fn ($p) => $p['goles'] > 0);
         $agregar('marca_mas_1.5', 'marcó 2 o más goles', 'propio', 'marca', 2, fn ($p) => $p['goles'] > 1);
         $agregar('marca_mas_2.5', 'marcó 3 o más goles', 'propio', 'marca', 3, fn ($p) => $p['goles'] > 2);
+        $agregar('marca_menos_1.5', 'marcó menos de 2 goles', 'propio', 'marca_menos', -1.5, fn ($p) => $p['goles'] < 2);
+        $agregar('marca_menos_2.5', 'marcó menos de 3 goles', 'propio', 'marca_menos', -2.5, fn ($p) => $p['goles'] < 3);
+        $agregar('recibe_menos_1.5', 'recibió menos de 2 goles', 'propio', 'recibe_menos', -1.5, fn ($p, $r) => $r['goles'] < 2);
+        $agregar('recibe_menos_2.5', 'recibió menos de 3 goles', 'propio', 'recibe_menos', -2.5, fn ($p, $r) => $r['goles'] < 3);
         $agregar('no_marca', 'no marcó', 'propio', 'no_marca', 1, fn ($p) => $p['goles'] === 0);
         $agregar('recibe', 'recibió gol', 'propio', 'recibe', 1, fn ($p, $r) => $r['goles'] > 0);
         $agregar('recibe_mas_1.5', 'recibió 2 o más goles', 'propio', 'recibe', 2, fn ($p, $r) => $r['goles'] > 1);
@@ -83,6 +87,8 @@ final class Eventos
         if (isset($lineas['tarjetas'])) {
             $agregar('tarjetas_ambos', 'los dos equipos vieron tarjeta', 'partido', 'tarjetas_ambos', 1,
                 fn ($p, $r) => $p['tarjetas'] === null || $r['tarjetas'] === null ? null : $p['tarjetas'] > 0 && $r['tarjetas'] > 0);
+            $agregar('tarjetas_no_ambos', 'algún equipo se quedó sin tarjeta', 'partido', 'tarjetas_no_ambos', 1,
+                fn ($p, $r) => $p['tarjetas'] === null || $r['tarjetas'] === null ? null : $p['tarjetas'] === 0 || $r['tarjetas'] === 0);
         }
 
         return $e;
@@ -104,7 +110,7 @@ final class Eventos
             '1x2' => ['local' => 'gana', 'empate' => 'empata', 'visita' => 'pierde'],
             'doble_oportunidad' => ['1x' => 'no_pierde', 'x2' => 'no_gana', '12' => 'no_empata'],
             'ambos_marcan' => ['si' => 'ambos', 'no' => 'no_ambos'],
-            'tarjetas_ambos' => ['si' => 'tarjetas_ambos'],
+            'tarjetas_ambos' => ['si' => 'tarjetas_ambos', 'no' => 'tarjetas_no_ambos'],
         ];
 
         if (isset($fijos[$mercado])) {
@@ -114,8 +120,9 @@ final class Eventos
         return match (true) {
             // 'mas_2.5' → 'total_mas_2.5'
             $mercado === 'goles' => "total_{$opcion}",
-            $mercado === 'goles_local' => $opcion === 'marca' ? 'marca' : "marca_{$opcion}",
-            $mercado === 'goles_visita' => $opcion === 'marca' ? 'recibe' : "recibe_{$opcion}",
+            $mercado === 'goles_local' => ['marca' => 'marca', 'no_marca' => 'no_marca'][$opcion] ?? "marca_{$opcion}",
+            // Desde el local, que el visitante no marque es dejar la portería a cero
+            $mercado === 'goles_visita' => ['marca' => 'recibe', 'no_marca' => 'cero'][$opcion] ?? "recibe_{$opcion}",
             (bool) preg_match('/^(.+)_(total|local|visita|quien_mas)$/', $mercado, $m) && isset(self::CONTEOS[$m[1]]) => match ($m[2]) {
                 'total' => "{$m[1]}_total_{$opcion}",
                 'local' => "{$m[1]}_propios_{$opcion}",
