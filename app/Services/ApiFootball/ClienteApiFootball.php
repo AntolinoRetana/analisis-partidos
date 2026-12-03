@@ -4,6 +4,8 @@ namespace App\Services\ApiFootball;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Sleep;
 
 // Única puerta de salida hacia API-Football
 class ClienteApiFootball
@@ -21,6 +23,8 @@ class ClienteApiFootball
             throw new ErrorDeApiFootball('Falta API_FOOTBALL_KEY en el archivo .env.');
         }
 
+        $this->esperarTurno();
+
         // Cuenta aunque después falle: la API pudo haberla recibido
         $this->contador->reservar(self::API);
 
@@ -36,6 +40,10 @@ class ClienteApiFootball
 
         $this->sincronizarContador($respuesta->header('x-ratelimit-requests-limit'),
             $respuesta->header('x-ratelimit-requests-remaining'));
+
+        if ($respuesta->status() === 429) {
+            throw new ErrorDeApiFootball('API-Football: demasiadas consultas por minuto. Revisa API_FOOTBALL_PER_MINUTE.');
+        }
 
         if ($respuesta->failed()) {
             throw new ErrorDeApiFootball("API-Football respondió con error {$respuesta->status()}.");
@@ -53,6 +61,16 @@ class ClienteApiFootball
         }
 
         return $datos;
+    }
+
+    // El plan también limita las consultas por minuto: si se llenó el minuto, se espera
+    private function esperarTurno(): void
+    {
+        $llave = 'api-football:por-minuto';
+
+        while (! RateLimiter::attempt($llave, max(1, (int) config('services.api_football.per_minute')), fn () => true, 60)) {
+            Sleep::for(RateLimiter::availableIn($llave) + 1)->seconds();
+        }
     }
 
     private function sincronizarContador(string $limite, string $quedan): void

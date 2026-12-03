@@ -44,6 +44,8 @@ return [
         'key' => env('API_FOOTBALL_KEY'),
         'base_url' => env('API_FOOTBALL_BASE_URL', 'https://v3.football.api-sports.io'),
         'daily_limit' => (int) env('API_FOOTBALL_DAILY_LIMIT', 100),
+        // Límite por minuto del plan (gratis 10, Pro 300)
+        'per_minute' => (int) env('API_FOOTBALL_PER_MINUTE', 10),
         'plan' => env('API_FOOTBALL_PLAN', 'free'),
     ],
 

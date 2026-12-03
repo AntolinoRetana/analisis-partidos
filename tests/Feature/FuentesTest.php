@@ -123,3 +123,27 @@ it('deja al admin corregir un nombre y mueve los partidos', function () {
 it('no deja entrar a un usuario normal a las equivalencias', function () {
     $this->actingAs(User::factory()->create())->get('/admin/equipos')->assertForbidden();
 });
+
+it('al corregir un nombre une el partido que estaba repetido por fuente', function () {
+    $atletico = Team::create(['name' => 'Ath Madrid', 'csv_name' => 'Ath Madrid', 'country' => 'Spain']);
+    $bueno = Team::create(['name' => 'Club Correcto', 'csv_name' => 'Club Correcto']);
+    // El mismo partido, ya guardado por otra fuente con su estadística
+    $copia = Fixture::create([
+        'season_id' => Competition::sole()->seasons()->sole()->id, 'home_team_id' => $atletico->id, 'away_team_id' => $bueno->id,
+        'kickoff_at' => '2026-11-25 20:00:00', 'status' => 'FT', 'home_goals' => 1, 'away_goals' => 1,
+    ]);
+    $copia->stats()->create(['team_id' => $bueno->id, 'corners' => 7]);
+    fdoFalso();
+    $this->artisan('datos:actualizar')->assertSuccessful();
+    expect(Fixture::count())->toBe(2);
+
+    $alias = TeamAlias::where('name', 'Equipo Nuevo')->sole();
+    $this->actingAs(User::factory()->admin()->create())
+        ->patch("/admin/equipos/{$alias->id}", ['equipo' => "Club Correcto #{$bueno->id}"])
+        ->assertSessionHasNoErrors();
+
+    $partido = Fixture::sole();
+    expect($partido->fdo_id)->toBe(900)
+        ->and($partido->status)->toBe('FT')
+        ->and($partido->stats()->where('team_id', $bueno->id)->value('corners'))->toBe(7);
+});

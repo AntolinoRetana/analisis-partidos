@@ -8,6 +8,7 @@ it('guarda las ligas del núcleo con los ids de la API y no repite al correr dos
     config([
         'services.api_football.key' => 'clave-de-prueba',
         'ligas.nucleo' => [['pais' => 'Spain', 'nombre' => 'La Liga', 'csv' => 'SP1', 'activa' => true]],
+        'ligas.extra' => [],
     ]);
     $temporada = fn (int $y) => ['year' => $y, 'start' => "$y-08-01", 'end' => ($y + 1).'-05-30', 'current' => $y === 2026];
     Http::fake(['*' => Http::response(['errors' => [], 'response' => [

@@ -33,9 +33,9 @@ class SincronizadorApiFootball
 
     public function partidos(Season $temporada, array $respuesta): void
     {
-        // En una liga nacional todos los equipos son del mismo país
+        // En una liga o copa nacional todos los equipos son del mismo país
         $pais = $temporada->competition->country;
-        $pais = $temporada->competition->type === 'liga' ? $pais : null;
+        $pais = $pais === 'World' ? null : $pais;
 
         foreach ($respuesta['response'] ?? [] as $x) {
             $terminado = in_array($x['fixture']['status']['short'], Fixture::TERMINADO, true);

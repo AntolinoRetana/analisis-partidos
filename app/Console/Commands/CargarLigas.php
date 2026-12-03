@@ -12,7 +12,7 @@ class CargarLigas extends Command
 {
     protected $signature = 'ligas:cargar';
 
-    protected $description = 'Guarda las competiciones del núcleo (1 consulta por semana como máximo)';
+    protected $description = 'Guarda las competiciones del núcleo y las ligas extra (1 consulta por semana como máximo)';
 
     public function handle(DatosDeFutbol $datos): int
     {
@@ -28,7 +28,7 @@ class CargarLigas extends Command
         $faltan = [];
 
         DB::transaction(function () use ($recibidas, &$faltan) {
-            foreach (config('ligas.nucleo') as $liga) {
+            foreach ([...config('ligas.nucleo'), ...config('ligas.extra')] as $liga) {
                 $dato = $recibidas->get($liga['pais'].'|'.$liga['nombre']);
 
                 if ($dato) {

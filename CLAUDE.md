@@ -224,16 +224,22 @@ Estado al 2026-12-02. El plan gratis de API-Football solo permite las temporadas
 | Competición | Temporada actual con plan gratis | Solo con API-Football Pro |
 |---|---|---|
 | LaLiga, Premier | CSV: resultados, remates, córners, faltas, tarjetas, xG. Árbitro solo en Premier. Goleadores y asistencias de football-data.org | Lesionados y alineaciones (falta programarlo) |
-| Serie A, Bundesliga, Ligue 1 | CSV disponible, ligas aún sin activar | Lesionados y alineaciones (falta programarlo) |
+| Serie A, Bundesliga, Ligue 1 | CSV (se importa; ligas aún sin activar para pronósticos) | Lesionados y alineaciones (falta programarlo) |
 | Champions | football-data.org: resultados, goles y goleadores | Córners, faltas, tarjetas, remates, lesionados (automático) |
 | Europa League, Conference | Sin fuente | Partidos, córners, faltas, tarjetas, remates, lesionados (automático) |
-| Brasileirão | football-data.org: resultados, goles y goleadores | Córners, tarjetas, remates (falta programarlo) |
-| Resto del núcleo | Sin fuente | Falta programarlo |
+| Brasileirão | football-data.org: resultados, goles y goleadores. CSV `new/BRA`: resultados | Córners, tarjetas, remates (falta programarlo) |
+| Liga MX, MLS, Argentina | CSV `new/MEX`, `new/USA`, `new/ARG`: solo resultados | Falta programarlo |
+| Ligas extra (solo datos del modelo cruzado) | CSV: Championship, League One y Two, Segunda, Serie B, 2. Bundesliga, Ligue 2, Eredivisie, Bélgica, Portugal, Turquía, Grecia, Escocia | - |
+| Copas nacionales y europeas 2022-2024 | Descargadas una vez con `copas:descargar` (solo resultados) | - |
+| Resto del núcleo (Libertadores, Sudamericana, Concacaf, copas de Brasil y Argentina) | Sin fuente | Falta programarlo |
 
 - Temporadas 2022 a 2024: API-Football gratis permite cualquier competición, gastando consultas.
-- Pasar a Pro: en `.env`, `API_FOOTBALL_PLAN=pro` y `API_FOOTBALL_DAILY_LIMIT=7500`; luego
+- Pasar a Pro: en `.env`, `API_FOOTBALL_PLAN=pro`, `API_FOOTBALL_DAILY_LIMIT=7500` y `API_FOOTBALL_PER_MINUTE=300`; luego
   `docker compose restart app queue scheduler`. La parte Pro está probada con respuestas simuladas, no con un plan Pro real.
-- Cuotas: solo las de Bet365 de los CSV, en `odds_reference`. Las de football-data.org no se guardan.
+- Cuotas: solo las de Bet365 de los CSV, en `odds_reference` (en los archivos `new/`, la de cierre). Las de
+  football-data.org no se guardan.
+- `csv:importar` baja todas las competiciones con CSV, activas o no (una vez por semana, solo la temporada actual).
+  El servidor de football-data.co.uk a veces corta descargas: el importador rechaza un archivo incompleto.
 - Los nombres de cada fuente se emparejan en `team_aliases` y se corrigen en `/admin/equipos`.
 
 ## Pendientes para otras fases
@@ -264,8 +270,9 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
   2022/23 a 2025/26, así que no se puede validar con las temporadas de la Fase 4.
 - Con plan Pro, `datos:actualizar` solo completa Champions, Europa y Conference. Falta pedir lesionados y
   alineaciones de las ligas (LaLiga, Premier, etc.).
-- Al activar Pro, revisar la pantalla de nombres de equipos. Si un nombre quedó sin emparejar, un partido puede
-  salir repetido (uno por fuente) y corregir el nombre no borra la copia.
+- Al activar Pro, revisar la pantalla de nombres de equipos. Al corregir un nombre, el partido que había quedado
+  repetido (uno por fuente) se une solo; las cuotas Bet365 de la copia borrada vuelven en el siguiente `csv:importar`.
+  Los nombres que no se parecen van en `config/equipos.php` y se aplican con `equipos:equivalencias`.
 - Los CSV de LaLiga no traen el árbitro (los de Premier sí): en LaLiga no hay historial de árbitros. Saldrá del
   ingreso manual (botón en el reporte, paso 11) o de la API. Al ingresarlo a mano, elegirlo de una lista para que
   el nombre coincida con el historial (en los CSV de Premier se escribe "M Oliver").
@@ -287,6 +294,15 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 - Árbitro ingresado a mano cuando la fuente no lo traiga; el sistema arma su historial de tarjetas.
 - Ligas sin córners ni tarjetas (Liga MX, MLS, Brasil, Argentina): modelo solo de goles y "sin datos" en los demás
   mercados.
+
+- Modelo cruzado (paso 8): cobertura de los datos del paso 7, partidos 2022-2024 con los dos equipos con datos
+  de liga: Carabao, Supercopas y Coppa Italia 95-100 %; DFB-Pokal 57 %; Champions 47 %; Europa League 35 %;
+  Copa del Rey 26 %; Coupe de France 15 %; FA Cup 11 %; Conference 7 %. Lo que falta son clubes amateur (sin datos,
+  ni los habrá) y clubes de ligas sin CSV de football-data.co.uk en `mmz4281`. Hay archivos `new/` (solo
+  resultados) de Austria, Suiza, Dinamarca, Noruega, Suecia, Polonia, Rumania y otros: decidir en el paso 8 si se
+  agregan para Champions y Europa League.
+- API-Football gratis también limita a 10 consultas por minuto. El servicio espera su turno
+  (`API_FOOTBALL_PER_MINUTE`). Las rechazadas por ese límite cuentan en nuestro contador, no en el de la API.
 
 ### Pendientes para la Fase 3
 

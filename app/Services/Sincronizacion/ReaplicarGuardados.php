@@ -16,6 +16,7 @@ class ReaplicarGuardados
     public function __construct(
         private SincronizadorApiFootball $api,
         private SincronizadorFootballDataOrg $fdo,
+        private UnirPartidosRepetidos $repetidos,
     ) {}
 
     public function todo(): void
@@ -57,6 +58,9 @@ class ReaplicarGuardados
             foreach (config('fuentes.goleadores') as $id => $codigo) {
                 $this->desdeFdo($id, ClienteFootballDataOrg::rutaGoleadores($codigo), 'goleadores');
             }
+
+            // Tras corregir un nombre, el mismo partido puede estar dos veces (una por fuente)
+            $this->repetidos->unir();
 
             // Borrar equipos que quedaron sin nada tras una corrección
             Team::whereNull('csv_name')

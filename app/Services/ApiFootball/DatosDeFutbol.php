@@ -29,6 +29,12 @@ class DatosDeFutbol
             fn (ApiResponse $r) => $r->fetched_at->isSameDay(now()));
     }
 
+    // Calendario de una temporada ya terminada: se descarga una vez y queda para siempre
+    public function partidosDeTemporadaTerminada(int $liga, int $temporada): array
+    {
+        return $this->cache->obtener('fixtures', ['league' => $liga, 'season' => $temporada], fn () => true);
+    }
+
     // Córners, tarjetas y remates de un partido terminado. Si llega vacío, se reintenta otro día.
     public function estadisticasDePartido(int $id): array
     {

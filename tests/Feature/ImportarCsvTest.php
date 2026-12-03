@@ -52,3 +52,38 @@ it('avisa sin romperse si no hay conexión', function () {
 
     $this->artisan('csv:importar')->expectsOutputToContain('No se pudo conectar')->assertFailed();
 });
+
+it('importa los archivos "new/" por temporada, aunque la liga no esté activa', function () {
+    Competition::create(['name' => 'Liga MX', 'country' => 'Mexico', 'type' => 'liga', 'csv_code' => 'new/MEX', 'active' => false])
+        ->seasons()->create(['year' => 2026, 'current' => true]);
+    $csv = "Country,League,Season,Date,Time,Home,Away,HG,AG,Res,PSCH,B365CH,B365CD,B365CA,AvgCH\r\n"
+        ."Mexico,Liga MX,2025/2026,10/05/2026,02:00,Toluca,Atlas,1,0,H,1.5,1.5,4,6,1.5\r\n"
+        ."Mexico,Liga MX,2026/2027,26/11/2026,01:00,Toluca,Atlas,2,0,H,1.4,1.42,5,7,1.4\r\n"
+        // Mismo local y visita en la misma temporada (liguilla): es otro partido
+        ."Mexico,Liga MX,2026/2027,10/12/2026,01:00,Toluca,Atlas,3,1,H,1.4,,,,1.4\r\n";
+    Http::swap(new Illuminate\Http\Client\Factory);
+    Http::fake([
+        '*/new/MEX.csv' => Http::response($csv),
+        '*' => Http::response("Div,Date,Time,HomeTeam,AwayTeam,FTHG\r\n"),
+    ]);
+
+    $this->artisan('csv:importar')->assertSuccessful();
+    $this->artisan('csv:importar')->assertSuccessful();
+
+    $mx = Fixture::whereHas('season.competition', fn ($q) => $q->where('csv_code', 'new/MEX'))->orderBy('kickoff_at')->get();
+    expect($mx->map(fn ($x) => "{$x->home_goals}-{$x->away_goals}")->all())->toBe(['2-0', '3-1'])
+        ->and($mx[0]->kickoff_at->format('Y-m-d H:i'))->toBe('2026-11-26 01:00')
+        ->and($mx[0]->stats()->count())->toBe(0)
+        // Solo la cuota de Bet365 al cierre, en su tabla aparte
+        ->and(OddsReference::where('fixture_id', $mx[0]->id)->pluck('odd', 'selection')->map(fn ($v) => (float) $v)->all())
+        ->toEqual(['local' => 1.42, 'empate' => 5.0, 'visita' => 7.0]);
+    Http::assertSentCount(4);
+});
+
+it('rechaza una descarga que llegó cortada', function () {
+    Http::swap(new Illuminate\Http\Client\Factory);
+    Http::fake(['*' => Http::response("Div,Date,Time,HomeTeam,AwayTeam,FTHG\r\nSP1,21/08/2026,20:00,Betis,Getafe,2\r\n", 200, ['Content-Length' => 9999])]);
+
+    $this->artisan('csv:importar')->expectsOutputToContain('llegó incompleta')->assertFailed();
+    expect(Fixture::count())->toBe(0);
+});

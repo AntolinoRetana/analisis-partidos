@@ -29,8 +29,10 @@ Cargar datos y crear el administrador:
 
 ```bash
 docker compose exec app php artisan ligas:cargar          # 1 consulta a la API
-docker compose exec app php artisan csv:importar --todas  # no gasta consultas
+docker compose exec app php artisan csv:importar --todas  # no gasta consultas (unos 20 minutos)
 docker compose exec app php artisan datos:actualizar      # Champions y Brasileirão (football-data.org)
+docker compose exec app php artisan copas:descargar       # solo cuenta; con --confirmar gasta 36 consultas una vez
+docker compose exec app php artisan equipos:equivalencias # une nombres de distintas fuentes
 docker compose exec app php artisan admin:crear CORREO
 ```
 
@@ -47,6 +49,8 @@ docker compose exec app php artisan admin:crear CORREO
 | Tabla de posiciones (también en una fecha pasada) | `docker compose exec app php artisan tabla:ver "La Liga" --temporada=2023 --fecha=2024-05-01` |
 | Recalibrar parámetros (solo temporadas de estudio, ~10 min) | `docker compose exec app php artisan modelo:calibrar` |
 | Pasar lo ya descargado a las tablas | `docker compose exec app php artisan datos:reaplicar` |
+| Importar solo algunas ligas del CSV | `docker compose exec app php artisan csv:importar --todas --liga=SP2 --liga=new/MEX` |
+| Aplicar nombres nuevos de `config/equipos.php` | `docker compose exec app php artisan equipos:equivalencias` |
 | Corregir nombres de equipos | http://localhost:8080/admin/equipos |
 | Recompilar estilos | `docker compose run --rm node npm run build` |
 | Tras cambiar `.env` o código de colas | `docker compose restart app queue scheduler` |

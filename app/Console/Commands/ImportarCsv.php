@@ -12,16 +12,19 @@ class ImportarCsv extends Command
     // La primera temporada que se guarda. 2021/22 es solo historia previa para pronosticar 2022/23.
     private const DESDE = 2021;
 
-    protected $signature = 'csv:importar {--todas : Todas las temporadas desde 2021, no solo la actual}';
+    protected $signature = 'csv:importar {--todas : Todas las temporadas desde 2021, no solo la actual} {--liga=* : Solo estos códigos CSV (por ejemplo SP2 o new/ARG)}';
 
-    protected $description = 'Importa los CSV de football-data.co.uk de las ligas activas';
+    protected $description = 'Importa los CSV de football-data.co.uk (ligas activas y ligas extra del modelo cruzado)';
 
     public function handle(ImportadorDeTemporada $importador): int
     {
-        $ligas = Competition::where('active', true)->whereNotNull('csv_code')->get();
+        // Todas las que tienen CSV: las inactivas también sirven de datos para el modelo cruzado
+        $ligas = Competition::whereNotNull('csv_code')
+            ->when($this->option('liga'), fn ($q, $codigos) => $q->whereIn('csv_code', $codigos))
+            ->orderByDesc('active')->orderBy('id')->get();
 
         if ($ligas->isEmpty()) {
-            $this->error('No hay ligas activas con CSV. Corre primero: php artisan ligas:cargar');
+            $this->error('No hay ligas con CSV. Corre primero: php artisan ligas:cargar');
 
             return self::FAILURE;
         }

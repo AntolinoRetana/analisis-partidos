@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\ApiFootball\ClienteApiFootball;
+use App\Services\ApiFootball\ContadorDeConsultas;
 use Illuminate\Console\Command;
 use RuntimeException;
 
@@ -12,7 +13,7 @@ class EstadoApi extends Command
 
     protected $description = 'Muestra el plan y el consumo en API-Football (gasta hasta 1 consulta)';
 
-    public function handle(ClienteApiFootball $api): int
+    public function handle(ClienteApiFootball $api, ContadorDeConsultas $contador): int
     {
         try {
             $estado = $api->get('status')['response'] ?? [];
@@ -29,7 +30,9 @@ class EstadoApi extends Command
             ['Plan', $estado['subscription']['plan'] ?? '?'],
             ['Activo', ($estado['subscription']['active'] ?? false) ? 'sí' : 'no'],
             ['Vence', $estado['subscription']['end'] ?? '?'],
-            ['Consultas hoy', $estado['requests']['current'] ?? '?'],
+            ['Consultas hoy según la API', $estado['requests']['current'] ?? '?'],
+            // El nuestro cuenta también las rechazadas: es el que bloquea al llegar al límite
+            ['Consultas hoy según el sistema', $contador->usadas('football')],
             ['Límite por día', $estado['requests']['limit_day'] ?? '?'],
         ]);
 

@@ -87,3 +87,18 @@ it('no gasta nada si falta la clave', function () {
     expect(fn () => pedir())->toThrow(ErrorDeApiFootball::class);
     expect(usadas())->toBe(0);
 });
+
+it('espera cuando se llena el límite por minuto en vez de fallar', function () {
+    config(['services.api_football.per_minute' => 2]);
+    Illuminate\Support\Sleep::fake();
+    Http::fake(['*' => Http::response(['errors' => [], 'response' => []])]);
+
+    pedir();
+    pedir();
+    // La tercera del minuto espera a que se libere un turno
+    Illuminate\Support\Sleep::whenFakingSleep(fn () => $this->travel(61)->seconds());
+    pedir();
+
+    Http::assertSentCount(3);
+    Illuminate\Support\Sleep::assertSleptTimes(1);
+});

@@ -1,7 +1,8 @@
 <?php
 
 // Competiciones de la fase 1. País y nombre tal como los escribe API-Football.
-// 'csv' es el código en football-data.co.uk; 'activa' marca las que se usan al desarrollar.
+// 'csv' es el código en football-data.co.uk ('new/XXX': archivo con todas las temporadas, solo resultados);
+// 'activa' marca las que se pronostican al desarrollar.
 return [
 
     'nucleo' => [
@@ -22,15 +23,49 @@ return [
         ['pais' => 'World', 'nombre' => 'UEFA Champions League'],
         ['pais' => 'World', 'nombre' => 'UEFA Europa League'],
         ['pais' => 'World', 'nombre' => 'UEFA Europa Conference League'],
-        ['pais' => 'Mexico', 'nombre' => 'Liga MX'],
-        ['pais' => 'USA', 'nombre' => 'Major League Soccer'],
-        ['pais' => 'Brazil', 'nombre' => 'Serie A'],
-        ['pais' => 'Argentina', 'nombre' => 'Liga Profesional Argentina'],
+        ['pais' => 'Mexico', 'nombre' => 'Liga MX', 'csv' => 'new/MEX'],
+        ['pais' => 'USA', 'nombre' => 'Major League Soccer', 'csv' => 'new/USA'],
+        ['pais' => 'Brazil', 'nombre' => 'Serie A', 'csv' => 'new/BRA'],
+        ['pais' => 'Argentina', 'nombre' => 'Liga Profesional Argentina', 'csv' => 'new/ARG'],
         ['pais' => 'World', 'nombre' => 'CONMEBOL Libertadores'],
         ['pais' => 'World', 'nombre' => 'CONMEBOL Sudamericana'],
         ['pais' => 'World', 'nombre' => 'CONCACAF Champions League'],
         ['pais' => 'Brazil', 'nombre' => 'Copa Do Brasil'],
         ['pais' => 'Argentina', 'nombre' => 'Copa Argentina'],
+    ],
+
+    // Solo datos para el modelo cruzado (sin pronósticos): ligas de los equipos que juegan copas europeas
+    // y segundas divisiones que juegan las copas nacionales. No gastan consultas: salen de los CSV.
+    'extra' => [
+        ['pais' => 'England', 'nombre' => 'Championship', 'csv' => 'E1'],
+        ['pais' => 'England', 'nombre' => 'League One', 'csv' => 'E2'],
+        ['pais' => 'England', 'nombre' => 'League Two', 'csv' => 'E3'],
+        ['pais' => 'Spain', 'nombre' => 'Segunda División', 'csv' => 'SP2'],
+        ['pais' => 'Italy', 'nombre' => 'Serie B', 'csv' => 'I2'],
+        ['pais' => 'Germany', 'nombre' => '2. Bundesliga', 'csv' => 'D2'],
+        ['pais' => 'France', 'nombre' => 'Ligue 2', 'csv' => 'F2'],
+        ['pais' => 'Netherlands', 'nombre' => 'Eredivisie', 'csv' => 'N1'],
+        ['pais' => 'Belgium', 'nombre' => 'Jupiler Pro League', 'csv' => 'B1'],
+        ['pais' => 'Portugal', 'nombre' => 'Primeira Liga', 'csv' => 'P1'],
+        ['pais' => 'Turkey', 'nombre' => 'Süper Lig', 'csv' => 'T1'],
+        ['pais' => 'Greece', 'nombre' => 'Super League 1', 'csv' => 'G1'],
+        ['pais' => 'Scotland', 'nombre' => 'Premiership', 'csv' => 'SC0'],
+    ],
+
+    // Copas que se descargan de API-Football para el modelo cruzado (temporadas 2022 a 2024, una sola vez)
+    'copas_cruzado' => [
+        ['pais' => 'World', 'nombre' => 'UEFA Champions League'],
+        ['pais' => 'World', 'nombre' => 'UEFA Europa League'],
+        ['pais' => 'World', 'nombre' => 'UEFA Europa Conference League'],
+        ['pais' => 'Spain', 'nombre' => 'Copa del Rey'],
+        ['pais' => 'Spain', 'nombre' => 'Super Cup'],
+        ['pais' => 'England', 'nombre' => 'FA Cup'],
+        ['pais' => 'England', 'nombre' => 'League Cup'],
+        ['pais' => 'Germany', 'nombre' => 'DFB Pokal'],
+        ['pais' => 'Germany', 'nombre' => 'Super Cup'],
+        ['pais' => 'Italy', 'nombre' => 'Coppa Italia'],
+        ['pais' => 'Italy', 'nombre' => 'Super Cup'],
+        ['pais' => 'France', 'nombre' => 'Coupe de France'],
     ],
 
     // Zonas de la tabla por id de API-Football. Son aproximadas: cambian por el coeficiente UEFA y por quién gana
