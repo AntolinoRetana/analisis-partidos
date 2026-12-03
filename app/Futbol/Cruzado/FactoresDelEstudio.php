@@ -26,6 +26,8 @@ final class FactoresDelEstudio
 
         // Se guarda como arreglo: la caché no reconstruye objetos
         $datos = Cache::rememberForever($llave, function () use ($p, $hasta) {
+            // Carga los partidos de todas las ligas de los equipos de copa: no cabe en los 128 MB de PHP
+            self::masMemoria();
             [$partidos] = $this->copas->partidos($hasta);
 
             return get_object_vars($this->ajuste->ajustar($partidos, $hasta->getTimestamp(), $p));
@@ -63,6 +65,18 @@ final class FactoresDelEstudio
 
         // Mismo formato en cualquier base (unas devuelven números y otras texto)
         return array_map('strval', [...(array) $partidos, 'competiciones' => $competiciones->competiciones, 'competiciones_modificado' => $competiciones->modificado]);
+    }
+
+    // Sube el límite de memoria de PHP a 1 GB (nunca lo baja)
+    public static function masMemoria(): void
+    {
+        $actual = (string) ini_get('memory_limit');
+        $unidades = ['K' => 1024, 'M' => 1024 ** 2, 'G' => 1024 ** 3];
+        $bytes = (int) $actual * ($unidades[strtoupper(substr($actual, -1))] ?? 1);
+
+        if ($actual !== '-1' && $bytes < 1024 ** 3) {
+            ini_set('memory_limit', '1G');
+        }
     }
 
     private static function hasta(): Carbon

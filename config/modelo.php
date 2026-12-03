@@ -5,7 +5,7 @@ return [
 
     // Versión del modelo que se guarda con cada pronóstico. Subirla al cambiar el código del modelo.
     // (Un cambio en los parámetros de este archivo se nota solo: cambia la "huella".)
-    'version' => '2.5',
+    'version' => '2.6',
 
     // Datos que pueden faltarle a un pronóstico (se guardan los códigos)
     'faltan' => [
@@ -66,24 +66,26 @@ return [
     'minimo_partidos' => 5,
 
     // Modelo cruzado (copas y partidos entre ligas): php artisan modelo:calibrar-cruzado
-    // Calibrado el 2026-12-03 con las copas 2022/23 y 2023/24 (651 partidos pronosticados de 2023/24).
+    // Calibrado el 2026-12-03 con las copas 2022/23 y 2023/24, con las de América (779 partidos pronosticados de 2023/24).
     // Los factores de liga y competición se ajustan solo con partidos anteriores a 'examenes_desde' y quedan fijos.
     'cruzado' => [
         // Partidos imaginarios contra otras ligas que acercan cada liga a la fuerza media
-        'acercar_liga' => 20.0,
+        'acercar_liga' => 5.0,
         // Partidos imaginarios que acercan cada copa a la media de todas (casi no hay diferencias entre copas)
-        'acercar_competicion' => 200.0,
+        'acercar_competicion' => 80.0,
         // Días para que un partido de copa pese la mitad (null = todos igual)
         'vida_media' => 365.0,
         // Sin partidos de liga en estos días, el equipo queda "sin datos"
         'dias_sin_liga' => 400,
         // En la calibración se pronostica desde aquí; los partidos anteriores (2022/23) sirven de arranque
         'evaluar_desde' => '2023-07-01',
-        // Campo neutral (ids de API-Football): supercopas jugadas fuera del país, finales y semifinales en Wembley
+        // Campo neutral (ids de API-Football): supercopas jugadas fuera del país, Copa Argentina (toda en cancha
+        // neutral), finales y semifinales en Wembley. La final de la Copa do Brasil es de ida y vuelta.
         'neutral' => [
-            'competiciones' => [556, 547],
+            'competiciones' => [556, 547, 130],
             'rondas' => ['Final'],
             'rondas_por_competicion' => [45 => ['Semi-finals']],
+            'rondas_no_neutrales' => [73 => ['Final']],
         ],
     ],
 

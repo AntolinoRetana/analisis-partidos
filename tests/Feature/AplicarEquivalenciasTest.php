@@ -19,3 +19,17 @@ it('une a su equipo del CSV los nombres de la lista y respeta lo corregido a man
         // El equipo que quedó vacío se borra
         ->and(Team::find($otro->id))->toBeNull();
 });
+
+it('no une un equipo de otro país con el mismo nombre', function () {
+    config(['equipos.equivalencias' => ['Ath Bilbao' => ['Athletic Club']]]);
+    $bilbao = Team::create(['name' => 'Ath Bilbao', 'csv_name' => 'Ath Bilbao', 'country' => 'Spain']);
+    $brasil = Team::create(['name' => 'Athletic Club', 'country' => 'Brazil']);
+    $sinPais = Team::create(['name' => 'Athletic Club']);
+    TeamAlias::create(['source' => 'api_football', 'external_id' => '13975', 'name' => 'Athletic Club', 'team_id' => $brasil->id, 'status' => 'nuevo']);
+    TeamAlias::create(['source' => 'api_football', 'external_id' => '531', 'name' => 'Athletic Club', 'team_id' => $sinPais->id, 'status' => 'nuevo']);
+
+    $this->artisan('equipos:equivalencias')->expectsOutputToContain('Nombres unidos: 1')->assertSuccessful();
+
+    expect(TeamAlias::where('external_id', '13975')->value('team_id'))->toBe($brasil->id)
+        ->and(TeamAlias::where('external_id', '531')->value('team_id'))->toBe($bilbao->id);
+});

@@ -93,12 +93,18 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 ### Copas y partidos entre ligas (modelo cruzado)
 - Cada equipo llega con su ataque y defensa medidos en su propia liga (antes de la fecha del partido). Un factor por
   liga hace de "tipo de cambio" entre ligas; cada copa tiene un pequeño ajuste propio de goles y localía.
-- Goles esperados = media de las copas × localía (nada en campo neutral) × fuerza en su liga (se traslada el 76 %)
+- Goles esperados = media de las copas × localía (nada en campo neutral) × fuerza en su liga (se traslada el 78 %)
   × factor de su liga ÷ factor de la liga rival.
 - Parámetros calibrados el 2026-12-03 con las copas 2022/23 y 2023/24 (`modelo:calibrar-cruzado`). Los factores se
   ajustan solo con copas anteriores al 2024-07-01 y quedan fijos: las copas 2024/25 son examen.
-- En 2023/24 acertó el favorito 1X2 el 51.6 % (sin diferencia entre ligas: 45.0 %; promedio de cada copa: 44.9 %),
-  recalibrado el 2026-12-03 tras corregir marcadores de prórroga de API-Football (versión 2.1).
+- En 2023/24 acertó el favorito 1X2 el 50.8 % de 779 partidos (sin diferencia entre ligas: 45.8 %; promedio de cada
+  copa: 44.9 %). Recalibrado el 2026-12-03 con las copas de América 2022-2024 (versión 2.6, Fase 4 paso 0):
+  `acercar_liga` 20 → 5 y `acercar_competicion` 200 → 80. En las copas europeas acertó 51.3 % (antes 51.6 %).
+- América y Europa no se cruzan en ninguna copa: los factores de cada bloque solo se comparan dentro del bloque
+  (Brasil ×1.85 contra Premier ×1.47 no dice que Brasil sea más fuerte). Un partido entre los dos bloques (Mundial de
+  Clubes) no tiene tipo de cambio fiable.
+- Campo neutral: finales a un partido, Copa Argentina completa, supercopas fuera del país y semifinales de la FA Cup.
+  La final de la Copa do Brasil es de ida y vuelta (no es neutral).
 - Solo goles: córners, tarjetas y remates salen "sin datos". Equipos sin liga con datos (amateurs) no se calculan.
 - Los factores se guardan en caché. La llave lleva una huella de los partidos anteriores a `examenes_desde` y de la
   configuración: si cambian (copas nuevas, resultados corregidos), se recalculan solos (~1 minuto) en el siguiente
@@ -360,6 +366,51 @@ Pasos (todos hechos):
 6. Ajuste por bajas.
 7. Cierre: pruebas, CLAUDE.md, lista de fases.
 
+## Fase 4: plan aprobado (2026-12-03)
+
+Decisiones:
+- Exámenes: 2024/25 (ligas y copas) y 2025/26 (solo ligas). Nada se ajusta con ellos. Estudio = 2022/23 y 2023/24.
+- Todas las ligas con CSV, por grupos: LaLiga + Premier (ajuste), Serie A + Bundesliga + Ligue 1 (control), otras
+  europeas, América (solo goles).
+- Resultados en la consola y un resumen en este archivo. Sin página `/examenes`.
+- Copas de América 2022-2024 descargadas en el paso 0, antes de congelar el modelo.
+- Las cuotas solo se usan en una clase de evaluación fuera de `app/Futbol` (comparación con Bet365 y simulación de
+  ganancia), sin margen de la casa en el Brier. Nunca cambian el modelo ni los niveles.
+
+Reglas de decisión (fijadas antes de ver los exámenes; margen = 2 errores estándar agrupando por partido):
+- ¿Memoriza?: alerta si en un tipo de mercado el Brier del examen es peor que el del estudio por más del margen, o si
+  "dijo contra pasó" se aleja más de 3 puntos en una franja con 200 opciones o más.
+- Señales de patrones: se encienden solo si B (con señales) le gana a A en el Brier en los dos exámenes, con margen
+  que no cruce cero. Si no, quedan solo como información.
+- Córners y tarjetas suben de "Media" solo si en los dos exámenes están calibrados (±3 puntos) en 65 % o más y le
+  ganan a "lo normal" en el Brier con margen que no cruce cero.
+- Árbitro: se queda solo si mejora el Brier de tarjetas en los dos exámenes.
+- Ascendidos con tipo de cambio: se adopta si mejora en el estudio y no empeora en ningún examen.
+- Modelo cruzado: si el examen queda dentro del margen del estudio, se mantiene. Reajustar con todas las copas se
+  decide después.
+- Bet365 y simulación de ganancia: solo informan.
+- **¿Listo para apostar con dinero real?** Sí, solo si en los dos exámenes, en Ganador y Goles totales con nivel Alta
+  o Media-alta: el modelo le gana a lo normal, está calibrado (±3 puntos) y la simulación de ganancia no es negativa
+  más allá del margen de error. Si no se cumple, en 2026/27 se usa solo de práctica (apuestas anotadas sin dinero)
+  hasta que el historial lo demuestre.
+
+Pasos:
+0. Copas de América 2022-2024 (15 consultas autorizadas) y recalibrar el modelo cruzado.
+1. Congelar el modelo (versión y huella) y escribir las reglas en `config/examenes.php`.
+2. Motor del examen (`examen:correr`): cada partido solo con datos anteriores, mismo código para estudio y exámenes,
+   tabla `examen_opciones` sin cuotas.
+3. Acierto, Brier y calibración por nivel y tipo de mercado, estudio contra exámenes.
+4. Modelo contra "lo normal".
+5. Modelo contra Bet365 (vara de medir).
+6. Modelo cruzado con las copas 2024/25.
+7. Señales de patrones (`senales_bajan`).
+8. Córners y tarjetas (tope Media) y árbitro.
+9. Ascendidos con tipo de cambio.
+10. Simulación de ganancia: 1 unidad a cada Alta y Media-alta con la cuota Bet365 guardada (solo Ganador y Goles
+    totales 2.5 tienen cuota), por nivel y tipo, contra "apostar siempre al favorito de Bet365".
+11. Lo que no se puede examinar (goleador, bajas, xG): lectura del historial de 2026/27.
+12. Resultados, decisiones y cierre.
+
 ## Fuentes de datos por competición
 
 Estado al 2026-12-02. El plan gratis de API-Football solo permite las temporadas 2022 a 2024.
@@ -373,8 +424,8 @@ Estado al 2026-12-02. El plan gratis de API-Football solo permite las temporadas
 | Brasileirão | football-data.org: resultados, goles y goleadores. CSV `new/BRA`: resultados | Córners, tarjetas, remates (falta programarlo) |
 | Liga MX, MLS, Argentina | CSV `new/MEX`, `new/USA`, `new/ARG`: solo resultados | Falta programarlo |
 | Ligas extra (solo datos del modelo cruzado) | CSV: Championship, League One y Two, Segunda, Serie B, 2. Bundesliga, Ligue 2, Eredivisie, Bélgica, Portugal, Turquía, Grecia, Escocia. CSV `new/` (solo resultados): Austria, Suiza, Dinamarca, Noruega, Suecia, Polonia, Rumania | - |
-| Copas nacionales y europeas 2022-2024 | Descargadas una vez con `copas:descargar` (solo resultados) | - |
-| Resto del núcleo (Libertadores, Sudamericana, Concacaf, copas de Brasil y Argentina) | Sin fuente | Falta programarlo |
+| Copas nacionales, europeas y de América 2022-2024 | Descargadas una vez con `copas:descargar` (solo resultados) | - |
+| Libertadores, Sudamericana, Concacaf, copas de Brasil y Argentina (temporada actual) | Sin fuente | Falta programarlo |
 
 - Temporadas 2022 a 2024: API-Football gratis permite cualquier competición, gastando consultas.
 - Pasar a Pro: en `.env`, `API_FOOTBALL_PLAN=pro`, `API_FOOTBALL_DAILY_LIMIT=7500` y `API_FOOTBALL_PER_MINUTE=300`; luego
@@ -407,7 +458,6 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 
 Los 12 pasos están hechos. Quedan abiertos:
 - Ajustar el diseño del reporte cuando el usuario mande las capturas de Previa90.
-- Descargar Libertadores, Sudamericana, Concacaf y copas de Brasil y Argentina (autorizado) y recalibrar el cruzado.
 - Con plan Pro, pedir lesionados y alineaciones de las ligas.
 - La regla de pedir cada fecha una sola vez a API-Football (resultados y cambios de horario).
 
@@ -456,14 +506,13 @@ Notas de la fase:
   Champions 58 %; Europa League 56 %; Copa del Rey 26 %; Conference 21 %; Coupe de France 15 %; FA Cup 11 %.
   Lo que falta son clubes amateur (sin datos, ni los habrá) y clubes de ligas sin CSV (Chequia, Croacia, Serbia,
   Ucrania, Israel, Chipre, Hungría, Eslovaquia...). Si un día se quiere subir la Conference, harían falta esas ligas.
-- Libertadores, Sudamericana, Concacaf y las copas de Brasil y Argentina no tienen partidos en el estudio: el modelo
-  cruzado no sabe aún cuánto vale cada liga de América (factor 1, con aviso). Consultas autorizadas por el usuario
-  (2026-12-03), una sola vez y cuando convenga: Libertadores, Sudamericana, Concacaf Champions Cup, Copa do Brasil y
-  Copa Argentina 2022-2024 (unas 15). Después, agregarlas a `copas_cruzado` y correr `modelo:calibrar-cruzado`.
+- Libertadores, Sudamericana, Concacaf, Copa do Brasil y Copa Argentina 2022-2024: descargadas el 2026-12-03 (15
+  consultas, Fase 4 paso 0) y en `copas_cruzado`. Sin datos de liga: equipos de Colombia, Chile, Uruguay, Paraguay,
+  Perú, Ecuador, Bolivia, Venezuela, Centroamérica, Canadá y ascensos de Brasil y Argentina (no tienen CSV).
 - Ingreso manual: `partido:ingresar` o la pantalla `/admin/partidos/nuevo` (solo administrador). La pantalla no crea
   equipos nuevos; para eso, `partido:ingresar --crear-equipos`.
-- API-Football gratis también limita a 10 consultas por minuto. El servicio espera su turno
-  (`API_FOOTBALL_PER_MINUTE`). Las rechazadas por ese límite cuentan en nuestro contador, no en el de la API.
+- API-Football gratis también limita a 10 consultas por minuto. El servicio espera su turno (`API_FOOTBALL_PER_MINUTE`),
+  contando las de los últimos 60 segundos. Las rechazadas por ese límite cuentan en nuestro contador, no en el de la API.
 
 ### Pendientes de la Fase 3 (cerrada el 2026-12-03)
 
@@ -512,6 +561,11 @@ historial de aciertos de 2026/27.
 También: validar el modelo cruzado de competiciones con las copas 2024/25 (examen; los factores están congelados con
 el estudio). Después de los exámenes, decidir si los factores se reajustan con todas las copas guardadas.
 Descargar los datos de API-Football que falten gasta consultas: avisar antes.
+
+### Pendientes para la Fase 5
+
+- El registro de apuestas debe tener un modo "de práctica" (sin dinero) para anotar folds y ver si habría ganado.
+  Si la Fase 4 dice que el sistema no está listo para apostar con dinero real, en 2026/27 se usa solo así.
 
 ### Pendientes para la Fase 6
 

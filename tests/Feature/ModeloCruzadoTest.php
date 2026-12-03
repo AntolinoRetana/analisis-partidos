@@ -2,6 +2,7 @@
 
 use App\Futbol\Cruzado\CalibradorCruzado;
 use App\Futbol\Cruzado\FactoresDelEstudio;
+use App\Futbol\Cruzado\HistorialDeCopas;
 use App\Futbol\Cruzado\ParametrosCruzados;
 use App\Futbol\Cruzado\PartidoDeCopa;
 use App\Models\Competition;
@@ -183,4 +184,19 @@ test('la caché de factores se renueva sola si cambian los datos del estudio', f
     $llave = $estudio->llave();
     config(['ligas.copas_cruzado' => [...config('ligas.copas_cruzado'), ['pais' => 'World', 'nombre' => 'CONMEBOL Libertadores']]]);
     expect($estudio->llave())->not->toBe($llave);
+});
+
+it('marca la cancha neutral según la copa y la ronda', function () {
+    $neutral = fn (int $id, ?string $ronda, ?bool $marcado = null) => app(HistorialDeCopas::class)
+        ->esNeutral((new Competition)->forceFill(['api_football_id' => $id]), $ronda, $marcado);
+
+    // Final de la Libertadores: a un solo partido en cancha neutral
+    expect($neutral(13, 'Final'))->toBeTrue()
+        // Final de la Copa do Brasil: ida y vuelta
+        ->and($neutral(73, 'Final'))->toBeFalse()
+        // Copa Argentina: todo en cancha neutral
+        ->and($neutral(130, 'Round of 32'))->toBeTrue()
+        ->and($neutral(73, 'Semi-finals'))->toBeFalse()
+        // Lo marcado a mano manda
+        ->and($neutral(73, 'Final', true))->toBeTrue();
 });

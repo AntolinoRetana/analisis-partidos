@@ -29,11 +29,15 @@ class AplicarEquivalencias extends Command
 
             $claves = array_map(fn ($v) => $equivalencias->normalizar($v), [$base, ...$variantes]);
 
-            // Solo nombres que hoy apuntan a un equipo sin CSV; lo corregido a mano por el admin se respeta
+            // Solo nombres que hoy apuntan a un equipo sin CSV; lo corregido a mano por el admin se respeta.
+            // Tampoco se une un equipo de otro país ("Athletic Club" de Brasil no es el de Bilbao).
+            $pais = $equipos->first()->country;
             $alias = TeamAlias::where('source', '!=', 'csv')->where('status', '!=', 'manual')
                 ->whereHas('team', fn ($q) => $q->whereNull('csv_name'))
+                ->with('team')
                 ->get()
-                ->filter(fn (TeamAlias $a) => in_array($equivalencias->normalizar($a->name), $claves, true));
+                ->filter(fn (TeamAlias $a) => in_array($equivalencias->normalizar($a->name), $claves, true)
+                    && (! $pais || ! $a->team->country || $a->team->country === $pais));
 
             foreach ($alias as $a) {
                 $equivalencias->asignar($a, $equipos->first());

@@ -3,8 +3,8 @@
 namespace App\Services\ApiFootball;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Sleep;
 
 // Única puerta de salida hacia API-Football
@@ -63,14 +63,32 @@ class ClienteApiFootball
         return $datos;
     }
 
-    // El plan también limita las consultas por minuto: si se llenó el minuto, se espera
+    // El plan también limita las consultas por minuto: nunca más de N en los últimos 60 segundos.
+    // Ventana móvil: con una ventana fija se podían mandar N al final de un minuto y N al inicio del siguiente.
     private function esperarTurno(): void
     {
-        $llave = 'api-football:por-minuto';
+        $limite = max(1, (int) config('services.api_football.per_minute'));
 
-        while (! RateLimiter::attempt($llave, max(1, (int) config('services.api_football.per_minute')), fn () => true, 60)) {
-            Sleep::for(RateLimiter::availableIn($llave) + 1)->seconds();
+        while (($espera = Cache::lock('api-football:turno', 10)->block(10, fn () => $this->tomarTurno($limite))) > 0) {
+            Sleep::for($espera)->seconds();
         }
+    }
+
+    // 0 si tomó un turno; si no, los segundos que faltan para que se libere el más viejo
+    private function tomarTurno(int $limite): int
+    {
+        $llave = 'api-football:ultimas-consultas';
+        $ahora = now()->getTimestampMs();
+        $recientes = array_values(array_filter(Cache::get($llave, []), fn (int $ms) => $ms > $ahora - 60_000));
+
+        if (count($recientes) < $limite) {
+            $recientes[] = $ahora;
+            Cache::put($llave, $recientes, 120);
+
+            return 0;
+        }
+
+        return (int) ceil(($recientes[0] + 60_000 - $ahora) / 1000) + 1;
     }
 
     private function sincronizarContador(string $limite, string $quedan): void

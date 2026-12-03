@@ -74,6 +74,12 @@ return [
         ['pais' => 'Italy', 'nombre' => 'Coppa Italia'],
         ['pais' => 'Italy', 'nombre' => 'Super Cup'],
         ['pais' => 'France', 'nombre' => 'Coupe de France'],
+        // América (año calendario: la temporada 2024 es de enero a diciembre de 2024)
+        ['pais' => 'World', 'nombre' => 'CONMEBOL Libertadores'],
+        ['pais' => 'World', 'nombre' => 'CONMEBOL Sudamericana'],
+        ['pais' => 'World', 'nombre' => 'CONCACAF Champions League'],
+        ['pais' => 'Brazil', 'nombre' => 'Copa Do Brasil'],
+        ['pais' => 'Argentina', 'nombre' => 'Copa Argentina'],
     ],
 
     // Amistosos, femeninas y asiáticas: confianza máxima "Media". Formato: ['pais' => , 'nombre' => ].

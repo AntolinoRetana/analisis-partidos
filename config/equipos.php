@@ -130,6 +130,17 @@ return [
         'Remo' => ['Clube do Remo'],
         'Flamengo RJ' => ['Flamengo'],
         'Vasco' => ['Vasco DA Gama'],
+        // Copas de América (API-Football). "Gimnasia M." es el de Mendoza; Sarmiento de Resistencia y San Martín
+        // de Tucumán son otros clubes
+        'America MG' => ['America Mineiro'],
+        'UNAM Pumas' => ['U.N.A.M. - Pumas'],
+        'Belgrano' => ['Belgrano Cordoba'],
+        'Central Cordoba' => ['Central Cordoba de Santiago'],
+        'Atl. Tucuman' => ['Atletico Tucuman'],
+        'Instituto' => ['Instituto Cordoba'],
+        'Ind. Rivadavia' => ['Independ. Rivadavia'],
+        'Dep. Riestra' => ['Deportivo Riestra'],
+        'Gimnasia Mendoza' => ['Gimnasia M.'],
     ],
 
 ];

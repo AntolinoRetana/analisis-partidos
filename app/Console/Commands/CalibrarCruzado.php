@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Futbol\Cruzado\AjusteCruzado;
 use App\Futbol\Cruzado\CalibradorCruzado;
 use App\Futbol\Cruzado\FactoresCruzados;
+use App\Futbol\Cruzado\FactoresDelEstudio;
 use App\Futbol\Cruzado\HistorialDeCopas;
 use App\Futbol\Cruzado\ParametrosCruzados;
 use App\Futbol\Fuerza\Calibrador;
@@ -32,6 +33,7 @@ class CalibrarCruzado extends Command
 
     public function handle(HistorialDeCopas $copas, CalibradorCruzado $calibrador, AjusteCruzado $ajuste): int
     {
+        FactoresDelEstudio::masMemoria();
         $limite = Carbon::parse(config('modelo.examenes_desde'), 'UTC');
         $desde = Carbon::parse(config('modelo.cruzado.evaluar_desde'), 'UTC')->getTimestamp();
         $rho = (float) config('modelo.parametros.rho');

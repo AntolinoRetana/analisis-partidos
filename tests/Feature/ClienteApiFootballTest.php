@@ -5,6 +5,7 @@ use App\Services\ApiFootball\ContadorDeConsultas;
 use App\Services\ApiFootball\ErrorDeApiFootball;
 use App\Services\ApiFootball\LimiteDeConsultasAlcanzado;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 
 beforeEach(function () {
     // Nunca llamar a la API real ni usar la clave real
@@ -90,15 +91,36 @@ it('no gasta nada si falta la clave', function () {
 
 it('espera cuando se llena el límite por minuto en vez de fallar', function () {
     config(['services.api_football.per_minute' => 2]);
-    Illuminate\Support\Sleep::fake();
+    Sleep::fake();
     Http::fake(['*' => Http::response(['errors' => [], 'response' => []])]);
 
     pedir();
     pedir();
     // La tercera del minuto espera a que se libere un turno
-    Illuminate\Support\Sleep::whenFakingSleep(fn () => $this->travel(61)->seconds());
+    Sleep::whenFakingSleep(fn () => $this->travel(61)->seconds());
     pedir();
 
     Http::assertSentCount(3);
-    Illuminate\Support\Sleep::assertSleptTimes(1);
+    Sleep::assertSleptTimes(1);
+});
+
+it('cuenta el límite en los últimos 60 segundos, no por minuto fijo', function () {
+    config(['services.api_football.per_minute' => 2, 'services.api_football.daily_limit' => 10]);
+    Sleep::fake();
+    Http::fake(['*' => Http::response(['errors' => [], 'response' => []])]);
+
+    pedir();
+    $this->travel(50)->seconds();
+    pedir();
+    // Segundo 61: la primera ya salió de la ventana, queda un turno
+    $this->travel(11)->seconds();
+    pedir();
+    Sleep::assertSleptTimes(0);
+
+    // La del segundo 50 y la del 61 siguen dentro: la cuarta espera
+    Sleep::whenFakingSleep(fn ($espera) => $this->travel(60)->seconds());
+    pedir();
+
+    Http::assertSentCount(4);
+    Sleep::assertSleptTimes(1);
 });

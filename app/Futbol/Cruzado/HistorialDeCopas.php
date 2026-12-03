@@ -84,6 +84,10 @@ final class HistorialDeCopas
 
         $reglas = config('modelo.cruzado.neutral');
 
+        if (in_array($ronda, $reglas['rondas_no_neutrales'][$copa->api_football_id] ?? [], true)) {
+            return false;
+        }
+
         return in_array($copa->api_football_id, $reglas['competiciones'], true)
             || in_array($ronda, $reglas['rondas'], true)
             || in_array($ronda, $reglas['rondas_por_competicion'][$copa->api_football_id] ?? [], true);
