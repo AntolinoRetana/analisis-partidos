@@ -1,12 +1,12 @@
 <?php
 
 use App\Futbol\Patrones\HistorialDePatrones;
-use App\Models\Competition;
-use App\Models\Fixture;
-use App\Models\Team;
 use App\Futbol\Patrones\MuestraDePatrones;
 use App\Futbol\Patrones\PartidoDelEquipo;
+use App\Models\Competition;
+use App\Models\Fixture;
 use App\Models\Prediction;
+use App\Models\Team;
 use App\Services\Presentacion\ConfianzaDelPartido;
 use App\Services\Presentacion\TextoDeRachas;
 use Illuminate\Support\Carbon;

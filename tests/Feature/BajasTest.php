@@ -1,5 +1,6 @@
 <?php
 
+use App\Futbol\Confianza\Nivel;
 use App\Futbol\Pronostico\Pronosticador;
 use App\Models\Absence;
 use App\Models\Competition;
@@ -81,10 +82,10 @@ it('una baja clave baja los goles, quita al jugador del goleador, baja un nivel 
 
     // Todas las opciones con nivel bajan uno respecto de su nivel con la nueva probabilidad (córners: misma probabilidad)
     $corners = $opcion('corners_total', 'mas_9.5');
-    $nivelAntes = App\Futbol\Confianza\Nivel::from($antes('corners_total', 'mas_9.5')->confidence);
+    $nivelAntes = Nivel::from($antes('corners_total', 'mas_9.5')->confidence);
     expect($corners->confidence)->toBe($nivelAntes->unoMenos()->value);
 
-    if ($nivelAntes !== App\Futbol\Confianza\Nivel::Baja) {
+    if ($nivelAntes !== Nivel::Baja) {
         expect($corners->reasons)->toContain('baja_clave');
     }
 

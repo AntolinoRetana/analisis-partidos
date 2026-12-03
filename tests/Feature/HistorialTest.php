@@ -79,7 +79,7 @@ it('un partido cancelado queda anulado y uno sin terminar sigue pendiente', func
     expect($estados($a))->toBe(['mas_1.5' => 'anulada'])->and($estados($b))->toBe(['mas_1.5' => null]);
 });
 
-it('marca el goleador con la tabla de goleadores de antes y de después del partido', function () use ($estados) {
+it('marca el goleador con la tabla de goleadores de antes y de después del partido', function () {
     $f = ($this->partido)('2026-12-02 20:00');
     $p = ($this->pronostico)($f, [['goleador_local', 'Lewandowski', 0.55, 'media', null], ['doblete_local', 'Lewandowski', 0.2, null, null]],
         detalles: $this->goleadores);

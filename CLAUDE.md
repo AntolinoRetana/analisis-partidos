@@ -152,23 +152,29 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 
 ### Factores de contexto
 - Posición y lo que se juega en la tabla (título, Europa, descenso).
-- Forma (últimos 5), rachas, lesionados y suspendidos, goleador disponible.
+- Forma (últimos 5), rachas, lesionados y suspendidos, goleador disponible. Con el plan gratis, las bajas las marca el
+  administrador en el reporte (Fase 3, paso 6).
 - Cansancio: días de descanso y si viene de Champions/copa.
 - Alineaciones confirmadas: recalcular 1 hora antes del partido.
 
 ## Escala de confianza
 
-| Nivel | Probabilidad del modelo | Condición |
-|---|---|---|
-| Alta | ≥ 75 % | Modelo, patrones de temporada, últimos 5 y H2H coinciden; sin bajas clave |
-| Media-alta | 65–75 % | La mayoría de señales coincide |
-| Media | 55–65 % | Alguna señal en contra |
-| Baja / no recomendado | < 55 % | O señales contradictorias, o pocos datos |
+| Nivel | Probabilidad del modelo |
+|---|---|
+| Alta | ≥ 75 % |
+| Media-alta | 65–75 % |
+| Media | 55–65 % |
+| Baja / no recomendado | < 55 % |
+
+Desde la versión 2.3 el nivel sale solo de la probabilidad y los topes (las señales de patrones, últimos 5 y H2H no
+mejoraron el acierto en 2022/23 y 2023/24: se muestran solo como información). Detalle en la Fase 3.
 
 Reglas de tope:
 - **Calidad de datos:** si la liga o el partido tiene pocos datos, nunca puede ser "Alta".
 - **Copas:** confianza máxima "Media" hasta que salgan las alineaciones (rotaciones).
 - **Amistosos, femeninas y asiáticas:** confianza máxima "Media".
+- **Córners, tarjetas y goleador:** confianza máxima "Media" (hasta que la Fase 4 demuestre que aciertan).
+- **Baja clave** marcada por el administrador: todas las opciones del partido bajan un nivel.
 - El análisis de copas se hace sobre los 90 minutos (sin prórroga ni penales).
 - Los umbrales deben ser configurables: se ajustarán con la prueba de temporadas pasadas.
 
@@ -179,7 +185,8 @@ Reglas de tope:
 - **Armador de folds** (el usuario suele hacer folds de 5 a 10): elige cantidad, toma los pronósticos de mayor
   confianza y muestra la probabilidad combinada real (producto de las probabilidades) de forma muy visible.
 - **Historial de aciertos:** cada pronóstico se guarda y se marca acierto/fallo al terminar el partido.
-  Estadísticas por nivel de confianza, mercado, liga y tamaño de fold.
+  Estadísticas por nivel de confianza, mercado, liga y versión (hecho en la Fase 3, `/historial`); por tamaño de fold
+  en la Fase 5.
 - **Prueba con temporadas pasadas (backtesting):** 3 temporadas, usando solo datos anteriores a cada partido.
 - **Registro de apuestas** por usuario: monto, resultado, ganancia/pérdida, rendimiento mensual.
 - **Unidades según confianza** (configurable por usuario): alta 2u, media-alta 1u, media 0.5u, baja no apostar.
@@ -273,7 +280,7 @@ Pasos:
 11. Reporte del partido y lista de próximos partidos.
 12. Control de calibración con 2022/23 y 2023/24.
 
-## Fase 3: plan aprobado (2026-12-03)
+## Fase 3: plan aprobado (2026-12-03), cerrada el 2026-12-03
 
 Sin consultas a la API. No cambia ninguna probabilidad salvo al marcar una baja (paso 6).
 
@@ -344,7 +351,7 @@ Decisiones:
   ordenadas por esa diferencia. Sin probabilidad del modelo, se comparan con el promedio de su liga en las mismas
   temporadas; si tampoco hay, no se muestran.
 
-Pasos:
+Pasos (todos hechos):
 1. Detector de patrones (5/10/20 casa y fuera, H2H, rachas fuertes), solo con partidos anteriores.
 2. Escala de confianza con señales y topes, guardada en `prediction_markets`.
 3. Revisión de la escala con 2022/23 y 2023/24 (`confianza:control`), con todas las opciones con nivel.
@@ -458,29 +465,24 @@ Notas de la fase:
 - API-Football gratis también limita a 10 consultas por minuto. El servicio espera su turno
   (`API_FOOTBALL_PER_MINUTE`). Las rechazadas por ese límite cuentan en nuestro contador, no en el de la API.
 
-### Pendientes para la Fase 3
+### Pendientes de la Fase 3 (cerrada el 2026-12-03)
 
-- Del control de calibración (paso 12): el favorito 1X2 pasa del 75 % pocas veces (64 de 1520 partidos en LaLiga +
-  Premier) y "ambos marcan" casi nunca pasa del 65 %. Habrá pocos pronósticos de confianza "Alta" en esos mercados.
-- Cada pronóstico ya guarda qué datos le faltaron (paso 10, códigos en `config/modelo.php`, 'faltan'). Falta aplicar
-  la regla de calidad de datos con esos códigos. Lesionados y alineaciones faltan siempre con el plan gratis.
-- Córners y tarjetas: confianza máxima "Media" por defecto, porque en la calibración el modelo apenas mejora a la
-  referencia (promedio de la liga). Solo pueden subir si los exámenes de la Fase 4 demuestran que aciertan.
-  Remates y remates a puerta siguen las reglas normales.
-- Historial de aciertos (paso 5, ya se mide en `/historial`, tarjeta "Sobre lo normal"; falta decidir con datos): medir si las opciones con mucho "sobre lo normal" aciertan lo que dijo el modelo
-  (por ejemplo, separar por +0-10, +10-20 y +20 o más). Si fallan más de lo que dijo el modelo, "sobre lo normal" se
-  quita del orden de la lista.
-- Ajuste por bajas (hecho en el paso 6; queda revisarlo con el historial):
-  1. Botón por partido para marcar los jugadores que no juegan.
-  2. Atacantes y mediocampistas: bajar el ataque del equipo según su porcentaje de goles + asistencias del equipo
-     (goleadores de football-data.org), con un factor de reemplazo porque los suplentes también aportan.
-     Ya se pide la lista completa (`limit=500`) con asistencias, para LaLiga, Premier, Champions y Brasil.
-  3. Defensas y portero: impacto bajo, medio o alto, elegido por el usuario, que sube los goles que recibe el equipo.
-  4. Recalcular todas las probabilidades y bajar la confianza un nivel.
-  5. No hay datos históricos de lesionados: este ajuste no entra en la calibración. Se revisa con el historial de
-     aciertos de la temporada actual (con baja marcada contra sin baja).
+Todo lo de abajo se decide con el historial de aciertos de 2026/27 (`/historial`), cuando el margen de error lo permita:
+- "Sobre lo normal": si las opciones de +20 o más fallan más de lo que dijo el modelo, se quita del orden de la lista.
+- Ajuste por bajas: tarjeta "Ajuste por bajas" (Brier con ajuste contra sin ajuste). Si el ajuste no ayuda, revisar
+  los valores elegidos a mano (reemplazo 0.5, impactos, baja clave con 15 % y 5 goles + asistencias, tope ×1.25).
+  No hay lesionados de temporadas pasadas: este ajuste no entra en la calibración.
+- Revisión de bajas: comparar "dijo contra pasó" de partidos revisados contra no revisados.
+- Córners, tarjetas y goleador siguen con máximo "Media"; solo suben si los exámenes de la Fase 4 lo justifican.
+- Para saber: el favorito 1X2 pasa del 75 % pocas veces y "ambos marcan" casi nunca pasa del 65 %: habrá pocas "Alta"
+  en esos mercados.
+- El goleador se marca comparando la tabla de goleadores del día siguiente: si una descarga falla y el equipo juega
+  otra vez antes de la siguiente, queda "sin datos".
 
 ### Pendientes para la Fase 4
+
+Revisar con los exámenes si las señales de patrones (`confianza.senales_bajan`, apagadas desde la versión 2.3) ayudan
+en 2024/25 y 2025/26; si no, dejarlas solo como información.
 
 Método de prueba:
 
