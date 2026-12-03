@@ -206,7 +206,7 @@ class ProbarPartido extends Command
             $jugadores = Scorer::where(['season_id' => $temporada->id, 'team_id' => $t->id])->get()
                 ->map(fn (Scorer $s) => ['nombre' => $s->player_name, 'goles' => $s->goals, 'partidos' => $s->played ?? 0, 'penaltis' => $s->penalties ?? 0])
                 ->all();
-            $lista = $suyos ? Goleadores::calcular($esperados[$t->id], $goles / count($suyos), $jugadores, $c['minimo_partidos']) : [];
+            $lista = $suyos ? Goleadores::calcular($esperados[$t->id], $goles / count($suyos), count($suyos), $jugadores, $c['minimo_partidos'], $c['acercar']) : [];
 
             if (! $lista) {
                 $filas[] = [$t->name, 'sin datos de goleadores', '', '', '', ''];

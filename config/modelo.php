@@ -43,8 +43,10 @@ return [
     // Mínimo de partidos con el dato por equipo; con menos se muestra "sin datos"
     'minimo_partidos' => 5,
 
-    // Goleador: jugadores con al menos estos partidos jugados en la temporada (con menos, el promedio engaña)
-    'goleador' => ['minimo_partidos' => 3, 'mostrar' => 5],
+    // Goleador: jugadores con al menos estos partidos jugados en la temporada (con menos, el promedio engaña).
+    // 'acercar': partidos imaginarios hacia su ritmo en todos los partidos del equipo.
+    // Elegido a mano (no hay goleadores de temporadas pasadas): revisar con el historial de 2026/27.
+    'goleador' => ['minimo_partidos' => 3, 'acercar' => 5.0, 'mostrar' => 5],
 
     // Líneas que se muestran
     'lineas' => [

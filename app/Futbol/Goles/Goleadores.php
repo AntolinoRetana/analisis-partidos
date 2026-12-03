@@ -10,10 +10,12 @@ use InvalidArgumentException;
 final class Goleadores
 {
     // $golesEsperados: del equipo en este partido (del modelo).
-    // $golesPorPartidoEquipo: promedio del equipo en la temporada.
+    // $golesPorPartidoEquipo y $partidosEquipo: del equipo en la temporada.
     // $jugadores: [['nombre' => , 'goles' => , 'partidos' => , 'penaltis' => ], ...]
+    // $acercar: partidos imaginarios que acercan al jugador con pocos partidos a su ritmo
+    // contando todos los partidos del equipo (como si hubiera jugado todos).
     // Devuelve los jugadores con al menos $minimo partidos, de mayor a menor probabilidad.
-    public static function calcular(float $golesEsperados, float $golesPorPartidoEquipo, array $jugadores, int $minimo): array
+    public static function calcular(float $golesEsperados, float $golesPorPartidoEquipo, int $partidosEquipo, array $jugadores, int $minimo, float $acercar = 0.0): array
     {
         if ($golesEsperados < 0) {
             throw new InvalidArgumentException('Los goles esperados no pueden ser negativos.');
@@ -30,8 +32,11 @@ final class Goleadores
                 continue;
             }
 
+            // Ritmo de gol cuando juega, acercado a su ritmo en todos los partidos del equipo
+            $ritmoTemporada = $j['goles'] / max($partidosEquipo, $j['partidos']);
+            $ritmo = ($j['goles'] + $acercar * $ritmoTemporada) / ($j['partidos'] + $acercar);
             // Parte de los goles del equipo que hace cuando juega (nunca más del total)
-            $parte = min(1.0, ($j['goles'] / $j['partidos']) / $golesPorPartidoEquipo);
+            $parte = min(1.0, $ritmo / $golesPorPartidoEquipo);
             $media = $golesEsperados * $parte;
 
             $filas[] = $j + [

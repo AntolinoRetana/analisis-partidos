@@ -275,8 +275,9 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
   por partido jugado, con Poisson. Límites que hay que revisar:
   - football-data.org da partidos jugados, no titularidades ni minutos: un suplente habitual sale con menos
     probabilidad de la que tendría como titular. Se muestra "si juega como hasta ahora".
-  - Con pocos partidos jugados (mínimo 3) la parte puede salir inflada; no hay goleadores de temporadas pasadas
-    para calibrarlo. Revisarlo con el historial de aciertos de 2026/27 (o con datos de la API en plan Pro).
+  - Con pocos partidos jugados la parte podía salir inflada: se acerca a su ritmo contando todos los partidos del
+    equipo, con 5 partidos imaginarios (`modelo.goleador.acercar`, elegido a mano). No hay goleadores de temporadas
+    pasadas para calibrarlo: revisar ese 5 con el historial de aciertos de 2026/27 (o con la API en plan Pro).
 - Modelo cruzado de competiciones (Champions, Europa, Conference y copas nacionales): usar los datos de liga de cada
   equipo (incluidas segundas divisiones), con un factor de fuerza por liga/división y otro por competición.
   Calcular los factores con los partidos 2022-2024 de API-Football (gasta consultas: avisar antes).
