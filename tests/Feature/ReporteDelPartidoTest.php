@@ -60,7 +60,10 @@ it('muestra el reporte con la cuota Bet365 solo al final, como referencia', func
         ->assertOk()
         ->assertSeeInOrder(['Resumen', 'El modelo ve favorito a Arsenal', 'Resultado (90 minutos)', 'Goles',
             'Últimos 5 partidos', 'En la tabla', 'Córners', 'Goleadores', 'Datos que faltan', 'Alineaciones',
-            'Cuota Bet365 (referencia)', '1.73', 'Comparar una cuota'])
+            'Cuota Bet365 (referencia)', '1.73'])
+        // Solo se muestra: ni comparador ni opinión
+        ->assertDontSee('Comparar una cuota')
+        ->assertDontSee('la cuota')
         // Sin córners en estos datos
         ->assertSee('Sin datos.')
         // El formulario del árbitro es solo del administrador
@@ -80,7 +83,7 @@ it('explica por qué no hay pronóstico', function () {
     Prediction::query()->delete();
 
     $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")
-        ->assertOk()->assertSee('Sin pronóstico')->assertSee('Cuota Bet365 (referencia)')->assertDontSee('Comparar una cuota');
+        ->assertOk()->assertSee('Sin pronóstico')->assertSee('Cuota Bet365 (referencia)');
 });
 
 it('el administrador elige el árbitro de la lista y se recalcula', function () {

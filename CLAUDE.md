@@ -22,7 +22,8 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 1. **El modelo NUNCA usa cuotas de casas de apuestas.** Todo pronóstico sale solo de datos de fútbol.
    - Las cuotas (Bet365, desde API-Football o los CSV) se guardan en una tabla aparte (`odds_reference`).
    - Las clases del modelo no pueden leer esa tabla. Solo la capa de presentación la muestra, al final,
-     como "Cuota Bet365 (referencia)". Un campo opcional deja al usuario comparar la cuota con la probabilidad del modelo.
+     como "Cuota Bet365 (referencia)". Esa tarjeta solo muestra la cuota: no la compara con el modelo ni opina
+     (decisión del usuario, 2026-12-03).
    - Si alguna vez una tarea pide mezclar cuotas en el cálculo, detente y avisa.
 2. **La IA (si se agrega) solo explica lo que el modelo ya calculó.** Nunca calcula ni cambia probabilidades.
 3. **Nunca subir secretos.** La API key va en `.env`. `.env` está en `.gitignore`. Nunca escribir claves en el código ni en commits.
@@ -112,7 +113,7 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 - `/partidos/{id}`: reporte con el último pronóstico **guardado** (no recalcula). Diseño propio mobile-first;
   **pendiente ajustarlo cuando el usuario mande las capturas de Previa90**.
 - Las cuotas solo las lee `Services/Presentacion/CuotasDeReferencia`, para la última tarjeta del reporte
-  ("Cuota Bet365 (referencia)") y el comparador opcional. Una prueba impide que el modelo la use.
+  ("Cuota Bet365 (referencia)"), que solo muestra la cuota. Una prueba impide que el modelo la use.
 - Los cambios hechos a mano (árbitro, partido nuevo) recalculan el pronóstico en la cola (`CalcularPronostico`).
 
 ### Detector de patrones
@@ -360,6 +361,14 @@ Método de prueba:
    europeas, datos de API-Football) y 2025/26 como examen 2 (solo ligas de los CSV). No ajustar nada con los exámenes.
 3. Comparar aciertos de "estudio" contra "exámenes" para detectar si el modelo memoriza.
 4. Después, validar con la temporada actual 2026/27: pronósticos guardados antes del inicio de cada partido.
+
+Comparar el modelo contra Bet365 en los mismos partidos de 2024/25 y 2025/26: acierto del favorito y Brier de cada
+uno, con las cuotas guardadas **solo como vara de medir**.
+- El modelo nunca las lee. La comparación va en una clase de evaluación fuera de `app/Futbol`, que se suma a propósito
+  a la lista permitida de `CuotasSeparadasTest`; la prueba debe seguir pasando.
+- La cuota trae el margen de la casa: antes de medir el Brier, repartir las probabilidades (1 / cuota) para que sumen 1.
+- Solo hay cuotas de 1X2 y más/menos 2.5 (en las ligas `new/`, solo 1X2 y de cierre). Comparar solo los partidos que
+  tienen las dos cosas.
 
 Revisar si las probabilidades de goleador están infladas (por ejemplo, Raphinha 62 % contra el Celta el 2026-12-03
 parece alto). Posibles causas a mirar: los goles incluyen penaltis, "partidos jugados" no son minutos, el valor

@@ -9,7 +9,6 @@ use App\Models\Fixture;
 use App\Models\Prediction;
 use App\Services\Presentacion\CuotasDeReferencia;
 use App\Services\Presentacion\FormaDelEquipo;
-use App\Services\Presentacion\NombresDeMercados;
 use App\Services\Presentacion\ResumenDelPartido;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -49,7 +48,7 @@ class PartidoController extends Controller
         ]);
     }
 
-    public function show(Fixture $partido, FormaDelEquipo $forma, ResumenDelPartido $resumen, TablaDeLiga $tablas, CuotasDeReferencia $cuotas, NombresDeMercados $nombres): View
+    public function show(Fixture $partido, FormaDelEquipo $forma, ResumenDelPartido $resumen, TablaDeLiga $tablas, CuotasDeReferencia $cuotas): View
     {
         $partido->load(['homeTeam', 'awayTeam', 'season.competition', 'predictions.markets']);
         $competicion = $partido->season->competition;
@@ -84,11 +83,6 @@ class PartidoController extends Controller
             'arbitros' => $competicion->type === 'liga' ? $this->arbitros($competicion) : [],
             // Las cuotas se leen al final y solo se muestran
             'cuotas' => $cuotas->de($partido),
-            // Para el comparador: nombre y probabilidad de cada opción
-            'opciones' => $p ? $p->markets->sortBy('id')->map(fn ($x) => [
-                'nombre' => $nombres->nombre($x->market, $x->selection, $local, $visita),
-                'p' => $x->probability,
-            ])->values() : collect(),
         ]);
     }
 

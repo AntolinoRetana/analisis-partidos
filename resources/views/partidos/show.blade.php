@@ -277,27 +277,6 @@
             @empty
                 <p class="text-sm text-gray-500">Sin cuota guardada para este partido.</p>
             @endforelse
-            <p class="mt-2 text-xs text-gray-500">El modelo no usa cuotas: las probabilidades salen solo de datos de fútbol.</p>
-
-            @if ($p)
-                <div class="mt-4 border-t border-gray-100 pt-3 space-y-2" x-data="{ opciones: @js($opciones), i: '', cuota: '' }">
-                    <p class="text-sm font-semibold text-gray-900">Comparar una cuota (opcional)</p>
-                    <select x-model="i" class="w-full border-gray-300 rounded-md shadow-sm text-sm" aria-label="Opción">
-                        <option value="">Elige una opción</option>
-                        <template x-for="(o, n) in opciones" :key="n">
-                            <option :value="n" x-text="o.nombre"></option>
-                        </template>
-                    </select>
-                    <input type="number" step="0.01" min="1.01" inputmode="decimal" x-model="cuota" placeholder="Cuota, por ejemplo 1.85"
-                           class="w-full border-gray-300 rounded-md shadow-sm text-sm" aria-label="Cuota">
-                    <template x-if="i !== '' && Number(cuota) > 1">
-                        <div class="rounded-lg bg-gray-50 p-3 text-sm text-gray-800">
-                            <p>La cuota equivale a <b x-text="Math.round(100 / Number(cuota)) + ' %'"></b>; el modelo le da <b x-text="Math.round(opciones[i].p * 100) + ' %'"></b>.</p>
-                            <p x-text="opciones[i].p * Number(cuota) > 1 ? 'Según el modelo, la cuota paga más de lo que vale el riesgo.' : 'Según el modelo, la cuota paga menos de lo que vale el riesgo.'"></p>
-                        </div>
-                    </template>
-                </div>
-            @endif
         </x-tarjeta>
     </div>
 </x-app-layout>
