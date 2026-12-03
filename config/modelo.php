@@ -92,6 +92,19 @@ return [
     // Elegido a mano (no hay goleadores de temporadas pasadas): revisar con el historial de 2026/27.
     'goleador' => ['minimo_partidos' => 3, 'acercar' => 5.0, 'mostrar' => 5],
 
+    // Detector de patrones: "N de los últimos M", solo con partidos anteriores al inicio
+    'patrones' => [
+        'ventanas' => [5, 10, 20],
+        // Últimos partidos entre los dos equipos
+        'h2h' => 10,
+        // Racha fuerte: pasó en el 80 % o más, con al menos 5 partidos
+        'racha' => ['minimo' => 0.8, 'partidos' => 5],
+        // Rachas que se guardan por partido
+        'mostrar' => 8,
+        // Señal "últimos N" de cada equipo (en cualquier condición) para la escala de confianza
+        'ultimos' => 5,
+    ],
+
     // Líneas que se muestran
     'lineas' => [
         'corners' => ['total' => [8.5, 9.5, 10.5, 11.5], 'equipo' => [3.5, 4.5, 5.5]],

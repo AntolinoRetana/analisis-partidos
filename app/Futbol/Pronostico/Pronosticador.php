@@ -14,6 +14,8 @@ use App\Futbol\Fuerza\PartidoJugado;
 use App\Futbol\Goles\Goleadores;
 use App\Futbol\Goles\MatrizDeMarcadores;
 use App\Futbol\Goles\MercadosDeGoles;
+use App\Futbol\Patrones\DetectorDePatrones;
+use App\Futbol\Patrones\HistorialDePatrones;
 use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Injury;
@@ -39,6 +41,7 @@ final class Pronosticador
         private HistorialDeLiga $historial,
         private HistorialDeCopas $copas,
         private FactoresDelEstudio $estudio,
+        private HistorialDePatrones $patrones,
     ) {}
 
     // $corte: solo se usan partidos anteriores a este momento (timestamp)
@@ -51,6 +54,11 @@ final class Pronosticador
 
         [$filas, $sinGoleadores] = $this->goleadores($partido, $corte, $gl, $gv);
         $detalles['goleadores'] = $filas['detalle'];
+
+        // Patrones: se guarda la muestra (para la tabla del reporte) y las rachas fuertes
+        $muestra = $this->patrones->muestra($partido, $corte);
+        $detalles['patrones'] = $muestra->aArreglo();
+        $detalles['rachas'] = DetectorDePatrones::desdeConfig($muestra)->rachas();
 
         $faltan = [
             ...$faltan,

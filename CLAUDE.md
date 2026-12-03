@@ -133,6 +133,11 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 - Frecuencias "N de los últimos M" en últimos 5, 10 y 20 partidos, separando casa y fuera, más el H2H.
 - Ejemplos: "Atlético marcó en 18 de sus últimos 20 de visita", "9 de 10 H2H con menos de 3.5 goles".
 - Listar automáticamente las rachas fuertes de cada partido.
+- Hecho en `app/Futbol/Patrones` (Fase 3, paso 1). Usa todas las competiciones guardadas, marcador de 90 minutos, sin
+  partidos ganados en la mesa y solo anteriores al inicio. "Temporada" = desde el primer partido de la liga que juega
+  el equipo. H2H: últimos 10 desde 2021/22, vistos desde el local. Parámetros en `config/modelo.php` ('patrones').
+- Cada pronóstico guarda la muestra de partidos (`details.patrones`) y las rachas fuertes (`details.rachas`); la
+  tabla del reporte se calcula con esa muestra. Para verlo: `php artisan partido:patrones {id}`.
 
 ### Factores de contexto
 - Posición y lo que se juega en la tabla (título, Europa, descenso).

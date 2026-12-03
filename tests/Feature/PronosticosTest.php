@@ -1,5 +1,7 @@
 <?php
 
+use App\Futbol\Patrones\DetectorDePatrones;
+use App\Futbol\Patrones\MuestraDePatrones;
 use App\Futbol\Pronostico\Pronosticador;
 use App\Futbol\Pronostico\VersionDelModelo;
 use App\Models\Competition;
@@ -60,6 +62,11 @@ test('calcula todos los mercados y anota los datos que faltan', function () {
         // Sin remates en los datos, sin árbitro, sin goleadores del visitante; nunca hay lesionados ni alineaciones
         ->and($p->faltan)->toContain('remates', 'remates_a_puerta', 'arbitro', 'goleadores', 'lesionados', 'alineaciones')
         ->and($p->faltan)->not->toContain('corners', 'tarjetas', 'pocos_partidos');
+
+    // Patrones: la muestra del local y sus rachas (el equipo 1 marca 3 en todos sus partidos de casa)
+    $patrones = DetectorDePatrones::desdeConfig(MuestraDePatrones::desdeArreglo($p->detalles['patrones']));
+    expect($patrones->frecuencia('marca_mas_2.5', 'local', 'casa', 5))->toBe(['pasaron' => 5, 'partidos' => 5])
+        ->and($p->detalles['rachas'])->not->toBeEmpty();
 });
 
 test('guarda el pronóstico y lo reemplaza hasta que empieza el partido', function () {
