@@ -15,6 +15,9 @@
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard', 'partidos.show')">
                         Partidos
                     </x-nav-link>
+                    <x-nav-link :href="route('historial')" :active="request()->routeIs('historial')">
+                        Historial
+                    </x-nav-link>
                     @if (Auth::user()->esAdmin())
                         <x-nav-link :href="route('admin.index')" :active="request()->routeIs('admin.index')">
                             Administración
@@ -74,6 +77,9 @@
         <div class="pt-2 pb-3 space-y-1">
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard', 'partidos.show')">
                 Partidos
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('historial')" :active="request()->routeIs('historial')">
+                Historial
             </x-responsive-nav-link>
             @if (Auth::user()->esAdmin())
                 <x-responsive-nav-link :href="route('admin.index')" :active="request()->routeIs('admin.index')">

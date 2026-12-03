@@ -19,3 +19,6 @@ Schedule::command('datos:actualizar')->dailyAt('06:00')->timezone('America/El_Sa
 
 // Pronósticos de los próximos días, con los datos recién bajados
 Schedule::command('pronosticos:generar')->dailyAt('06:30')->timezone('America/El_Salvador')->withoutOverlapping();
+
+// Historial de aciertos, después de bajar resultados y goleadores (y los martes, las estadísticas del CSV)
+Schedule::command('historial:marcar')->dailyAt('07:00')->timezone('America/El_Salvador')->withoutOverlapping();

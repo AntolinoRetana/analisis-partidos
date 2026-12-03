@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Services\Historial;
+
+use App\Services\Presentacion\TiposDeMercado;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+// Lee de la base las opciones corregidas para las tablas del historial. No lee las cuotas.
+final class LectorDelHistorial
+{
+    // Filas para TablasDelHistorial. $version null: el total, con solo la última versión de cada partido.
+    public function filas(?string $version = null, ?int $competicion = null, ?string $tipo = null): array
+    {
+        $filas = $this->base($competicion)
+            ->whereIn('pm.outcome', ['acierto', 'fallo'])
+            ->when($version, fn ($q) => $q->where('p.model_version', $version))
+            ->get(['pm.market', 'pm.selection', 'pm.probability', 'pm.usual', 'pm.confidence', 'pm.outcome',
+                'p.id as prediccion', 'p.model_version', 'p.created_at', 'p.fixture_id', 'c.name as liga',
+                'f.kickoff_at', 'h.name as local', 'a.name as visita'])
+            ->map(fn ($r) => [
+                'partido' => $r->fixture_id, 'prediccion' => $r->prediccion, 'version' => $r->model_version,
+                'creado' => $r->created_at, 'liga' => $r->liga, 'mercado' => $r->market, 'opcion' => $r->selection,
+                'p' => (float) $r->probability, 'paso' => $r->outcome === 'acierto' ? 1 : 0,
+                'usual' => $r->usual === null ? null : (float) $r->usual, 'nivel' => $r->confidence,
+                'inicio' => $r->kickoff_at, 'local' => $r->local, 'visita' => $r->visita,
+            ])
+            ->filter(fn ($f) => $tipo === null || TiposDeMercado::de($f['mercado']) === $tipo)
+            ->values()->all();
+
+        return $version === null ? self::ultimaDeCadaPartido($filas) : $filas;
+    }
+
+    // Opciones de los partidos ya empezados por estado: ['acierto' => , 'fallo' => , 'pendiente' => , ...]
+    public function estados(?int $competicion = null): array
+    {
+        return $this->base($competicion)
+            ->where('f.kickoff_at', '<=', now())
+            ->selectRaw("coalesce(pm.outcome, 'pendiente') as estado, count(*) as n")
+            ->groupBy('estado')
+            ->pluck('n', 'estado')->map(fn ($n) => (int) $n)->all();
+    }
+
+    // Versiones y ligas con opciones corregidas (para los filtros)
+    public function versiones(): array
+    {
+        return DB::table('predictions')->distinct()->orderByDesc('model_version')->pluck('model_version')->all();
+    }
+
+    public function ligas(): array
+    {
+        return $this->base(null)->whereNotNull('pm.outcome')->distinct()->orderBy('c.name')->pluck('c.name', 'c.id')->all();
+    }
+
+    private function base(?int $competicion): Builder
+    {
+        return DB::table('prediction_markets as pm')
+            ->join('predictions as p', 'p.id', '=', 'pm.prediction_id')
+            ->join('fixtures as f', 'f.id', '=', 'p.fixture_id')
+            ->join('seasons as s', 's.id', '=', 'f.season_id')
+            ->join('competitions as c', 'c.id', '=', 's.competition_id')
+            ->join('teams as h', 'h.id', '=', 'f.home_team_id')
+            ->join('teams as a', 'a.id', '=', 'f.away_team_id')
+            ->when($competicion, fn ($q) => $q->where('c.id', $competicion));
+    }
+
+    // Para no contar un partido dos veces: solo el pronóstico más nuevo de cada partido
+    private static function ultimaDeCadaPartido(array $filas): array
+    {
+        $ultima = [];
+
+        foreach ($filas as $f) {
+            $actual = $ultima[$f['partido']] ?? null;
+
+            if ($actual === null || [$f['creado'], $f['prediccion']] > $actual) {
+                $ultima[$f['partido']] = [$f['creado'], $f['prediccion']];
+            }
+        }
+
+        return array_values(array_filter($filas, fn ($f) => $ultima[$f['partido']][1] === $f['prediccion']));
+    }
+}

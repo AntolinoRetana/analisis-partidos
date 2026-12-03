@@ -315,6 +315,17 @@ Decisiones:
   Opciones por jornada (10 partidos) con A, sin córners ni tarjetas: ~95-116 Alta con remates, ~47-50 sin remates.
 - Paso 4 hecho: lista y reporte con niveles. El reporte muestra "Confianza por mercado" (cada opción con nivel,
   motivos y "sobre lo normal"), "Patrones (información)", "Rachas (información)" y el aviso de Sofascore.
+- Paso 5 hecho: `historial:marcar` (cada día a las 7:00, sin consultas; `--todo` revisa todo) marca cada opción del
+  pronóstico fijo como acierto, fallo, anulada (cancelado, en la mesa, aplazado más de 14 días) o sin datos; las que
+  esperan un dato quedan pendientes hasta 14 días (`config/historial.php`). Columnas `outcome` y `settled_at` en
+  `prediction_markets`. Usa el marcador de 90 minutos y los mismos eventos de los patrones.
+  Goleador y doblete (decisión del usuario): se comparan los goles del jugador en la tabla de goleadores de antes
+  (guardada en el pronóstico, con su hora de descarga) y de después; solo si el equipo jugó un único partido entre
+  las dos descargas. Si hay duda, "sin datos". Se marcan una sola vez.
+  `/historial` (todos los usuarios): dijo contra pasó por nivel, tipo de mercado, liga y versión; bandas de "sobre lo
+  normal"; Brier del modelo contra "lo normal" (columna `usual`) por tipo y en total, que dice claro "El modelo NO le
+  gana a lo normal" cuando no lo supera; últimas corregidas. Cada versión por separado; en el total, solo la última
+  versión de cada partido. Margen de error = 2 errores estándar agrupando por partido. Sin cuotas.
 - Rachas en el reporte (paso 4): el filtro se aplica a todas las rachas de la muestra, antes de recortar a 8 (las
   guardadas en `details.rachas` aún no están filtradas). Solo las de 10 partidos o más (las de 5 son casi pura suerte;
   `presentacion.rachas.partidos_minimo`) que superan en 15 puntos o más a la probabilidad del modelo para esa opción,
@@ -438,7 +449,7 @@ Notas de la fase:
 - Córners y tarjetas: confianza máxima "Media" por defecto, porque en la calibración el modelo apenas mejora a la
   referencia (promedio de la liga). Solo pueden subir si los exámenes de la Fase 4 demuestran que aciertan.
   Remates y remates a puerta siguen las reglas normales.
-- Historial de aciertos (paso 5): medir si las opciones con mucho "sobre lo normal" aciertan lo que dijo el modelo
+- Historial de aciertos (paso 5, ya se mide en `/historial`, tarjeta "Sobre lo normal"; falta decidir con datos): medir si las opciones con mucho "sobre lo normal" aciertan lo que dijo el modelo
   (por ejemplo, separar por +0-10, +10-20 y +20 o más). Si fallan más de lo que dijo el modelo, "sobre lo normal" se
   quita del orden de la lista.
 - Ajuste por bajas:

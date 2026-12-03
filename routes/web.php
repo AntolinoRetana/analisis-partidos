@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\EquivalenciaController;
+use App\Http\Controllers\HistorialController;
 use App\Http\Controllers\IngresoManualController;
 use App\Http\Controllers\PartidoController;
 use App\Http\Controllers\ProfileController;
@@ -14,6 +15,7 @@ Route::redirect('/', '/dashboard');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [PartidoController::class, 'index'])->name('dashboard');
     Route::get('/partidos/{partido}', [PartidoController::class, 'show'])->name('partidos.show')->whereNumber('partido');
+    Route::get('/historial', [HistorialController::class, 'index'])->name('historial');
 });
 
 Route::middleware('auth')->group(function () {

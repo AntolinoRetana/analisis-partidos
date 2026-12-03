@@ -268,9 +268,12 @@ final class Pronosticador
                 ->where(fn ($q) => $q->where('home_team_id', $equipo)->orWhere('away_team_id', $equipo))
                 ->get(['home_team_id', 'home_goals', 'away_goals']);
             $goles = $jugados->sum(fn ($f) => $f->home_team_id === $equipo ? $f->home_goals : $f->away_goals);
-            $jugadores = Scorer::where(['season_id' => $partido->season_id, 'team_id' => $equipo])->get()
+            $filasGoleadores = Scorer::where(['season_id' => $partido->season_id, 'team_id' => $equipo])->get();
+            $jugadores = $filasGoleadores
                 ->map(fn (Scorer $s) => ['nombre' => $s->player_name, 'goles' => $s->goals, 'partidos' => $s->played ?? 0, 'penaltis' => $s->penalties ?? 0])
                 ->all();
+            // Cuándo se bajó la tabla: el historial compara los goles de antes y de después del partido
+            $descargado = $filasGoleadores->max('fetched_at');
             $lista = $jugados->isNotEmpty()
                 ? Goleadores::calcular($esperados, $goles / $jugados->count(), $jugados->count(), $jugadores, $c['minimo_partidos'], $c['acercar'])
                 : [];
@@ -284,7 +287,8 @@ final class Pronosticador
             foreach (array_slice($lista, 0, $c['mostrar']) as $j) {
                 $mercados[] = self::fila("goleador_{$lado}", $j['nombre'], $j['marca']);
                 $mercados[] = self::fila("doblete_{$lado}", $j['nombre'], $j['dos_o_mas']);
-                $detalle[$lado][] = ['nombre' => $j['nombre'], 'goles' => $j['goles'], 'partidos' => $j['partidos'], 'penaltis' => $j['penaltis'], 'parte' => $j['parte']];
+                $detalle[$lado][] = ['nombre' => $j['nombre'], 'goles' => $j['goles'], 'partidos' => $j['partidos'], 'penaltis' => $j['penaltis'], 'parte' => $j['parte'],
+                    'descargado' => $descargado ? Carbon::parse($descargado)->getTimestamp() : null];
             }
         }
 

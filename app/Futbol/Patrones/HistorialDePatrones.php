@@ -46,6 +46,15 @@ final class HistorialDePatrones
             ->map(fn ($f) => self::desdeElEquipo($f, $f->home_team_id))->all();
     }
 
+    // Un partido terminado (marcador de 90 minutos y estadísticas), visto desde el local.
+    // null si no terminó, no tiene marcador o se ganó en la mesa.
+    public function delPartido(Fixture $partido): ?PartidoDelEquipo
+    {
+        $f = $this->terminados(now()->addYears(10))->where('fixtures.id', $partido->id)->first();
+
+        return $f ? self::desdeElEquipo($f, $f->home_team_id) : null;
+    }
+
     // Primer partido de la liga que juega el equipo esta temporada (la última con un partido suyo antes del corte)
     public function inicioDeTemporada(int $equipo, Carbon $hasta): ?int
     {
