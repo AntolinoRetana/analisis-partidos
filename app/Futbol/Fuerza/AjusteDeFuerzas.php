@@ -20,9 +20,11 @@ final class AjusteDeFuerzas
 
     // $partidos: PartidoJugado ordenados por fecha. Solo se usan los anteriores a $corte.
     // $ascendidos: ids de equipos recién ascendidos en la temporada que se pronostica.
-    public function ajustar(array $partidos, int $corte, Parametros $p, array $ascendidos = [], ?Fuerzas $inicio = null): Fuerzas
+    // $conXg: usar el xG en vez de los goles (segunda lectura). Solo entran los partidos que tienen xG.
+    public function ajustar(array $partidos, int $corte, Parametros $p, array $ascendidos = [], ?Fuerzas $inicio = null, bool $conXg = false): Fuerzas
     {
-        $previos = array_values(array_filter($partidos, fn (PartidoJugado $x) => $x->fecha < $corte));
+        $previos = array_values(array_filter($partidos,
+            fn (PartidoJugado $x) => $x->fecha < $corte && (! $conXg || $x->tieneXg())));
         $pesos = $this->pesos($previos, $corte, $p);
 
         // Cada partido son dos observaciones: goles del local y goles de la visita
@@ -34,7 +36,10 @@ final class AjusteDeFuerzas
                 continue;
             }
 
-            foreach ([[$x->local, $x->visita, $x->golesLocal, 1], [$x->visita, $x->local, $x->golesVisita, 0]] as [$a, $d, $g, $l]) {
+            $golesL = $conXg ? $x->xgLocal : $x->golesLocal;
+            $golesV = $conXg ? $x->xgVisita : $x->golesVisita;
+
+            foreach ([[$x->local, $x->visita, $golesL, 1], [$x->visita, $x->local, $golesV, 0]] as [$a, $d, $g, $l]) {
                 $peso[] = $pesos[$i];
                 $goles[] = $g;
                 $ataca[] = $a;

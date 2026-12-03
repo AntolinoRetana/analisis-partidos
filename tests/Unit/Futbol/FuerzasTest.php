@@ -137,3 +137,34 @@ it('puntúa con la misma probabilidad que la matriz de marcadores', function () 
         expect(exp(Calibrador::logProbabilidad(1.4, 1.1, $l, $v, -0.05)))->toEqualWithDelta($matriz->probabilidad($l, $v), 1e-9);
     }
 });
+
+it('con xG usa los goles esperados en vez de los goles', function () {
+    // Siempre 1-1, pero el local genera 2.0 de xG y la visita 0.5
+    $partidos = [];
+
+    foreach (range(1, 40) as $i) {
+        $partidos[] = new PartidoJugado($i * DIA, 2022, $i % 4 + 1, ($i + 1) % 4 + 1, 1, 1, 2.0, 0.5);
+    }
+
+    $goles = fuerzas($partidos, parametros());
+    $xg = (new AjusteDeFuerzas)->ajustar($partidos, 1000 * DIA, parametros(), conXg: true);
+
+    expect($goles->golesEsperados(1, 2)[0])->toEqualWithDelta(1.0, 0.01)
+        ->and($xg->golesEsperados(1, 2)[0])->toEqualWithDelta(2.0, 0.01)
+        ->and($xg->golesEsperados(1, 2)[1])->toEqualWithDelta(0.5, 0.01);
+});
+
+it('el xG no cambia la lectura oficial y solo usa partidos que lo tienen', function () {
+    $sinXg = ligaBase();
+    $conXg = array_map(fn (PartidoJugado $x) => new PartidoJugado($x->fecha, $x->temporada, $x->local, $x->visita,
+        $x->golesLocal, $x->golesVisita, 3.0, 0.1), $sinXg);
+    // Un partido sin xG: la lectura con xG no lo cuenta
+    $conXg[] = jugado(500, 2, 3, 9, 0);
+
+    $oficialSin = fuerzas($sinXg, parametros());
+    $oficialCon = fuerzas(array_slice($conXg, 0, -1), parametros());
+    $lecturaXg = (new AjusteDeFuerzas)->ajustar($conXg, 1000 * DIA, parametros(), conXg: true);
+
+    expect($oficialCon->ataque(2))->toBe($oficialSin->ataque(2))
+        ->and($lecturaXg->partidos[2])->toBe(10);
+});

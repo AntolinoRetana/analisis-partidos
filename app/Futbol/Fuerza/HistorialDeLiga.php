@@ -21,9 +21,13 @@ final class HistorialDeLiga
             ->where('fixtures.kickoff_at', '<', $hasta)
             ->orderBy('fixtures.kickoff_at')
             ->orderBy('fixtures.id')
-            ->get(['fixtures.kickoff_at', 'seasons.year', 'home_team_id', 'away_team_id', 'home_goals', 'away_goals'])
+            ->leftJoin('fixture_stats as xl', fn ($j) => $j->on('xl.fixture_id', '=', 'fixtures.id')->on('xl.team_id', '=', 'fixtures.home_team_id'))
+            ->leftJoin('fixture_stats as xv', fn ($j) => $j->on('xv.fixture_id', '=', 'fixtures.id')->on('xv.team_id', '=', 'fixtures.away_team_id'))
+            ->get(['fixtures.kickoff_at', 'seasons.year', 'home_team_id', 'away_team_id', 'home_goals', 'away_goals',
+                'xl.xg as xg_local', 'xv.xg as xg_visita'])
             ->map(fn ($f) => new PartidoJugado($f->kickoff_at->getTimestamp(), $f->year, $f->home_team_id,
-                $f->away_team_id, $f->home_goals, $f->away_goals))
+                $f->away_team_id, $f->home_goals, $f->away_goals,
+                $f->xg_local === null ? null : (float) $f->xg_local, $f->xg_visita === null ? null : (float) $f->xg_visita))
             ->all();
     }
 

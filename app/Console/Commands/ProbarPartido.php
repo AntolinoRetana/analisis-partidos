@@ -69,6 +69,8 @@ class ProbarPartido extends Command
             ['Marcadores', collect($m->marcadoresMasProbables())->map(fn ($x) => "{$x['local']}-{$x['visita']} ".$pct($x['probabilidad']))->join(', ')],
         ]);
 
+        $this->segundaLectura($ajuste, $partidos, $fecha->getTimestamp(), $p, $ascendidos, $local, $visita, $m);
+
         foreach ([$local, $visita] as $equipo) {
             $this->line("Últimos 5 de {$equipo->name}:");
             $this->table(['Fecha', 'Rival', 'Condición', 'Resultado'], array_map(function (PartidoJugado $x) use ($equipo, $ranking) {
@@ -83,6 +85,53 @@ class ProbarPartido extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    // xG: se muestra al lado, pero no cambia la probabilidad oficial
+    private function segundaLectura(AjusteDeFuerzas $ajuste, array $partidos, int $corte, Parametros $p, array $ascendidos, Team $local, Team $visita, MercadosDeGoles $oficial): void
+    {
+        $conXg = array_filter($partidos, fn (PartidoJugado $x) => $x->tieneXg());
+        $cuantos = fn (Team $t) => count(array_filter($conXg, fn ($x) => in_array($t->id, [$x->local, $x->visita], true)));
+
+        $this->newLine();
+        $this->info('Segunda lectura con xG (solo referencia, no cambia la probabilidad oficial)');
+
+        if (min($cuantos($local), $cuantos($visita)) < 5) {
+            $this->line("Pocos partidos con xG ({$local->name}: {$cuantos($local)}, {$visita->name}: {$cuantos($visita)}). Sin segunda lectura.");
+
+            return;
+        }
+
+        $fuerzas = $ajuste->ajustar($partidos, $corte, $p, $ascendidos, conXg: true);
+        [$gl, $gv] = $fuerzas->golesEsperados($local->id, $visita->id);
+        $xg = new MercadosDeGoles(new MatrizDeMarcadores($gl, $gv, $p->rho));
+        $pct = fn (float $x) => sprintf('%.1f%%', $x * 100);
+        $fila = fn (string $nombre, callable $dato) => [$nombre, $dato($oficial), $dato($xg)];
+
+        $this->table(['', 'Oficial (goles)', 'Con xG'], [
+            ['Goles esperados', vsprintf('%.2f - %.2f', $oficial->todos()['goles_esperados']), sprintf('%.2f - %.2f', $gl, $gv)],
+            $fila('1 / X / 2', fn ($m) => $pct($m->local()).' / '.$pct($m->empate()).' / '.$pct($m->visita())),
+            $fila('Más de 2.5', fn ($m) => $pct($m->masDe(2.5))),
+            $fila('Ambos marcan', fn ($m) => $pct($m->ambosMarcan())),
+        ]);
+
+        // Goles reales contra xG en los partidos con xG: marca si el equipo está teniendo suerte o puntería
+        $this->table(['Equipo', 'Partidos con xG', 'Goles / xG a favor', 'Goles / xG en contra'], array_map(function (Team $t) use ($conXg) {
+            $gf = $xf = $gc = $xc = 0.0;
+            $n = 0;
+
+            foreach ($conXg as $x) {
+                if ($x->local === $t->id) {
+                    [$gf, $xf, $gc, $xc] = [$gf + $x->golesLocal, $xf + $x->xgLocal, $gc + $x->golesVisita, $xc + $x->xgVisita];
+                    $n++;
+                } elseif ($x->visita === $t->id) {
+                    [$gf, $xf, $gc, $xc] = [$gf + $x->golesVisita, $xf + $x->xgVisita, $gc + $x->golesLocal, $xc + $x->xgLocal];
+                    $n++;
+                }
+            }
+
+            return [$t->name, $n, sprintf('%.2f / %.2f', $gf / $n, $xf / $n), sprintf('%.2f / %.2f', $gc / $n, $xc / $n)];
+        }, [$local, $visita]));
     }
 
     private function equipo(string $nombre): ?Team
