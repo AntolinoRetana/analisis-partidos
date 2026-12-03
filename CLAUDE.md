@@ -92,11 +92,11 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 ### Copas y partidos entre ligas (modelo cruzado)
 - Cada equipo llega con su ataque y defensa medidos en su propia liga (antes de la fecha del partido). Un factor por
   liga hace de "tipo de cambio" entre ligas; cada copa tiene un pequeño ajuste propio de goles y localía.
-- Goles esperados = media de las copas × localía (nada en campo neutral) × fuerza en su liga (se traslada el 77 %)
+- Goles esperados = media de las copas × localía (nada en campo neutral) × fuerza en su liga (se traslada el 76 %)
   × factor de su liga ÷ factor de la liga rival.
 - Parámetros calibrados el 2026-12-03 con las copas 2022/23 y 2023/24 (`modelo:calibrar-cruzado`). Los factores se
   ajustan solo con copas anteriores al 2024-07-01 y quedan fijos: las copas 2024/25 son examen.
-- En 2023/24 acertó el favorito 1X2 el 51.5 % (sin diferencia entre ligas: 46.1 %; promedio de cada copa: 45.0 %).
+- En 2023/24 acertó el favorito 1X2 el 51.8 % (sin diferencia entre ligas: 45.2 %; promedio de cada copa: 44.9 %).
 - Solo goles: córners, tarjetas y remates salen "sin datos". Equipos sin liga con datos (amateurs) no se calculan.
 
 ### Detector de patrones
@@ -233,8 +233,8 @@ Estado al 2026-12-02. El plan gratis de API-Football solo permite las temporadas
 
 | Competición | Temporada actual con plan gratis | Solo con API-Football Pro |
 |---|---|---|
-| LaLiga, Premier | CSV: resultados, remates, córners, faltas, tarjetas, xG. Árbitro solo en Premier. Goleadores y asistencias de football-data.org | Lesionados y alineaciones (falta programarlo) |
-| Serie A, Bundesliga, Ligue 1 | CSV (se importa; ligas aún sin activar para pronósticos) | Lesionados y alineaciones (falta programarlo) |
+| LaLiga, Premier | CSV: resultados, remates, córners, faltas, tarjetas, xG. Árbitro solo en Premier. football-data.org: calendario (hora, jornada), resultados del día, goleadores y asistencias | Lesionados y alineaciones (falta programarlo) |
+| Serie A, Bundesliga, Ligue 1 | CSV (se importa; ligas aún sin activar para pronósticos). Calendario de football-data.org | Lesionados y alineaciones (falta programarlo) |
 | Champions | football-data.org: resultados, goles y goleadores | Córners, faltas, tarjetas, remates, lesionados (automático) |
 | Europa League, Conference | Sin fuente | Partidos, córners, faltas, tarjetas, remates, lesionados (automático) |
 | Brasileirão | football-data.org: resultados, goles y goleadores. CSV `new/BRA`: resultados | Córners, tarjetas, remates (falta programarlo) |
@@ -249,6 +249,9 @@ Estado al 2026-12-02. El plan gratis de API-Football solo permite las temporadas
 - Cuotas: solo las de Bet365 de los CSV, en `odds_reference` (en los archivos `new/`, la de cierre). Las de
   football-data.org no se guardan.
 - `csv:importar` baja todas las competiciones con CSV, activas o no (una vez por semana, solo la temporada actual).
+- Próximos partidos: `csv:proximos` (cada día, `fixtures.csv` y `new_league_fixtures.csv`: solo unos días, con árbitro
+  de la Premier) y el calendario de las 5 grandes de football-data.org (`datos:actualizar`). De football-data.org
+  solo se guardan partidos de equipos ya emparejados con su nombre del CSV; los demás salen como aviso.
   El servidor de football-data.co.uk a veces corta descargas: el importador rechaza un archivo incompleto.
 - Los nombres de cada fuente se emparejan en `team_aliases` y se corrigen en `/admin/equipos`.
 
@@ -260,13 +263,6 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 
 - El plan gratis de API-Football solo permite las temporadas 2022 a 2024 (comprobado el 2026-12-02).
   Para partidos actuales hay que pasar al plan Pro y subir `API_FOOTBALL_DAILY_LIMIT`.
-
-### Por decidir después de la Fase 4
-
-- Opción para pronosticar las ligas cubiertas por los CSV sin el plan Pro: football-data.co.uk publica los próximos
-  partidos en `https://www.football-data.co.uk/fixtures.csv` (fecha, hora, equipos, árbitro y cuotas; se revisó el
-  2026-12-02 y solo traía unos pocos días). Sin lesionados, sancionados ni alineaciones. Las cuotas de ese archivo
-  van solo a `odds_reference`.
 
 ### Pendientes para la Fase 2
 
@@ -299,8 +295,10 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
   equipo (incluidas segundas divisiones), con un factor de fuerza por liga/división y otro por competición.
   Calcular los factores con los partidos 2022-2024 de API-Football (gasta consultas: avisar antes).
   Permitir ingresar un partido a mano.
-- Calendarios de Champions, Europa, Conference y Libertadores desde openfootball (GitHub), con ingreso manual
-  como respaldo.
+- Próximos partidos (paso 9, hecho). openfootball no sirve: no tiene calendarios de copas 2026/27 (revisado el
+  2026-12-03). Champions: football-data.org. Europa League, Conference, Libertadores, Sudamericana, Concacaf y copas
+  nacionales: sin fuente gratis, se ingresan con `partido:ingresar` hasta tener plan Pro. Sin lesionados,
+  sancionados ni alineaciones con el plan gratis.
 - Árbitro ingresado a mano cuando la fuente no lo traiga; el sistema arma su historial de tarjetas.
 - Ligas sin córners ni tarjetas (Liga MX, MLS, Brasil, Argentina): modelo solo de goles y "sin datos" en los demás
   mercados.
@@ -311,8 +309,9 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
   Lo que falta son clubes amateur (sin datos, ni los habrá) y clubes de ligas sin CSV (Chequia, Croacia, Serbia,
   Ucrania, Israel, Chipre, Hungría, Eslovaquia...). Si un día se quiere subir la Conference, harían falta esas ligas.
 - Libertadores, Sudamericana, Concacaf y las copas de Brasil y Argentina no tienen partidos en el estudio: el modelo
-  cruzado no sabe aún cuánto vale cada liga de América (factor 1, con aviso). Hace falta descargar sus copas
-  2022-2024 (gasta consultas: avisar antes).
+  cruzado no sabe aún cuánto vale cada liga de América (factor 1, con aviso). Consultas autorizadas por el usuario
+  (2026-12-03), una sola vez y cuando convenga: Libertadores, Sudamericana, Concacaf Champions Cup, Copa do Brasil y
+  Copa Argentina 2022-2024 (unas 15). Después, agregarlas a `copas_cruzado` y correr `modelo:calibrar-cruzado`.
 - Ingreso manual: `partido:ingresar` (por consola). El botón en la web queda para el reporte (paso 11).
 - API-Football gratis también limita a 10 consultas por minuto. El servicio espera su turno
   (`API_FOOTBALL_PER_MINUTE`). Las rechazadas por ese límite cuentan en nuestro contador, no en el de la API.

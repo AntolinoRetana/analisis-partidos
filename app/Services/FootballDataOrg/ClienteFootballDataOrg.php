@@ -6,6 +6,7 @@ use App\Models\ApiResponse;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 
 // Única puerta hacia football-data.org (fuente secundaria)
@@ -36,8 +37,9 @@ class ClienteFootballDataOrg
             throw new RuntimeException('Falta FOOTBALL_DATA_ORG_KEY en el archivo .env.');
         }
 
-        if (! RateLimiter::attempt('football-data-org', self::POR_MINUTO, fn () => true)) {
-            throw new RuntimeException('football-data.org: demasiadas consultas en un minuto.');
+        // Si se llenó el minuto, se espera
+        while (! RateLimiter::attempt('football-data-org', self::POR_MINUTO, fn () => true, 60)) {
+            Sleep::for(RateLimiter::availableIn('football-data-org') + 1)->seconds();
         }
 
         try {

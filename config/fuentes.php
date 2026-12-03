@@ -9,6 +9,10 @@ return [
     // Con plan gratis, football-data.org cubre goles, resultados y goleadores: id => código
     'football_data_org' => [2 => 'CL', 71 => 'BSA'],
 
+    // Calendario de la temporada (con hora y jornada) de ligas que tienen CSV: id => código.
+    // Solo se guardan partidos de equipos ya emparejados con su nombre del CSV, para no crear partidos repetidos.
+    'calendario' => [140 => 'PD', 39 => 'PL', 135 => 'SA', 78 => 'BL1', 61 => 'FL1'],
+
     // Goleadores de football-data.org (lista completa, con asistencias): id => código.
     // LaLiga y Premier: los partidos salen de los CSV, los goleadores de aquí.
     'goleadores' => [2 => 'CL', 71 => 'BSA', 140 => 'PD', 39 => 'PL'],

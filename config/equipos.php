@@ -24,6 +24,8 @@ return [
         'Verona' => ['Hellas Verona'],
         'Como' => ['Como 1907'],
         // Alemania
+        'Hamburg' => ['Hamburger SV'],
+        'Werder Bremen' => ['SV Werder Bremen'],
         'Bayern Munich' => ['Bayern München', 'FC Bayern München'],
         'Dortmund' => ['Borussia Dortmund'],
         'Leverkusen' => ['Bayer Leverkusen', 'Bayer 04 Leverkusen'],
@@ -75,6 +77,9 @@ return [
         'Sp Gijon' => ['Sporting Gijon', 'Sporting de Gijón'],
         'Ferrol' => ['Racing Ferrol'],
         // Francia
+        'Lyon' => ['Olympique Lyonnais'],
+        'Angers' => ['Angers SCO'],
+        'Rennes' => ['Stade Rennais FC 1901'],
         'Paris SG' => ['Paris Saint Germain', 'Paris Saint-Germain'],
         'Brest' => ['Stade Brestois 29'],
         'Clermont' => ['Clermont Foot'],

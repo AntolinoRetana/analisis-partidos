@@ -4,7 +4,10 @@ use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\OddsReference;
 use App\Models\Team;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -45,10 +48,27 @@ it('no duplica nada al importar otra vez', function () {
     expect([Fixture::count(), Team::count(), OddsReference::count()])->toBe([1, 2, 5]);
 });
 
+it('guarda por separado el mismo cruce jugado dos veces en una temporada (Escocia, playoffs)', function () {
+    Competition::create(['name' => 'Premiership', 'country' => 'Scotland', 'type' => 'liga', 'csv_code' => 'SC0'])
+        ->seasons()->create(['year' => 2026, 'current' => true]);
+    Http::swap(new Factory);
+    Http::fake([
+        '*/SC0.csv' => Http::response("Div,Date,Time,HomeTeam,AwayTeam,FTHG,FTAG\r\n"
+            ."SC0,15/08/2026,15:00,Celtic,Rangers,2,0\r\n"
+            ."SC0,02/01/2027,12:00,Celtic,Rangers,1,1\r\n"),
+        '*' => Http::response("Div,Date,Time,HomeTeam,AwayTeam,FTHG\r\n"),
+    ]);
+
+    $this->artisan('csv:importar', ['--liga' => ['SC0']])->assertSuccessful();
+    $this->artisan('csv:importar', ['--liga' => ['SC0']])->assertSuccessful();
+
+    expect(Fixture::orderBy('kickoff_at')->get()->map(fn ($x) => "{$x->home_goals}-{$x->away_goals}")->all())->toBe(['2-0', '1-1']);
+});
+
 it('avisa sin romperse si no hay conexión', function () {
-    Http::swap(new Illuminate\Http\Client\Factory);
-    Http::fake(fn () => throw new Illuminate\Http\Client\ConnectionException('sin red'));
-    Illuminate\Support\Sleep::fake();
+    Http::swap(new Factory);
+    Http::fake(fn () => throw new ConnectionException('sin red'));
+    Sleep::fake();
 
     $this->artisan('csv:importar')->expectsOutputToContain('No se pudo conectar')->assertFailed();
 });
@@ -61,7 +81,7 @@ it('importa los archivos "new/" por temporada, aunque la liga no esté activa', 
         ."Mexico,Liga MX,2026/2027,26/11/2026,01:00,Toluca,Atlas,2,0,H,1.4,1.42,5,7,1.4\r\n"
         // Mismo local y visita en la misma temporada (liguilla): es otro partido
         ."Mexico,Liga MX,2026/2027,10/12/2026,01:00,Toluca,Atlas,3,1,H,1.4,,,,1.4\r\n";
-    Http::swap(new Illuminate\Http\Client\Factory);
+    Http::swap(new Factory);
     Http::fake([
         '*/new/MEX.csv' => Http::response($csv),
         '*' => Http::response("Div,Date,Time,HomeTeam,AwayTeam,FTHG\r\n"),
@@ -81,7 +101,7 @@ it('importa los archivos "new/" por temporada, aunque la liga no esté activa', 
 });
 
 it('rechaza una descarga que llegó cortada', function () {
-    Http::swap(new Illuminate\Http\Client\Factory);
+    Http::swap(new Factory);
     Http::fake(['*' => Http::response("Div,Date,Time,HomeTeam,AwayTeam,FTHG\r\nSP1,21/08/2026,20:00,Betis,Getafe,2\r\n", 200, ['Content-Length' => 9999])]);
 
     $this->artisan('csv:importar')->expectsOutputToContain('llegó incompleta')->assertFailed();

@@ -46,6 +46,17 @@ class ActualizarDatos extends Command
             }
         }
 
+        // Calendario de las ligas con CSV: los resultados con estadísticas llegan después con el CSV
+        foreach (config('fuentes.calendario') as $id => $codigo) {
+            $this->intentar($id, function (Season $temporada) use ($cliente, $guardar, $codigo) {
+                $saltados = $guardar->partidos($temporada, $cliente->get("competitions/{$codigo}/matches"), soloConCsv: true);
+
+                if ($saltados) {
+                    $this->warn('Equipos sin emparejar (revisar en /admin/equipos): '.implode(', ', $saltados));
+                }
+            }, 'calendario');
+        }
+
         // Los goleadores salen de aquí con cualquier plan
         foreach (config('fuentes.goleadores') as $id => $codigo) {
             $this->intentar($id, fn (Season $temporada) => $guardar->goleadores($temporada, $cliente->get(ClienteFootballDataOrg::rutaGoleadores($codigo))), 'goleadores');

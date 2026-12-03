@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
-// Descarga una temporada de football-data.co.uk y la guarda
+// Descarga de football-data.co.uk una temporada, o los próximos partidos, y los guarda
 class ImportadorDeTemporada
 {
     private const BASE = 'https://www.football-data.co.uk';
@@ -41,6 +41,12 @@ class ImportadorDeTemporada
     // Archivos "new/": todas las temporadas en uno. Columnas con otro nombre.
     private const COLUMNAS_NUEVAS = ['Home' => 'HomeTeam', 'Away' => 'AwayTeam', 'HG' => 'FTHG', 'AG' => 'FTAG',
         'B365CH' => 'B365H', 'B365CD' => 'B365D', 'B365CA' => 'B365A'];
+
+    // Un partido por jugar que cambió de fecha se busca hasta estos días de distancia
+    private const DIAS_APLAZADO = 45;
+
+    // Días después del fin de temporada (según la API) en que aún puede haber partidos (playoffs)
+    private const MARGEN_DE_TEMPORADA = 60;
 
     // Último archivo "new/" descargado (uno sirve para todas las temporadas de esa liga)
     private array $descargado = [];
@@ -151,14 +157,10 @@ class ImportadorDeTemporada
         $fecha = $this->fecha($fila);
         $clave = ['season_id' => $temporada->id, 'home_team_id' => $local->id, 'away_team_id' => $visita->id];
 
-        // En las ligas europeas cada local recibe a cada visita una vez por temporada. En las de "new/" puede
-        // repetirse (Apertura y Clausura, liguilla, MLS): se distinguen por la fecha.
-        if ($nuevo) {
-            $existente = Fixture::where($clave)
-                ->whereBetween('kickoff_at', [$fecha->copy()->subDays(3), $fecha->copy()->addDays(3)])
-                ->first();
-            $clave = $existente ? ['id' => $existente->id] : $clave + ['kickoff_at' => $fecha];
-        }
+        // El mismo cruce puede repetirse en una temporada (Escocia, playoffs de Bélgica y Grecia, Apertura y
+        // Clausura, liguilla): cada partido se distingue por la fecha
+        $existente = $this->existente($temporada, $local, $visita, $fecha);
+        $clave = $existente ? ['id' => $existente->id] : $clave + ['kickoff_at' => $fecha];
 
         $datos = [
             'kickoff_at' => $fecha,
@@ -170,8 +172,15 @@ class ImportadorDeTemporada
             'away_goals_ht' => $this->numero($fila, 'HTAG'),
         ];
 
-        // Los archivos "new/" traen solo el resultado: no borrar lo que haya traído otra fuente
-        $partido = Fixture::updateOrCreate($clave, $nuevo ? array_filter($datos, fn ($v) => $v !== null) : $datos);
+        // Los archivos "new/" traen solo el resultado: no borrar lo que haya traído otra fuente.
+        // El árbitro vacío tampoco borra el que llegó con los próximos partidos.
+        if ($nuevo) {
+            $datos = array_filter($datos, fn ($v) => $v !== null);
+        } elseif ($datos['referee'] === null) {
+            unset($datos['referee']);
+        }
+
+        $partido = Fixture::updateOrCreate($clave, $datos);
         $this->guardarCuotas($partido, $fila);
 
         if ($nuevo) {
@@ -190,6 +199,102 @@ class ImportadorDeTemporada
 
             $partido->stats()->updateOrCreate(['team_id' => $equipo->id], $datos);
         }
+    }
+
+    // Próximos partidos de todas las ligas con CSV (fixtures.csv y new_league_fixtures.csv: solo unos días).
+    // Devuelve [[liga => partidos guardados], [archivos o ligas que no tenemos]]
+    public function proximos(): array
+    {
+        $europeas = Competition::whereNotNull('csv_code')->where('csv_code', 'not like', 'new/%')->get()->keyBy('csv_code');
+        // En los archivos "new/" hay una liga por país
+        $nuevas = Competition::where('csv_code', 'like', 'new/%')->get()->keyBy('country');
+        $filas = [];
+
+        foreach ($this->leer($this->descargar(self::BASE.'/fixtures.csv'), ['Div', 'Date', 'HomeTeam', 'AwayTeam']) as $f) {
+            $filas[] = [$europeas[$f['Div']] ?? null, $f, $f['Div']];
+        }
+
+        foreach ($this->leer($this->descargar(self::BASE.'/new_league_fixtures.csv'), ['Country', 'League', 'Date', 'Home', 'Away']) as $f) {
+            $filas[] = [$nuevas[$f['Country']] ?? null, $f + ['HomeTeam' => $f['Home'], 'AwayTeam' => $f['Away']], "{$f['Country']} {$f['League']}"];
+        }
+
+        return DB::transaction(function () use ($filas) {
+            $guardados = $faltan = [];
+
+            foreach ($filas as [$liga, $fila, $nombre]) {
+                if (blank($fila['HomeTeam']) || blank($fila['AwayTeam'])) {
+                    continue;
+                }
+
+                if (! $liga || ! $this->guardarProximo($liga, $fila)) {
+                    $faltan[$nombre] = true;
+
+                    continue;
+                }
+
+                $clave = "{$liga->name} ({$liga->country})";
+                $guardados[$clave] = ($guardados[$clave] ?? 0) + 1;
+            }
+
+            return [$guardados, array_keys($faltan)];
+        });
+    }
+
+    // false si no hay temporada para esa fecha
+    private function guardarProximo(Competition $liga, array $fila): bool
+    {
+        $fecha = $this->fecha($fila);
+        $temporada = $this->temporadaDe($liga, $fecha);
+
+        if (! $temporada) {
+            return false;
+        }
+
+        $local = $this->equipo($liga, $fila['HomeTeam']);
+        $visita = $this->equipo($liga, $fila['AwayTeam']);
+        $partido = $this->existente($temporada, $local, $visita, $fecha);
+
+        // Ya jugado: el resultado manda
+        if ($partido && in_array($partido->status, Fixture::TERMINADO, true)) {
+            return true;
+        }
+
+        $partido ??= new Fixture(['season_id' => $temporada->id, 'home_team_id' => $local->id, 'away_team_id' => $visita->id]);
+        $partido->fill(['kickoff_at' => $fecha, 'status' => 'NS']);
+
+        if (($fila['Referee'] ?? '') !== '') {
+            $partido->referee = $fila['Referee'];
+        }
+
+        $partido->save();
+        $this->guardarCuotas($partido, $fila);
+
+        return true;
+    }
+
+    // La temporada que incluye la fecha. Si las fechas de la API se quedaron cortas, la última que empezó,
+    // con margen para playoffs. Nunca una temporada que aún no está cargada.
+    private function temporadaDe(Competition $liga, Carbon $fecha): ?Season
+    {
+        $dia = $fecha->toDateString();
+
+        return $liga->seasons()->whereDate('starts_on', '<=', $dia)->whereDate('ends_on', '>=', $dia)->orderByDesc('year')->first()
+            ?? $liga->seasons()->whereDate('starts_on', '<=', $dia)
+                ->whereDate('ends_on', '>=', $fecha->copy()->subDays(self::MARGEN_DE_TEMPORADA)->toDateString())
+                ->orderByDesc('year')->first()
+            ?? $liga->seasons()->where('current', true)->whereNull('starts_on')->orderByDesc('year')->first();
+    }
+
+    // Mismo cruce en la misma temporada: es el mismo partido si la fecha está cerca.
+    // Uno aún sin jugar se busca más lejos, por si se aplazó.
+    private function existente(Season $temporada, Team $local, Team $visita, Carbon $fecha): ?Fixture
+    {
+        $cruce = fn () => Fixture::where(['season_id' => $temporada->id, 'home_team_id' => $local->id, 'away_team_id' => $visita->id]);
+
+        return $cruce()->whereBetween('kickoff_at', [$fecha->copy()->subDays(3), $fecha->copy()->addDays(3)])->first()
+            ?? $cruce()->whereNotIn('status', Fixture::TERMINADO)
+                ->whereBetween('kickoff_at', [$fecha->copy()->subDays(self::DIAS_APLAZADO), $fecha->copy()->addDays(self::DIAS_APLAZADO)])
+                ->first();
     }
 
     private function guardarCuotas(Fixture $partido, array $fila): void

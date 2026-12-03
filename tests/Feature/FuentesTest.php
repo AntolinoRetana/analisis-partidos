@@ -9,7 +9,10 @@ use App\Models\Team;
 use App\Models\TeamAlias;
 use App\Models\User;
 use App\Services\Equipos\Equivalencias;
+use App\Services\FootballDataOrg\ClienteFootballDataOrg;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Sleep;
 
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -21,6 +24,7 @@ beforeEach(function () {
         'fuentes.pro_completar' => [2],
         'fuentes.football_data_org' => [2 => 'CL'],
         'fuentes.goleadores' => [2 => 'CL'],
+        'fuentes.calendario' => [],
     ]);
     Competition::create(['api_football_id' => 2, 'name' => 'Champions', 'country' => 'World', 'type' => 'copa'])
         ->seasons()->create(['year' => 2026, 'current' => true]);
@@ -146,4 +150,50 @@ it('al corregir un nombre une el partido que estaba repetido por fuente', functi
     expect($partido->fdo_id)->toBe(900)
         ->and($partido->status)->toBe('FT')
         ->and($partido->stats()->where('team_id', $bueno->id)->value('corners'))->toBe(7);
+});
+
+it('guarda el calendario de una liga con CSV solo con equipos ya emparejados', function () {
+    config(['fuentes.football_data_org' => [], 'fuentes.goleadores' => [], 'fuentes.calendario' => [140 => 'PD']]);
+    $liga = Competition::create(['api_football_id' => 140, 'name' => 'La Liga', 'country' => 'Spain', 'type' => 'liga', 'csv_code' => 'SP1']);
+    $temporada = $liga->seasons()->create(['year' => 2026, 'current' => true]);
+    $betis = Team::create(['name' => 'Betis', 'csv_name' => 'Betis', 'country' => 'Spain']);
+    $getafe = Team::create(['name' => 'Getafe', 'csv_name' => 'Getafe', 'country' => 'Spain']);
+    // El partido ya jugado llegó antes desde el CSV
+    Fixture::create(['season_id' => $temporada->id, 'home_team_id' => $betis->id, 'away_team_id' => $getafe->id,
+        'kickoff_at' => '2026-08-21 19:00', 'status' => 'FT', 'home_goals' => 2, 'away_goals' => 1]);
+
+    $equipo = fn (int $id, string $n) => ['id' => $id, 'name' => $n, 'shortName' => $n];
+    $partido = fn (int $id, string $fecha, string $estado, array $local, array $visita, ?array $final = null) => [
+        'id' => $id, 'utcDate' => $fecha, 'status' => $estado, 'matchday' => 2, 'homeTeam' => $local, 'awayTeam' => $visita,
+        'score' => ['duration' => 'REGULAR', 'fullTime' => $final ?? ['home' => null, 'away' => null]],
+    ];
+    Http::fake(['api.football-data.org/v4/competitions/PD/matches' => Http::response(['matches' => [
+        $partido(1, '2026-08-21T19:00:00Z', 'FINISHED', $equipo(90, 'Real Betis Balompié'), $equipo(91, 'Getafe CF'), ['home' => 2, 'away' => 1]),
+        $partido(2, '2026-12-12T20:00:00Z', 'TIMED', $equipo(91, 'Getafe CF'), $equipo(90, 'Real Betis Balompié')),
+        // Sin su nombre del CSV: no se guarda, para no crear un partido repetido
+        $partido(3, '2026-12-13T20:00:00Z', 'TIMED', $equipo(92, 'Club Desconocido FC'), $equipo(90, 'Real Betis Balompié')),
+    ]])]);
+
+    $this->artisan('datos:actualizar')
+        ->expectsOutputToContain('Club Desconocido FC')
+        ->assertSuccessful();
+
+    expect(Fixture::count())->toBe(2)
+        ->and(Fixture::where('status', 'FT')->sole()->fdo_id)->toBe(1)
+        ->and(Fixture::where('status', 'NS')->sole()->round)->toBe('Jornada 2');
+});
+
+it('espera su turno si se llenan las consultas del minuto', function () {
+    Sleep::fake();
+    // Al "dormir" pasa el minuto
+    Sleep::whenFakingSleep(fn () => $this->travel(61)->seconds());
+    fdoFalso();
+
+    foreach (range(1, 10) as $i) {
+        RateLimiter::hit('football-data-org', 60);
+    }
+
+    app(ClienteFootballDataOrg::class)->get('competitions/CL/matches');
+
+    Sleep::assertSleptTimes(1);
 });

@@ -44,7 +44,7 @@ return [
     'minimo_partidos' => 5,
 
     // Modelo cruzado (copas y partidos entre ligas): php artisan modelo:calibrar-cruzado
-    // Calibrado el 2026-12-03 con las copas 2022/23 y 2023/24 (649 partidos pronosticados de 2023/24).
+    // Calibrado el 2026-12-03 con las copas 2022/23 y 2023/24 (651 partidos pronosticados de 2023/24).
     // Los factores de liga y competición se ajustan solo con partidos anteriores a 'examenes_desde' y quedan fijos.
     'cruzado' => [
         // Partidos imaginarios contra otras ligas que acercan cada liga a la fuerza media
