@@ -79,8 +79,13 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 - xG: se calcula y se muestra como segunda lectura, sin entrar en la probabilidad oficial hasta validarlo con 2026/27.
 
 ### Otros mercados
-- Córners con binomial negativa: en 2022/23 y 2023/24 su variación es 1.45 (LaLiga) y 1.57 (Premier) veces la media,
-  mientras que los goles están en 0.96 y 1.02 (Poisson les queda bien). Revisar lo mismo con tarjetas y remates.
+- Córners, tarjetas, remates y remates a puerta usan el mismo modelo de fuerza que los goles (cuánto genera y concede
+  cada equipo, localía por liga), con sus propios parámetros (`config/modelo.php`, calibrados con 2022/23 y 2023/24).
+- Distribución: córners, remates y remates a puerta con binomial negativa (necesitan más variación que Poisson);
+  tarjetas (amarillas + rojas) con Poisson, porque la calibración no pidió variación extra.
+- Árbitro: multiplica las tarjetas esperadas según su historial, acercado a la media con 80 partidos imaginarios.
+  En la Premier mejoró muy poco (18.81 % contra 18.79 % sin árbitro). Revisar en la Fase 4.
+- El total de un partido supone que los dos equipos son independientes.
 - Córners, tarjetas (por equipo y totales, con datos del árbitro cuando esté designado), remates y remates a puerta.
 - Mercados por equipo: equipo marca, goles de un equipo, tarjeta para cada equipo, gana un equipo concreto.
 
@@ -261,8 +266,9 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
   alineaciones de las ligas (LaLiga, Premier, etc.).
 - Al activar Pro, revisar la pantalla de nombres de equipos. Si un nombre quedó sin emparejar, un partido puede
   salir repetido (uno por fuente) y corregir el nombre no borra la copia.
-- Los CSV de LaLiga no traen el árbitro (los de Premier sí). Para el mercado de tarjetas de LaLiga habrá que
-  sacarlo de la API.
+- Los CSV de LaLiga no traen el árbitro (los de Premier sí): en LaLiga no hay historial de árbitros. Saldrá del
+  ingreso manual (botón en el reporte, paso 11) o de la API. Al ingresarlo a mano, elegirlo de una lista para que
+  el nombre coincida con el historial (en los CSV de Premier se escribe "M Oliver").
 
 - Mercado de doble oportunidad (1X, X2, 12).
 - Mercado de goleador del partido: goles esperados del equipo × % de goles del equipo que hace el jugador, con

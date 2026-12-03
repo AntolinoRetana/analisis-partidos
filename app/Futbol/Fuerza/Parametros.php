@@ -19,9 +19,16 @@ final readonly class Parametros
         }
     }
 
-    public static function desdeConfig(): self
+    // $dato: 'goles' o un conteo ('corners', 'tarjetas'...), que usa sus propios valores
+    public static function desdeConfig(string $dato = 'goles'): self
     {
         $p = config('modelo.parametros');
+
+        if ($dato !== 'goles') {
+            $c = config("modelo.conteos.{$dato}");
+            $p = ['vida_media' => $c['vida_media'], 'refuerzo' => 1.0, 'recientes' => $p['recientes'],
+                'acercar' => $c['acercar'], 'ascendido' => $c['ascendido'], 'rho' => 0.0];
+        }
 
         return new self($p['vida_media'], $p['refuerzo'], $p['recientes'], $p['acercar'], $p['ascendido'], $p['rho']);
     }

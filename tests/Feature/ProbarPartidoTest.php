@@ -5,6 +5,7 @@ use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Team;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Artisan;
 
 beforeEach(function () {
     $this->liga = Competition::create(['name' => 'Liga', 'country' => 'Spain', 'type' => 'liga', 'active' => true]);
@@ -12,7 +13,7 @@ beforeEach(function () {
 });
 
 // Liga a ida y vuelta, con o sin xG
-function temporadaDePrueba($test, int $anio, bool $conXg): void
+function temporadaDePrueba($test, int $anio, bool $conXg, bool $conEstadisticas = true): void
 {
     $temporada = $test->liga->seasons()->create(['year' => $anio]);
     $dia = 0;
@@ -25,8 +26,11 @@ function temporadaDePrueba($test, int $anio, bool $conXg): void
                     'kickoff_at' => Carbon::parse("{$anio}-09-01")->addDays(7 * $dia++), 'status' => 'FT',
                     'home_goals' => 2, 'away_goals' => 1,
                 ]);
-                $partido->stats()->create(['team_id' => $local->id, 'xg' => $conXg ? 1.8 : null]);
-                $partido->stats()->create(['team_id' => $visita->id, 'xg' => $conXg ? 0.9 : null]);
+                $extra = fn (int $c) => $conEstadisticas
+                    ? ['corners' => $c, 'shots' => 3 * $c, 'shots_on_target' => $c, 'yellow_cards' => 2, 'red_cards' => 0] : [];
+                $partido->stats()->create(['team_id' => $local->id, 'xg' => $conXg ? 1.8 : null, ...$extra(6)]);
+                $partido->stats()->create(['team_id' => $visita->id, 'xg' => $conXg ? 0.9 : null, ...$extra(4)]);
+                $partido->update(['referee' => 'A Arbitro']);
             }
         }
     }
@@ -58,5 +62,37 @@ it('avisa cuando hay pocos partidos con xG', function () {
 
     $this->artisan('modelo:partido', ['local' => 'Uno', 'visita' => 'Dos', '--fecha' => '2027-06-01'])
         ->expectsOutputToContain('Pocos partidos con xG')
+        ->assertSuccessful();
+});
+
+it('lee córners, tarjetas (amarillas + rojas) y árbitro', function () {
+    temporadaDePrueba($this, 2026, false);
+
+    $x = app(HistorialDeLiga::class)->partidos($this->liga, now()->addYears(5))[0];
+
+    expect($x->valor('corners'))->toBe([6, 4])
+        ->and($x->valor('tarjetas'))->toBe([2, 2])
+        ->and($x->valor('remates'))->toBe([18, 12])
+        ->and($x->arbitro)->toBe('A Arbitro');
+});
+
+it('muestra córners, tarjetas y remates, con el árbitro', function () {
+    temporadaDePrueba($this, 2025, false);
+    temporadaDePrueba($this, 2026, false);
+
+    // Se revisa la salida entera: varios textos están en la misma fila de la tabla
+    expect(Artisan::call('modelo:partido', ['local' => 'Uno', 'visita' => 'Dos', '--fecha' => '2027-02-01', '--arbitro' => 'a arbitro']))->toBe(0);
+
+    expect(Artisan::output())->toContain('Córners')
+        ->toContain('6.0 - 4.0 (total 10.0)')
+        ->toContain('árbitro ×1.00 (24 partidos)')
+        ->toContain('tarjeta para cada uno');
+});
+
+it('dice "sin datos" en una liga sin estadísticas', function () {
+    temporadaDePrueba($this, 2026, false, conEstadisticas: false);
+
+    $this->artisan('modelo:partido', ['local' => 'Uno', 'visita' => 'Dos', '--fecha' => '2027-06-01'])
+        ->expectsOutputToContain('sin datos')
         ->assertSuccessful();
 });

@@ -2,6 +2,7 @@
 
 namespace App\Futbol\Fuerza;
 
+use App\Futbol\Conteos\BinomialNegativa;
 use InvalidArgumentException;
 
 // Prueba unos parámetros simulando el día a día: cada partido se pronostica solo con los anteriores
@@ -12,8 +13,9 @@ final class Calibrador
     public function __construct(private readonly AjusteDeFuerzas $ajuste) {}
 
     // $ligas: [nombre => PartidoJugado[] ordenados por fecha, todos anteriores a los exámenes]
-    // Devuelve, por liga, los pronósticos: [[goles esperados local, visita, goles reales local, visita], ...]
-    public function pronosticar(array $ligas, Parametros $p, array $estudio): array
+    // Devuelve, por liga, los pronósticos: [[esperado local, visita, real local, visita, PartidoJugado], ...]
+    // $dato: 'goles' o un conteo ('corners', 'tarjetas'...). Solo se pronostican partidos que tienen el dato.
+    public function pronosticar(array $ligas, Parametros $p, array $estudio, string $dato = 'goles'): array
     {
         $this->revisarEstudio($estudio);
         $salida = [];
@@ -30,7 +32,7 @@ final class Calibrador
             $dias = [];
 
             foreach ($partidos as $x) {
-                if (in_array($x->temporada, $estudio, true)) {
+                if (in_array($x->temporada, $estudio, true) && $x->valor($dato) !== null) {
                     $dias[intdiv($x->fecha, self::DIA)][] = $x;
                 }
             }
@@ -44,11 +46,11 @@ final class Calibrador
                     array_keys($porTemporada[$temporada] ?? []),
                     array_keys($porTemporada[$temporada - 1] ?? []),
                 );
-                $fuerzas = $this->ajuste->ajustar($partidos, $dia * self::DIA, $p, $ascendidos, $fuerzas);
+                $fuerzas = $this->ajuste->ajustar($partidos, $dia * self::DIA, $p, $ascendidos, $fuerzas, $dato);
 
                 foreach ($delDia as $x) {
                     [$l, $v] = $fuerzas->golesEsperados($x->local, $x->visita);
-                    $salida[$nombre][] = [$l, $v, $x->golesLocal, $x->golesVisita];
+                    $salida[$nombre][] = [$l, $v, ...$x->valor($dato), $x];
                 }
             }
         }
@@ -67,11 +69,30 @@ final class Calibrador
             $n = 0;
 
             foreach ($pronosticos as [$l, $v, $gl, $gv]) {
-                $suma += self::logProbabilidad($l, $v, $gl, $gv, $rho);
+                $suma += self::logProbabilidad($l, $v, (int) $gl, (int) $gv, $rho);
                 $n++;
             }
 
             $resultado[(string) $rho] = $n ? $suma / $n : NAN;
+        }
+
+        return $resultado;
+    }
+
+    // Igual que puntajes, para conteos: cada equipo por separado, con binomial negativa
+    public static function puntajesDeConteo(array $pronosticos, array $dispersiones): array
+    {
+        $resultado = [];
+
+        foreach ($dispersiones as $d) {
+            $suma = 0.0;
+
+            foreach ($pronosticos as $x) {
+                $suma += BinomialNegativa::logProbabilidad($x[0], $d, (int) $x[2])
+                    + BinomialNegativa::logProbabilidad($x[1], $d, (int) $x[3]);
+            }
+
+            $resultado[$d === null ? 'poisson' : (string) $d] = $pronosticos ? $suma / (2 * count($pronosticos)) : NAN;
         }
 
         return $resultado;

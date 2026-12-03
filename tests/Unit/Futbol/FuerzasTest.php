@@ -147,7 +147,7 @@ it('con xG usa los goles esperados en vez de los goles', function () {
     }
 
     $goles = fuerzas($partidos, parametros());
-    $xg = (new AjusteDeFuerzas)->ajustar($partidos, 1000 * DIA, parametros(), conXg: true);
+    $xg = (new AjusteDeFuerzas)->ajustar($partidos, 1000 * DIA, parametros(), dato: 'xg');
 
     expect($goles->golesEsperados(1, 2)[0])->toEqualWithDelta(1.0, 0.01)
         ->and($xg->golesEsperados(1, 2)[0])->toEqualWithDelta(2.0, 0.01)
@@ -163,7 +163,7 @@ it('el xG no cambia la lectura oficial y solo usa partidos que lo tienen', funct
 
     $oficialSin = fuerzas($sinXg, parametros());
     $oficialCon = fuerzas(array_slice($conXg, 0, -1), parametros());
-    $lecturaXg = (new AjusteDeFuerzas)->ajustar($conXg, 1000 * DIA, parametros(), conXg: true);
+    $lecturaXg = (new AjusteDeFuerzas)->ajustar($conXg, 1000 * DIA, parametros(), dato: 'xg');
 
     expect($oficialCon->ataque(2))->toBe($oficialSin->ataque(2))
         ->and($lecturaXg->partidos[2])->toBe(10);

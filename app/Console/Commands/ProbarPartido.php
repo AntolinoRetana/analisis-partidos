@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Futbol\Conteos\FactorDeArbitro;
+use App\Futbol\Conteos\MercadosDeConteo;
 use App\Futbol\Fuerza\AjusteDeFuerzas;
 use App\Futbol\Fuerza\HistorialDeLiga;
 use App\Futbol\Fuerza\Parametros;
@@ -16,7 +18,7 @@ use Illuminate\Support\Carbon;
 
 class ProbarPartido extends Command
 {
-    protected $signature = 'modelo:partido {local} {visita} {--fecha= : Fecha del partido (AAAA-MM-DD); por defecto, hoy}';
+    protected $signature = 'modelo:partido {local} {visita} {--fecha= : Fecha del partido (AAAA-MM-DD); por defecto, hoy} {--arbitro= : Nombre del árbitro, como en los datos (por ejemplo "M Oliver")}';
 
     protected $description = 'Calcula un partido de liga con los datos anteriores a la fecha (no gasta consultas)';
 
@@ -70,6 +72,7 @@ class ProbarPartido extends Command
         ]);
 
         $this->segundaLectura($ajuste, $partidos, $fecha->getTimestamp(), $p, $ascendidos, $local, $visita, $m);
+        $this->conteos($ajuste, $partidos, $fecha->getTimestamp(), $ascendidos, $local, $visita);
 
         foreach ([$local, $visita] as $equipo) {
             $this->line("Últimos 5 de {$equipo->name}:");
@@ -102,7 +105,7 @@ class ProbarPartido extends Command
             return;
         }
 
-        $fuerzas = $ajuste->ajustar($partidos, $corte, $p, $ascendidos, conXg: true);
+        $fuerzas = $ajuste->ajustar($partidos, $corte, $p, $ascendidos, dato: 'xg');
         [$gl, $gv] = $fuerzas->golesEsperados($local->id, $visita->id);
         $xg = new MercadosDeGoles(new MatrizDeMarcadores($gl, $gv, $p->rho));
         $pct = fn (float $x) => sprintf('%.1f%%', $x * 100);
@@ -132,6 +135,58 @@ class ProbarPartido extends Command
 
             return [$t->name, $n, sprintf('%.2f / %.2f', $gf / $n, $xf / $n), sprintf('%.2f / %.2f', $gc / $n, $xc / $n)];
         }, [$local, $visita]));
+    }
+
+    private const NOMBRES = ['corners' => 'Córners', 'tarjetas' => 'Tarjetas', 'remates' => 'Remates', 'remates_a_puerta' => 'Remates a puerta'];
+
+    // Córners, tarjetas y remates
+    private function conteos(AjusteDeFuerzas $ajuste, array $partidos, int $corte, array $ascendidos, Team $local, Team $visita): void
+    {
+        $pct = fn (float $x) => sprintf('%.1f%%', $x * 100);
+        // Solo cuentan los partidos del último año: así una liga que dejó de tener datos sale "sin datos"
+        $recientes = array_filter($partidos, fn (PartidoJugado $x) => $x->fecha >= $corte - 365 * 86400);
+        $arbitro = $this->option('arbitro');
+        $filas = [];
+
+        foreach (self::NOMBRES as $dato => $nombre) {
+            $cuantos = fn (Team $t) => count(array_filter($recientes,
+                fn ($x) => in_array($t->id, [$x->local, $x->visita], true) && $x->valor($dato) !== null));
+
+            if (min($cuantos($local), $cuantos($visita)) < config('modelo.minimo_partidos')) {
+                $filas[] = [$nombre, 'sin datos', '', '', ''];
+
+                continue;
+            }
+
+            $c = config("modelo.conteos.{$dato}");
+            $fuerzas = $ajuste->ajustar($partidos, $corte, Parametros::desdeConfig($dato), $ascendidos, dato: $dato);
+            [$ml, $mv] = $fuerzas->golesEsperados($local->id, $visita->id);
+            $nota = '';
+
+            if ($dato === 'tarjetas' && $arbitro) {
+                $a = FactorDeArbitro::calcular($partidos, $arbitro, $corte, config('modelo.arbitro_acercar'));
+                [$ml, $mv] = [$ml * $a['factor'], $mv * $a['factor']];
+                $nota = $a['partidos'] > 0
+                    ? sprintf(' · árbitro ×%.2f (%d partidos)', $a['factor'], $a['partidos'])
+                    : ' · árbitro sin historial';
+            }
+
+            $m = new MercadosDeConteo($ml, $mv, $c['dispersion']);
+            $lineas = config("modelo.lineas.{$dato}");
+            $quien = $m->quienMas();
+            $filas[] = [
+                $nombre.$nota,
+                sprintf('%.1f - %.1f (total %.1f)', $ml, $mv, $ml + $mv),
+                collect($lineas['total'])->map(fn ($l) => "+{$l}: ".$pct($m->totalMasDe($l)))->join(' · '),
+                collect($lineas['equipo'])->map(fn ($l) => "+{$l}: ".$pct($m->localMasDe($l)).' / '.$pct($m->visitaMasDe($l)))->join(' · '),
+                $dato === 'tarjetas'
+                    ? 'tarjeta para cada uno: '.$pct($m->ambosAlMenosUno())
+                    : 'más el local / iguales / más la visita: '.implode(' / ', array_map($pct, $quien)),
+            ];
+        }
+
+        $this->newLine();
+        $this->table(['Mercado', 'Media local - visita', 'Total: más de', 'Por equipo: más de (local / visita)', 'Otros'], $filas);
     }
 
     private function equipo(string $nombre): ?Team

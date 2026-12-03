@@ -40,3 +40,7 @@ it('no deja calibrar con temporadas de examen', function () {
     expect(fn () => app(Calibrador::class)->pronosticar([], Parametros::desdeConfig(), [2024]))
         ->toThrow(InvalidArgumentException::class);
 });
+
+it('calibra un conteo y rechaza datos desconocidos', function () {
+    $this->artisan('modelo:calibrar', ['--dato' => 'inventado'])->assertFailed();
+});
