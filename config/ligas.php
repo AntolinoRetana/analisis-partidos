@@ -33,4 +33,17 @@ return [
         ['pais' => 'Argentina', 'nombre' => 'Copa Argentina'],
     ],
 
+    // Zonas de la tabla por id de API-Football. Son aproximadas: cambian por el coeficiente UEFA y por quién gana
+    // las copas. 'desempate': 'enfrentamientos' (LaLiga) o 'diferencia' (Premier).
+    'zonas' => [
+        140 => ['titulo' => 1, 'champions' => 4, 'europa' => 5, 'conference' => 6, 'descenso' => 3, 'desempate' => 'enfrentamientos'],
+        39 => ['titulo' => 1, 'champions' => 4, 'europa' => 5, 'conference' => 6, 'descenso' => 3, 'desempate' => 'diferencia'],
+    ],
+
+    // Puntos quitados por sanciones. Nombre del equipo como en los CSV.
+    'sanciones' => [
+        ['liga' => 39, 'temporada' => 2023, 'equipo' => 'Everton', 'puntos' => -8],
+        ['liga' => 39, 'temporada' => 2023, 'equipo' => "Nott'm Forest", 'puntos' => -4],
+    ],
+
 ];

@@ -44,6 +44,7 @@ docker compose exec app php artisan admin:crear CORREO
 | Pruebas | `docker compose exec app php artisan test` |
 | Plan y consumo de la API | `docker compose exec app php artisan api:estado` |
 | Calcular un partido de liga | `docker compose exec app php artisan modelo:partido "Real Madrid" Alaves --fecha=2026-11-28` |
+| Tabla de posiciones (también en una fecha pasada) | `docker compose exec app php artisan tabla:ver "La Liga" --temporada=2023 --fecha=2024-05-01` |
 | Recalibrar parámetros (solo temporadas de estudio, ~10 min) | `docker compose exec app php artisan modelo:calibrar` |
 | Pasar lo ya descargado a las tablas | `docker compose exec app php artisan datos:reaplicar` |
 | Corregir nombres de equipos | http://localhost:8080/admin/equipos |

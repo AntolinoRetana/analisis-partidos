@@ -249,8 +249,9 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 
 ### Pendientes para la Fase 2
 
-- Pasar las posiciones de la API a la tabla `standings` (los partidos ya se pasan a `fixtures`).
-  Las reglas de estadísticas de equipo y H2H dependen de que `fixtures` esté al día.
+- Las posiciones se calculan con nuestros resultados (`TablaDeLiga`, paso 4), no se guardan en `standings`.
+  Esa tabla queda para comparar con la API cuando haya plan Pro. Zonas y sanciones en `config/ligas.php`
+  (aproximadas: revisarlas cada temporada y al activar otra liga).
 - Los partidos de una fecha se piden una sola vez: los resultados y cambios de horario hay que actualizarlos
   por partido o ajustar esa regla.
 
