@@ -293,6 +293,11 @@ Decisiones:
 - Paso 2 hecho: `app/Futbol/Confianza`, columnas `confidence`, `signals` y `reasons` en `prediction_markets` (versión
   2.2). Competiciones con tope por tipo (amistosos, femeninas, asiáticas): `config/ligas.php`,
   'confianza_maxima_media' (vacío).
+- Paso 3 hecho: `php artisan confianza:control` (~6 min, solo 2022/23 y 2023/24, no cambia nada). Compara A
+  (probabilidad y topes), B (con señales, la actual) y C (señales solo con 2 o más en contra). Resultado del 2026-12-03:
+  a probabilidad parecida, lo que B baja falla igual en LaLiga + Premier (+0.2 ± 0.8 puntos) y apenas más en las ligas
+  de control (−1.3 ± 0.7); saber el nivel no mejora el Brier. Las opciones que B manda a Baja en LaLiga + Premier
+  pasaron el 71.4 %, más que sus Media (69.8 %). Pendiente: que el usuario decida la versión (la escala sigue en B).
 - Rachas en el reporte (paso 4): el filtro se aplica a todas las rachas de la muestra, antes de recortar a 8 (las
   guardadas en `details.rachas` aún no están filtradas). Solo las que superan en 15 puntos o más a la probabilidad del modelo para esa opción,
   ordenadas por esa diferencia. Sin probabilidad del modelo, se comparan con el promedio de su liga en las mismas
