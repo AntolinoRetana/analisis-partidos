@@ -91,7 +91,7 @@
 
             <p class="mt-2 text-xs text-gray-500">
                 Atacante de la tabla de goleadores: cuenta su parte de goles + asistencias (deja "Por su parte").
-                Defensa o portero, o atacante fuera de la tabla: elige el impacto. Medio o alto, o 15 % o más de G+A, es baja clave.
+                Defensa o portero, o atacante fuera de la tabla: elige el impacto. Medio o alto, o 15 % o más de G+A con al menos {{ config('modelo.bajas.clave_minimo_ga') }} G+A, es baja clave.
                 El pronóstico se recalcula al guardar.
             </p>
 

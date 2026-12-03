@@ -5,7 +5,7 @@ return [
 
     // Versión del modelo que se guarda con cada pronóstico. Subirla al cambiar el código del modelo.
     // (Un cambio en los parámetros de este archivo se nota solo: cambia la "huella".)
-    'version' => '2.4',
+    'version' => '2.5',
 
     // Datos que pueden faltarle a un pronóstico (se guardan los códigos)
     'faltan' => [
@@ -105,8 +105,10 @@ return [
         // Defensa o portero: multiplica los goles que recibe el equipo; varios se multiplican entre sí
         'impacto_defensa' => ['bajo' => 1.03, 'medio' => 1.07, 'alto' => 1.12],
         'tope_defensa' => 1.25,
-        // Baja clave (la confianza de todo el partido baja un nivel): parte de 15 % o más, o impacto medio o alto
+        // Baja clave (la confianza de todo el partido baja un nivel): parte de 15 % o más con al menos 5 goles +
+        // asistencias (en un equipo que marca poco, 3 goles ya son el 15 %), o impacto medio o alto
         'clave_parte' => 0.15,
+        'clave_minimo_ga' => 5,
         'clave_impacto' => ['medio', 'alto'],
     ],
 

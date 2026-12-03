@@ -16,7 +16,7 @@ final class AjustePorBajas
     }
 
     // $bajas: [['lado' => 'local'|'visita', 'nombre' => , 'puesto' => 'ataque'|'defensa', 'impacto' => ?string,
-    // 'parte' => ?float (goles + asistencias del jugador / del equipo)], ...]
+    // 'parte' => ?float (goles + asistencias del jugador / del equipo), 'ga' => ?int (goles + asistencias del jugador)], ...]
     // Devuelve ['local' => ['ataque' => factor, 'recibe' => factor], 'visita' => [...], 'clave' => [nombres],
     // 'jugadores' => cada baja con 'efecto' (cambio en su factor) y 'clave'].
     public function calcular(array $bajas): array
@@ -40,7 +40,7 @@ final class AjustePorBajas
                 $parte = $b['parte'] ?? 0.0;
                 $efecto = -$parte * (1 - $c['reemplazo']);
                 $baja[$b['lado']] -= $efecto;
-                $clave = $parte >= $c['clave_parte'] - 1e-9;
+                $clave = $parte >= $c['clave_parte'] - 1e-9 && ($b['ga'] ?? 0) >= $c['clave_minimo_ga'];
             }
 
             $jugadores[] = $b + ['efecto' => $efecto, 'clave' => $clave];

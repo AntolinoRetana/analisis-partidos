@@ -306,7 +306,8 @@ Decisiones:
 - Paso 6 hecho (versión 2.4, decisiones del usuario del 2026-12-03): `app/Futbol/Bajas`, tabla `absences`, valores en
   `config/modelo.php` ('bajas'). La parte del jugador sale de la tabla de goleadores (temporada del partido o, en copas,
   su liga más reciente). Un jugador fuera de la tabla (por ejemplo, un mediocampista con pocos goles) se marca por
-  impacto en el ataque: −3 % / −7 % / −12 % (medio o alto = baja clave). Varios defensas se multiplican, tope ×1.25.
+  impacto en el ataque: −3 % / −7 % / −12 % (medio o alto = baja clave). Por su parte, un atacante solo es clave con
+  15 % o más y al menos 5 goles + asistencias (`clave_minimo_ga`, versión 2.5): en el Celta, 3 goles ya son el 16.7 %. Varios defensas se multiplican, tope ×1.25.
   Una baja clave baja un nivel todas las opciones del partido (motivo `baja_clave`). Córners, tarjetas y remates no se
   ajustan. El jugador de baja sale del goleador y del doblete; los demás hacen una parte mayor de los goles que quedan.
   Cada opción que cambia guarda su probabilidad sin bajas (`prediction_markets.probability_base`).

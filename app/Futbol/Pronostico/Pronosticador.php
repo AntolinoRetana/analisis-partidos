@@ -388,7 +388,8 @@ final class Pronosticador
 
             $partes[$lado] ??= $this->partes->delEquipo($partido, $a->team_id);
             $bajas[] = ['lado' => $lado, 'nombre' => $a->player_name, 'puesto' => $a->position, 'impacto' => $a->impact,
-                'parte' => $partes[$lado][$a->player_name]['parte'] ?? null];
+                'parte' => $partes[$lado][$a->player_name]['parte'] ?? null,
+                'ga' => isset($partes[$lado][$a->player_name]) ? $partes[$lado][$a->player_name]['goles'] + $partes[$lado][$a->player_name]['asistencias'] : null];
             $ausentes[$lado][] = $a->player_name;
         }
 
