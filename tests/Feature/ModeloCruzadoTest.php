@@ -156,3 +156,31 @@ test('guarda el pronóstico de un partido de copa con el modelo cruzado', functi
         ->and($p->missing)->toContain('corners', 'tarjetas', 'remates', 'remates_a_puerta', 'liga_poco_fiable')
         ->and($p->details['visita']['factor_liga'])->toBeGreaterThan($p->details['local']['factor_liga']);
 });
+
+test('la caché de factores se renueva sola si cambian los datos del estudio', function () {
+    $estudio = app(FactoresDelEstudio::class);
+    $antes = $estudio->factores();
+    $llave = $estudio->llave();
+
+    // Un partido de los exámenes no cambia la llave
+    partidoDeCopa($this->temporadasCopa[2024], $this->equipos[1][0], $this->equipos[0][0], Carbon::parse('2024-10-02'), 9, 0);
+    expect($estudio->llave())->toBe($llave);
+
+    // Corregir un resultado del estudio sí: sin pedir recalcular, los factores cambian
+    $partido = Fixture::where('season_id', $this->temporadasCopa[2023]->id)->orderBy('kickoff_at')->first();
+    $partido->update(['home_goals' => 0, 'away_goals' => 4]);
+    $corregido = $estudio->factores();
+
+    expect($estudio->llave())->not->toBe($llave)
+        ->and($corregido->liga)->not->toEqual($antes->liga);
+
+    // Un partido nuevo antes de los exámenes (por ejemplo, una copa de América recién descargada) también
+    $llave = $estudio->llave();
+    partidoDeCopa($this->temporadasCopa[2023], $this->equipos[0][1], $this->equipos[1][1], Carbon::parse('2024-03-05'), 1, 1);
+    expect($estudio->llave())->not->toBe($llave);
+
+    // Y también un cambio en la lista de copas
+    $llave = $estudio->llave();
+    config(['ligas.copas_cruzado' => [...config('ligas.copas_cruzado'), ['pais' => 'World', 'nombre' => 'CONMEBOL Libertadores']]]);
+    expect($estudio->llave())->not->toBe($llave);
+});

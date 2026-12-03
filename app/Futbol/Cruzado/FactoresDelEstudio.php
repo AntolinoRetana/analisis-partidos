@@ -2,6 +2,8 @@
 
 namespace App\Futbol\Cruzado;
 
+use App\Models\Competition;
+use App\Models\Fixture;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -15,9 +17,8 @@ final class FactoresDelEstudio
     public function factores(bool $recalcular = false): FactoresCruzados
     {
         $p = ParametrosCruzados::desdeConfig();
-        $hasta = Carbon::parse(config('modelo.examenes_desde'), 'UTC');
-        // Cambiar un parámetro cambia la llave: se recalcula solo
-        $llave = 'modelo.cruzado.'.md5(json_encode([get_object_vars($p), $hasta->getTimestamp()]));
+        $hasta = self::hasta();
+        $llave = $this->llave();
 
         if ($recalcular) {
             Cache::forget($llave);
@@ -31,5 +32,41 @@ final class FactoresDelEstudio
         });
 
         return new FactoresCruzados(...$datos);
+    }
+
+    // Cambia si cambia un parámetro o los datos anteriores a los exámenes: así la caché se renueva sola
+    public function llave(): string
+    {
+        return 'modelo.cruzado.'.md5(json_encode([
+            get_object_vars(ParametrosCruzados::desdeConfig()),
+            self::hasta()->getTimestamp(),
+            // También usa la fuerza de cada equipo en su liga y la lista de copas
+            config('modelo.cruzado'),
+            config('modelo.parametros'),
+            config('ligas.copas_cruzado'),
+            $this->huellaDeDatos(),
+        ]));
+    }
+
+    // Resumen de los partidos (copas y ligas) anteriores a los exámenes y de las competiciones.
+    // Cambia si se agrega, borra o corrige un partido: la cantidad, la última modificación y unas sumas
+    // de equipos, goles y temporadas (por si una corrección no tocó la fecha de modificación).
+    public function huellaDeDatos(): array
+    {
+        $partidos = Fixture::query()->toBase()
+            ->where('kickoff_at', '<', self::hasta())
+            ->selectRaw('count(*) as partidos, max(updated_at) as modificado, sum(home_team_id) as locales,
+                sum(away_team_id) as visitantes, sum(coalesce(home_goals, 0)) as goles_local,
+                sum(coalesce(away_goals, 0)) as goles_visita, sum(season_id) as temporadas')
+            ->first();
+        $competiciones = Competition::query()->toBase()->selectRaw('count(*) as competiciones, max(updated_at) as modificado')->first();
+
+        // Mismo formato en cualquier base (unas devuelven números y otras texto)
+        return array_map('strval', [...(array) $partidos, 'competiciones' => $competiciones->competiciones, 'competiciones_modificado' => $competiciones->modificado]);
+    }
+
+    private static function hasta(): Carbon
+    {
+        return Carbon::parse(config('modelo.examenes_desde'), 'UTC');
     }
 }

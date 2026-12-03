@@ -100,6 +100,9 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 - En 2023/24 acertó el favorito 1X2 el 51.6 % (sin diferencia entre ligas: 45.0 %; promedio de cada copa: 44.9 %),
   recalibrado el 2026-12-03 tras corregir marcadores de prórroga de API-Football (versión 2.1).
 - Solo goles: córners, tarjetas y remates salen "sin datos". Equipos sin liga con datos (amateurs) no se calculan.
+- Los factores se guardan en caché. La llave lleva una huella de los partidos anteriores a `examenes_desde` y de la
+  configuración: si cambian (copas nuevas, resultados corregidos), se recalculan solos (~1 minuto) en el siguiente
+  pronóstico de copa.
 
 ### Pronósticos guardados
 - `pronosticos:generar` (cada día a las 6:30) guarda los partidos por jugar de los próximos 3 días: ligas activas con
@@ -284,6 +287,9 @@ Decisiones:
   recibe el equipo. La confianza baja un nivel solo si la baja es clave: atacante o mediocampista con 15 % o más de
   los goles + asistencias del equipo, o defensa o portero de impacto medio o alto.
 - Estadísticas por tamaño de fold: en la Fase 5.
+- Rachas en el reporte (paso 4): solo las que superan en 15 puntos o más a la probabilidad del modelo para esa opción,
+  ordenadas por esa diferencia. Sin probabilidad del modelo, se comparan con el promedio de su liga en las mismas
+  temporadas; si tampoco hay, no se muestran.
 
 Pasos:
 1. Detector de patrones (5/10/20 casa y fuera, H2H, rachas fuertes), solo con partidos anteriores.
