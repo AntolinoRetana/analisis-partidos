@@ -7,6 +7,7 @@ use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Season;
 use App\Models\Team;
+use App\Services\FootballDataOrg\ClienteFootballDataOrg;
 use Illuminate\Support\Facades\DB;
 
 // Vuelve a pasar a las tablas todo lo ya descargado, sin gastar consultas
@@ -50,14 +51,11 @@ class ReaplicarGuardados
             }
 
             foreach (config('fuentes.football_data_org') as $id => $codigo) {
-                foreach (['matches' => 'partidos', 'scorers' => 'goleadores'] as $recurso => $metodo) {
-                    $r = ApiResponse::where('key', "fdo:competitions/{$codigo}/{$recurso}")->first();
-                    $inicio = $r->payload['filters']['season'] ?? null;
+                $this->desdeFdo($id, "competitions/{$codigo}/matches", 'partidos');
+            }
 
-                    if ($r && $inicio && ($temporada = $this->temporada($id, (int) $inicio))) {
-                        $this->fdo->{$metodo}($temporada, $r->payload);
-                    }
-                }
+            foreach (config('fuentes.goleadores') as $id => $codigo) {
+                $this->desdeFdo($id, ClienteFootballDataOrg::rutaGoleadores($codigo), 'goleadores');
             }
 
             // Borrar equipos que quedaron sin nada tras una corrección
@@ -71,6 +69,16 @@ class ReaplicarGuardados
                 ->whereNotIn('id', DB::table('fixture_stats')->select('team_id'))
                 ->delete();
         });
+    }
+
+    private function desdeFdo(int $id, string $ruta, string $metodo): void
+    {
+        $r = ApiResponse::where('key', "fdo:{$ruta}")->first();
+        $inicio = $r?->payload['filters']['season'] ?? null;
+
+        if ($inicio && ($temporada = $this->temporada($id, (int) $inicio))) {
+            $this->fdo->{$metodo}($temporada, $r->payload);
+        }
     }
 
     private function guardadas(string $patron)

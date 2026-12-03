@@ -223,7 +223,7 @@ Estado al 2026-12-02. El plan gratis de API-Football solo permite las temporadas
 
 | Competición | Temporada actual con plan gratis | Solo con API-Football Pro |
 |---|---|---|
-| LaLiga, Premier | CSV: resultados, remates, córners, faltas, tarjetas, xG. Árbitro solo en Premier | Lesionados y alineaciones (falta programarlo) |
+| LaLiga, Premier | CSV: resultados, remates, córners, faltas, tarjetas, xG. Árbitro solo en Premier. Goleadores y asistencias de football-data.org | Lesionados y alineaciones (falta programarlo) |
 | Serie A, Bundesliga, Ligue 1 | CSV disponible, ligas aún sin activar | Lesionados y alineaciones (falta programarlo) |
 | Champions | football-data.org: resultados, goles y goleadores | Córners, faltas, tarjetas, remates, lesionados (automático) |
 | Europa League, Conference | Sin fuente | Partidos, córners, faltas, tarjetas, remates, lesionados (automático) |
@@ -271,8 +271,12 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
   el nombre coincida con el historial (en los CSV de Premier se escribe "M Oliver").
 
 - Mercado de doble oportunidad (1X, X2, 12).
-- Mercado de goleador del partido: goles esperados del equipo × % de goles del equipo que hace el jugador, con
-  Poisson. Con plan gratis, usar los goleadores de football-data.org y mostrar "si es titular".
+- Goleador (hecho en el paso 6): goles esperados del equipo × parte de los goles del equipo que hace el jugador
+  por partido jugado, con Poisson. Límites que hay que revisar:
+  - football-data.org da partidos jugados, no titularidades ni minutos: un suplente habitual sale con menos
+    probabilidad de la que tendría como titular. Se muestra "si juega como hasta ahora".
+  - Con pocos partidos jugados (mínimo 3) la parte puede salir inflada; no hay goleadores de temporadas pasadas
+    para calibrarlo. Revisarlo con el historial de aciertos de 2026/27 (o con datos de la API en plan Pro).
 - Modelo cruzado de competiciones (Champions, Europa, Conference y copas nacionales): usar los datos de liga de cada
   equipo (incluidas segundas divisiones), con un factor de fuerza por liga/división y otro por competición.
   Calcular los factores con los partidos 2022-2024 de API-Football (gasta consultas: avisar antes).
@@ -286,11 +290,14 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 ### Pendientes para la Fase 3
 
 - Cada pronóstico indica qué datos le faltaron y aplica la regla de calidad de datos.
+- Córners y tarjetas: confianza máxima "Media" por defecto, porque en la calibración el modelo apenas mejora a la
+  referencia (promedio de la liga). Solo pueden subir si los exámenes de la Fase 4 demuestran que aciertan.
+  Remates y remates a puerta siguen las reglas normales.
 - Ajuste por bajas:
   1. Botón por partido para marcar los jugadores que no juegan.
   2. Atacantes y mediocampistas: bajar el ataque del equipo según su porcentaje de goles + asistencias del equipo
      (goleadores de football-data.org), con un factor de reemplazo porque los suplentes también aportan.
-     Ojo: football-data.org da por defecto solo los 10 primeros goleadores; pedir la lista completa.
+     Ya se pide la lista completa (`limit=500`) con asistencias, para LaLiga, Premier, Champions y Brasil.
   3. Defensas y portero: impacto bajo, medio o alto, elegido por el usuario, que sube los goles que recibe el equipo.
   4. Recalcular todas las probabilidades y bajar la confianza un nivel.
   5. No hay datos históricos de lesionados: este ajuste no entra en la calibración. Se revisa con el historial de

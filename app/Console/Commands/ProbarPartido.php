@@ -11,7 +11,10 @@ use App\Futbol\Fuerza\PartidoJugado;
 use App\Futbol\Goles\MatrizDeMarcadores;
 use App\Futbol\Goles\MercadosDeGoles;
 use App\Models\Competition;
+use App\Futbol\Goles\Goleadores;
 use App\Models\Fixture;
+use App\Models\Scorer;
+use App\Models\Season;
 use App\Models\Team;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
@@ -73,6 +76,7 @@ class ProbarPartido extends Command
 
         $this->segundaLectura($ajuste, $partidos, $fecha->getTimestamp(), $p, $ascendidos, $local, $visita, $m);
         $this->conteos($ajuste, $partidos, $fecha->getTimestamp(), $ascendidos, $local, $visita);
+        $this->goleadores($ultimo->season, array_filter($partidos, fn (PartidoJugado $x) => $x->temporada === $anio), [$local->id => $gl, $visita->id => $gv], [$local, $visita]);
 
         foreach ([$local, $visita] as $equipo) {
             $this->line("Últimos 5 de {$equipo->name}:");
@@ -187,6 +191,38 @@ class ProbarPartido extends Command
 
         $this->newLine();
         $this->table(['Mercado', 'Media local - visita', 'Total: más de', 'Por equipo: más de (local / visita)', 'Otros'], $filas);
+    }
+
+    // Goleador: reparte los goles esperados del equipo entre sus jugadores
+    private function goleadores(Season $temporada, array $partidos, array $esperados, array $equipos): void
+    {
+        $pct = fn (float $x) => sprintf('%.1f%%', $x * 100);
+        $c = config('modelo.goleador');
+        $filas = [];
+
+        foreach ($equipos as $t) {
+            $suyos = array_filter($partidos, fn (PartidoJugado $x) => in_array($t->id, [$x->local, $x->visita], true));
+            $goles = array_sum(array_map(fn ($x) => $x->local === $t->id ? $x->golesLocal : $x->golesVisita, $suyos));
+            $jugadores = Scorer::where(['season_id' => $temporada->id, 'team_id' => $t->id])->get()
+                ->map(fn (Scorer $s) => ['nombre' => $s->player_name, 'goles' => $s->goals, 'partidos' => $s->played ?? 0, 'penaltis' => $s->penalties ?? 0])
+                ->all();
+            $lista = $suyos ? Goleadores::calcular($esperados[$t->id], $goles / count($suyos), $jugadores, $c['minimo_partidos']) : [];
+
+            if (! $lista) {
+                $filas[] = [$t->name, 'sin datos de goleadores', '', '', '', ''];
+
+                continue;
+            }
+
+            foreach (array_slice($lista, 0, $c['mostrar']) as $j) {
+                $filas[] = [$t->name, $j['nombre'], $j['goles'].($j['penaltis'] ? " ({$j['penaltis']} pen.)" : '').' en '.$j['partidos'],
+                    $pct($j['parte']), $pct($j['marca']), $pct($j['dos_o_mas'])];
+            }
+        }
+
+        $this->newLine();
+        $this->info('Goleador (si juega como hasta ahora en la temporada)');
+        $this->table(['Equipo', 'Jugador', 'Goles en PJ', 'Parte de los goles del equipo', 'Marca', '2 o más'], $filas);
     }
 
     private function equipo(string $nombre): ?Team

@@ -20,6 +20,7 @@ beforeEach(function () {
         'services.football_data_org.key' => 'otra-clave',
         'fuentes.pro_completar' => [2],
         'fuentes.football_data_org' => [2 => 'CL'],
+        'fuentes.goleadores' => [2 => 'CL'],
     ]);
     Competition::create(['api_football_id' => 2, 'name' => 'Champions', 'country' => 'World', 'type' => 'copa'])
         ->seasons()->create(['year' => 2026, 'current' => true]);
@@ -36,8 +37,8 @@ function fdoFalso(): void
                 'regularTime' => ['home' => 1, 'away' => 1], 'halfTime' => ['home' => 0, 'away' => 1]],
             'odds' => ['homeWin' => 1.5],
         ]]]),
-        'api.football-data.org/v4/competitions/CL/scorers' => Http::response(['filters' => ['season' => '2026'], 'scorers' => [
-            ['player' => ['id' => 7, 'name' => 'Delantero'], 'team' => $equipo(2, 'Equipo Nuevo'), 'goals' => 4, 'playedMatches' => 5],
+        'api.football-data.org/v4/competitions/CL/scorers?limit=500' => Http::response(['filters' => ['season' => '2026'], 'scorers' => [
+            ['player' => ['id' => 7, 'name' => 'Delantero'], 'team' => $equipo(2, 'Equipo Nuevo'), 'goals' => 4, 'assists' => null, 'playedMatches' => 5],
         ]]),
     ]);
 }
@@ -52,7 +53,7 @@ it('con plan gratis usa solo football-data.org, a los 90 minutos y sin cuotas', 
     $partido = Fixture::sole();
     expect([$partido->home_goals, $partido->away_goals, $partido->status])->toBe([1, 1, 'PEN'])
         ->and($partido->homeTeam->name)->toBe('Ath Madrid')
-        ->and(Scorer::sole()->goals)->toBe(4)
+        ->and(Scorer::sole()->only(['goals', 'assists', 'played']))->toBe(['goals' => 4, 'assists' => 0, 'played' => 5])
         ->and(ApiResponse::all()->toJson())->not->toContain('homeWin');
     // Dos recursos, una sola vez al día, y nada a API-Football
     Http::assertSentCount(2);
@@ -75,7 +76,7 @@ it('con plan pro completa estadísticas y lesionados sin tocar código', functio
             'player' => ['id' => 9, 'name' => 'Lesionado', 'type' => 'Missing Fixture', 'reason' => 'Injury'],
             'team' => $equipo(2), 'fixture' => ['id' => 55],
         ]]]),
-        '*/competitions/CL/scorers' => Http::response(['filters' => ['season' => '2026'], 'scorers' => []]),
+        '*/competitions/CL/scorers*' => Http::response(['filters' => ['season' => '2026'], 'scorers' => []]),
     ]);
 
     $this->artisan('datos:actualizar')->assertSuccessful();

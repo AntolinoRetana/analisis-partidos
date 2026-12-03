@@ -14,6 +14,12 @@ class ClienteFootballDataOrg
     // Límite del plan gratis
     private const POR_MINUTO = 10;
 
+    // Sin "limit" solo da los 10 primeros
+    public static function rutaGoleadores(string $codigo): string
+    {
+        return "competitions/{$codigo}/scorers?limit=500";
+    }
+
     // Devuelve la respuesta guardada si es de hoy
     public function get(string $ruta): array
     {

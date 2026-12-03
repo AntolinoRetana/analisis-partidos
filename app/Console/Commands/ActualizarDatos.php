@@ -41,14 +41,14 @@ class ActualizarDatos extends Command
         $guardar = app(SincronizadorFootballDataOrg::class);
 
         foreach (config('fuentes.football_data_org') as $id => $codigo) {
-            $this->intentar($id, function (Season $temporada) use ($cliente, $guardar, $codigo, $id, $cubiertas) {
-                if (! in_array($id, $cubiertas, true)) {
-                    $guardar->partidos($temporada, $cliente->get("competitions/{$codigo}/matches"));
-                }
+            if (! in_array($id, $cubiertas, true)) {
+                $this->intentar($id, fn (Season $temporada) => $guardar->partidos($temporada, $cliente->get("competitions/{$codigo}/matches")));
+            }
+        }
 
-                // Los goleadores salen de aquí con cualquier plan
-                $guardar->goleadores($temporada, $cliente->get("competitions/{$codigo}/scorers"));
-            });
+        // Los goleadores salen de aquí con cualquier plan
+        foreach (config('fuentes.goleadores') as $id => $codigo) {
+            $this->intentar($id, fn (Season $temporada) => $guardar->goleadores($temporada, $cliente->get(ClienteFootballDataOrg::rutaGoleadores($codigo))), 'goleadores');
         }
     }
 
@@ -77,7 +77,7 @@ class ActualizarDatos extends Command
         }
     }
 
-    private function intentar(int $id, callable $tarea): void
+    private function intentar(int $id, callable $tarea, string $que = 'actualizada'): void
     {
         $competicion = Competition::where('api_football_id', $id)->first();
         $temporada = $competicion?->seasons()->where('current', true)->orderByDesc('year')->first();
@@ -91,7 +91,7 @@ class ActualizarDatos extends Command
 
         try {
             $tarea($temporada);
-            $this->info("{$competicion->name} {$temporada->year}: actualizada.");
+            $this->info("{$competicion->name} {$temporada->year}: {$que}.");
         } catch (LimiteDeConsultasAlcanzado $e) {
             $this->warn("{$competicion->name}: {$e->getMessage()} Se completa en la próxima corrida.");
         } catch (RuntimeException $e) {

@@ -62,6 +62,8 @@ class SincronizadorFootballDataOrg
                 'player_id' => $x['player']['id'],
                 'player_name' => $x['player']['name'],
                 'goals' => $x['goals'] ?? 0,
+                // Sin asistencias la fuente manda null: son 0
+                'assists' => $x['assists'] ?? 0,
                 'penalties' => $x['penalties'] ?? null,
                 'played' => $x['playedMatches'] ?? null,
                 'fetched_at' => now(),

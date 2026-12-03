@@ -43,6 +43,9 @@ return [
     // Mínimo de partidos con el dato por equipo; con menos se muestra "sin datos"
     'minimo_partidos' => 5,
 
+    // Goleador: jugadores con al menos estos partidos jugados en la temporada (con menos, el promedio engaña)
+    'goleador' => ['minimo_partidos' => 3, 'mostrar' => 5],
+
     // Líneas que se muestran
     'lineas' => [
         'corners' => ['total' => [8.5, 9.5, 10.5, 11.5], 'equipo' => [3.5, 4.5, 5.5]],

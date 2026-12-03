@@ -3,6 +3,7 @@
 use App\Futbol\Fuerza\HistorialDeLiga;
 use App\Models\Competition;
 use App\Models\Fixture;
+use App\Models\Scorer;
 use App\Models\Team;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -95,4 +96,24 @@ it('dice "sin datos" en una liga sin estadísticas', function () {
     $this->artisan('modelo:partido', ['local' => 'Uno', 'visita' => 'Dos', '--fecha' => '2027-06-01'])
         ->expectsOutputToContain('sin datos')
         ->assertSuccessful();
+});
+
+it('muestra la probabilidad de cada goleador', function () {
+    temporadaDePrueba($this, 2025, false);
+    temporadaDePrueba($this, 2026, false);
+    $temporada = $this->liga->seasons()->where('year', 2026)->sole();
+    $uno = $this->equipos[0];
+    $dato = fn (string $n, int $id, int $g, int $pj) => ['season_id' => $temporada->id, 'team_id' => $uno->id, 'player_id' => $id,
+        'player_name' => $n, 'goals' => $g, 'played' => $pj, 'fetched_at' => now()];
+    Scorer::create($dato('Delantero', 1, 4, 6));
+    Scorer::create($dato('Suplente', 2, 1, 1));
+
+    Artisan::call('modelo:partido', ['local' => 'Uno', 'visita' => 'Dos', '--fecha' => '2027-06-01']);
+    $salida = Artisan::output();
+
+    // Uno marcó 9 en 6 partidos (1.5 por partido); el delantero 4 en 6: 44.4 % de los goles
+    expect($salida)->toContain('Goleador')
+        ->toContain('44.4%')
+        ->not->toContain('Suplente')
+        ->and(preg_match('/Dos +\| sin datos de goleadores/', $salida))->toBe(1);
 });

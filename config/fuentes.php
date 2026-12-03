@@ -9,4 +9,8 @@ return [
     // Con plan gratis, football-data.org cubre goles, resultados y goleadores: id => código
     'football_data_org' => [2 => 'CL', 71 => 'BSA'],
 
+    // Goleadores de football-data.org (lista completa, con asistencias): id => código.
+    // LaLiga y Premier: los partidos salen de los CSV, los goleadores de aquí.
+    'goleadores' => [2 => 'CL', 71 => 'BSA', 140 => 'PD', 39 => 'PL'],
+
 ];
