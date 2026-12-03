@@ -4,6 +4,10 @@ use App\Futbol\Patrones\HistorialDePatrones;
 use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Team;
+use App\Futbol\Patrones\MuestraDePatrones;
+use App\Futbol\Patrones\PartidoDelEquipo;
+use App\Models\Prediction;
+use App\Services\Presentacion\ConfianzaDelPartido;
 use App\Services\Presentacion\TextoDeRachas;
 use Illuminate\Support\Carbon;
 
@@ -61,4 +65,24 @@ it('escribe las rachas en español', function () {
         ->toBe('En 9 de los últimos 10 partidos de Liverpool fuera, su rival sacó más de 4.5 córners')
         ->and(TextoDeRachas::texto($racha('h2h', 'todos', 'tarjetas_rival_mas_1.5'), 'Chelsea', 'Liverpool'))
         ->toBe('Liverpool vio más de 1.5 tarjetas en 9 de los últimos 10 contra Chelsea');
+});
+
+it('el reporte muestra solo rachas de 10 partidos o más', function () {
+    // El local: ganó sus últimos 5 en casa (2-0), antes empató 7 (2-2). Marcó en los 12.
+    $local = array_merge(
+        array_map(fn ($i) => new PartidoDelEquipo(2_000_000 - $i, true, 2, 0), range(1, 5)),
+        array_map(fn ($i) => new PartidoDelEquipo(1_000_000 - $i, true, 2, 2), range(1, 7)),
+    );
+    $p = new Prediction(['details' => [
+        'patrones' => (new MuestraDePatrones($local, [], []))->aArreglo(),
+        'normal' => ['local' => ['gana' => 0.45, 'marca' => 0.7], 'visita' => []],
+    ]]);
+    $p->setRelation('markets', collect());
+
+    $textos = array_column((new ConfianzaDelPartido($p, 'Chelsea', 'Liverpool'))->rachas(), 'texto');
+
+    // "Ganó 5 de 5" queda fuera (pocos partidos); "marcó" en 10 o más sí sale
+    expect($textos)->not->toBeEmpty()
+        ->and(implode(' | ', $textos))->not->toContain('ganó')
+        ->and(implode(' | ', $textos))->toContain('marcó');
 });

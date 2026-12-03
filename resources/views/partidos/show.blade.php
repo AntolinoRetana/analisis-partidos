@@ -304,7 +304,7 @@
                             <li>{{ $r['texto'] }} <span class="text-xs text-gray-500 whitespace-nowrap">(+{{ $r['sobre'] }} sobre {{ $r['contra'] }})</span></li>
                         @endforeach
                     </ul>
-                    <p class="mt-2 text-xs text-gray-500">Solo las que pasaron 15 puntos o más por encima de lo que da el modelo (o de lo normal en la liga). No cambian el nivel.</p>
+                    <p class="mt-2 text-xs text-gray-500">Solo las de {{ config('presentacion.rachas.partidos_minimo') }} partidos o más que pasaron {{ (int) round(100 * config('presentacion.rachas.sobre_minimo')) }} puntos o más por encima de lo que da el modelo (o de lo normal en la liga). No cambian el nivel.</p>
                 </x-tarjeta>
             @endif
 

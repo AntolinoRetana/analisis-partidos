@@ -79,8 +79,8 @@ class ConfianzaDelPartido
         return $salida;
     }
 
-    // Rachas que pasan 15 puntos o más sobre lo esperado: la probabilidad del modelo de esa opción o, si no hay,
-    // lo normal en la liga. Sin ninguna de las dos, no se muestra. [['texto' => , 'sobre' => , 'contra' => ], ...]
+    // Rachas de 10 partidos o más que pasan 15 puntos o más sobre lo esperado: la probabilidad del modelo de esa
+    // opción o, si no hay, lo normal en la liga. Sin ninguna de las dos, no se muestra. [['texto' => , 'sobre' => , 'contra' => ], ...]
     public function rachas(): array
     {
         $detector = $this->detector();
@@ -104,7 +104,12 @@ class ConfianzaDelPartido
         $delModelo = fn (array $r) => $modelo[$r['sujeto'] === 'visita' ? 'visita' : 'local'][$r['evento']] ?? null;
         $config = config('presentacion.rachas');
 
-        $rachas = $detector->rachasSobre(function (array $r) use ($delModelo, $normal) {
+        $rachas = $detector->rachasSobre(function (array $r) use ($delModelo, $normal, $config) {
+            // Sin referencia (null) la racha no se muestra: así quedan fuera las de pocos partidos
+            if ($r['partidos'] < $config['partidos_minimo']) {
+                return null;
+            }
+
             return $delModelo($r) ?? self::normalDe($r, $normal);
         }, $config['sobre_minimo'], $config['mostrar']);
 

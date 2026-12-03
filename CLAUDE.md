@@ -316,7 +316,8 @@ Decisiones:
 - Paso 4 hecho: lista y reporte con niveles. El reporte muestra "Confianza por mercado" (cada opción con nivel,
   motivos y "sobre lo normal"), "Patrones (información)", "Rachas (información)" y el aviso de Sofascore.
 - Rachas en el reporte (paso 4): el filtro se aplica a todas las rachas de la muestra, antes de recortar a 8 (las
-  guardadas en `details.rachas` aún no están filtradas). Solo las que superan en 15 puntos o más a la probabilidad del modelo para esa opción,
+  guardadas en `details.rachas` aún no están filtradas). Solo las de 10 partidos o más (las de 5 son casi pura suerte;
+  `presentacion.rachas.partidos_minimo`) que superan en 15 puntos o más a la probabilidad del modelo para esa opción,
   ordenadas por esa diferencia. Sin probabilidad del modelo, se comparan con el promedio de su liga en las mismas
   temporadas; si tampoco hay, no se muestran.
 
@@ -467,6 +468,10 @@ uno, con las cuotas guardadas **solo como vara de medir**.
 - La cuota trae el margen de la casa: antes de medir el Brier, repartir las probabilidades (1 / cuota) para que sumen 1.
 - Solo hay cuotas de 1X2 y más/menos 2.5 (en las ligas `new/`, solo 1X2 y de cierre). Comparar solo los partidos que
   tienen las dos cosas.
+
+Equipos recién ascendidos: en vez del factor fijo de ascendido, probar su fuerza en la división de abajo multiplicada
+por el tipo de cambio entre ligas del modelo cruzado (por ejemplo, Coventry desde el Championship). Validarlo solo con
+2022/23 y 2023/24 y compararlo en los exámenes.
 
 Revisar si las probabilidades de goleador están infladas (por ejemplo, Raphinha 62 % contra el Celta el 2026-12-03
 parece alto). Posibles causas a mirar: los goles incluyen penaltis, "partidos jugados" no son minutos, el valor

@@ -9,7 +9,8 @@ return [
     // Nivel mínimo de la lista por defecto
     'nivel_por_defecto' => 'media_alta',
 
-    // Rachas del reporte: solo las que pasan este tanto o más sobre lo esperado (el modelo o lo normal)
-    'rachas' => ['sobre_minimo' => 0.15, 'mostrar' => 8],
+    // Rachas del reporte: solo las que pasan este tanto o más sobre lo esperado (el modelo o lo normal) y con al
+    // menos estos partidos (con 5 es casi pura suerte). La lista guardada en el pronóstico no se filtra.
+    'rachas' => ['sobre_minimo' => 0.15, 'partidos_minimo' => 10, 'mostrar' => 8],
 
 ];
