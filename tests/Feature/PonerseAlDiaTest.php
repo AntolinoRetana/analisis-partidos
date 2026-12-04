@@ -35,7 +35,7 @@ beforeEach(function () {
     };
 });
 
-const TODAS = ['csv:importar', 'datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar'];
+const TODAS = ['csv:importar', 'datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar'];
 
 it('corre en orden lo que falta y no lo repite en el mismo día', function () {
     // Miércoles 9 de diciembre, 10:00 en El Salvador
@@ -65,7 +65,7 @@ it('sin internet no marca como hecha la tarea y la reintenta la hora siguiente, 
     // Vuelve la red: llegan los datos y se rehacen los pronósticos y el historial con ellos
     $this->sinInternet = [];
     $this->travelTo('2026-12-09 16:00');
-    expect(($this->correr)())->toBe(['datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar'])
+    expect(($this->correr)())->toBe(['datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar'])
         ->and(DB::table('tareas_programadas')->where('tarea', 'datos:actualizar')->value('error'))->toBeNull()
         ->and(($this->correr)())->toBe([]);
 });
@@ -98,7 +98,7 @@ it('si csv:importar falla el martes, lo reintenta cada hora y al lograrlo rehace
 
     $this->sinInternet = [];
     $this->travelTo('2026-12-16 13:00');
-    expect(($this->correr)())->toBe(['csv:importar', 'pronosticos:generar', 'historial:marcar']);
+    expect(($this->correr)())->toBe(['csv:importar', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar']);
 });
 
 it('calcula el inicio del día y de la semana en hora de El Salvador', function () {

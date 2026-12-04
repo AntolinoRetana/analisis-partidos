@@ -18,7 +18,7 @@
                     <x-nav-link :href="route('historial')" :active="request()->routeIs('historial')">
                         Historial
                     </x-nav-link>
-                    <x-nav-link :href="route('apuestas.ajustes')" :active="request()->routeIs('apuestas.*')">
+                    <x-nav-link :href="route('apuestas.index')" :active="request()->routeIs('apuestas.*')">
                         Apuestas
                     </x-nav-link>
                     @if (Auth::user()->esAdmin())
@@ -84,7 +84,7 @@
             <x-responsive-nav-link :href="route('historial')" :active="request()->routeIs('historial')">
                 Historial
             </x-responsive-nav-link>
-            <x-responsive-nav-link :href="route('apuestas.ajustes')" :active="request()->routeIs('apuestas.*')">
+            <x-responsive-nav-link :href="route('apuestas.index')" :active="request()->routeIs('apuestas.*')">
                 Apuestas
             </x-responsive-nav-link>
             @if (Auth::user()->esAdmin())

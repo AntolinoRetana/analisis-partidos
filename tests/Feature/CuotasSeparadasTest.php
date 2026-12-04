@@ -96,7 +96,8 @@ it('solo una lista cerrada de clases toca las apuestas, y ninguna junta la cuota
 
     // Se agrega a propósito cada clase nueva de la Fase 5 que lea o guarde apuestas
     expect($tocan->map(fn ($archivo) => $archivo->getFilename())->sort()->values()->all())
-        ->toBe(['AjustesDeApuestas.php', 'AnotadorDeApuestas.php', 'ApuestasController.php', 'Bet.php', 'BetSelection.php', 'LimitesDePerdida.php', 'User.php']);
+        ->toBe(['AjustesDeApuestas.php', 'AnotadorDeApuestas.php', 'ApuestasController.php', 'Bet.php', 'BetSelection.php', 'LimitesDePerdida.php',
+            'LiquidadorDeApuestas.php', 'User.php']);
 
     // Nada de "valor" ni "ventaja" por la cuota: ninguna línea usa la cuota y la probabilidad juntas
     foreach ($tocan as $archivo) {

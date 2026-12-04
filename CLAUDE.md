@@ -56,7 +56,8 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 ### Tareas programadas: ponerse al día (2026-12-03)
 - La laptop no siempre está encendida: el scheduler corre `ponerse-al-dia` cada hora (y una vez al arrancar el
   contenedor `scheduler`, con `--al-arrancar`, que suelta el candado de una corrida cortada por un apagado). En orden: `csv:importar` (semanal, desde el martes 00:00), `datos:actualizar`,
-  `csv:proximos`, `pronosticos:generar` e `historial:marcar` (diarias, desde las 00:00), en hora de El Salvador.
+  `csv:proximos`, `pronosticos:generar`, `historial:marcar` y `apuestas:liquidar` (diarias, desde las 00:00), en hora
+  de El Salvador.
   Lista y dependencias en `config/tareas.php`; no toca el modelo ni la huella.
 - La tabla `tareas_programadas` guarda cuándo terminó bien cada tarea: lo hecho en su periodo no se repite. Si falla
   (sin internet, error de la fuente, excepción) no se marca, se anota el error y se reintenta la hora siguiente.
@@ -770,7 +771,15 @@ Pasos (commit por paso, push en los pasos 4 y 8):
    no a la fila del mercado, que se recrea al recalcular). `LimitesDePerdida`: unidades del periodo = lo perdido (las
    ganancias compensan, pero nunca baja de 0) + lo que está en juego, en las apuestas anotadas ese día o semana. Ya sirve
    para folds (partidos distintos, máximo de los ajustes en práctica, `fold_grande` en real).
-4. Liquidar (`apuestas:liquidar` en `ponerse-al-dia`, después de `historial:marcar`) y "Mis apuestas".
+4. Liquidar (`apuestas:liquidar` en `ponerse-al-dia`, después de `historial:marcar`) y "Mis apuestas". Hecho
+   (2026-12-04): `App\Apuestas\LiquidadorDeApuestas` lee el resultado que `historial:marcar` puso en el pronóstico copiado
+   (acierto → ganada, fallo → perdida, anulada → anulada). Ganada: monto × (producto de las cuotas de las ganadas − 1);
+   las anuladas cuentan con cuota 1. Un fold se pierde en cuanto pierde una selección. Las sin pronóstico y las "sin
+   datos" esperan que el usuario las marque (botones Ganó / Perdió / Anulada); marcar liquida al momento. Una apuesta
+   liquidada no se vuelve a tocar (correrlo dos veces no cambia nada). `/apuestas` ("Mis apuestas", menú Apuestas):
+   filtro práctica o real, totales (apostado, te pagaron, saldo; en real, también dentro y fuera del sistema),
+   pendientes arriba y liquidadas después, avisos de cada apuesta real. Una pendiente se puede borrar solo antes del
+   inicio de todos sus partidos.
 5. Armador de folds.
 6. Práctica automática (semanal, después de `csv:importar`).
 7. Estadísticas de práctica, real (registro) y automática; avance hacia `dinero_real`.
@@ -789,6 +798,16 @@ Decisiones tomadas solas, eligiendo la opción más segura, mientras el usuario 
    para la unidad real, los avisos y los límites en unidades).
 4. **Marcador exacto y doblete** no tienen nivel y no salen en la lista para anotar. En real se anotan como "sin
    pronóstico".
+5. **"Sin datos" del historial** (por ejemplo, córners de un partido sin CSV o goleador dudoso): la selección no se anula
+   sola; espera a que el usuario la marque, igual que las sin pronóstico (Bet365 sí sabe el resultado).
+6. **Fold perdido al primer fallo**, como Bet365, aunque falten selecciones. Las que faltan se completan después sin
+   cambiar la apuesta (sirven para las estadísticas por selección).
+7. **Borrar:** solo una apuesta pendiente con todos sus partidos por empezar. Las que tienen una selección sin pronóstico
+   no se borran (no hay hora de inicio). Después del inicio, nada se borra ni se edita.
+8. **Totales de "Mis apuestas":** apostado, "te pagaron" (incluye lo devuelto por las anuladas) y saldo cuentan solo las
+   liquidadas; lo pendiente sale aparte como "en juego".
+9. **`apuestas:liquidar` corre una vez al día** (como `historial:marcar`, del que depende): una apuesta ganada se ve
+   liquidada al día siguiente del partido. Marcar a mano liquida al momento.
 
 ## Fuentes de datos por competición
 

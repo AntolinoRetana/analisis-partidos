@@ -40,7 +40,7 @@ beforeEach(function () {
 });
 
 it('anota una sencilla de práctica con la foto del momento, que no cambia si se recalcula', function () {
-    ($this->anotar)([])->assertRedirect(route('partidos.show', $this->partido))->assertSessionHas('aviso', 'Apuesta de práctica anotada.');
+    ($this->anotar)([])->assertRedirect(route('apuestas.index', ['modo' => 'practica']))->assertSessionHas('aviso', 'Apuesta de práctica anotada.');
 
     $apuesta = Bet::de($this->yo)->sole();
     $s = $apuesta->selections->sole();

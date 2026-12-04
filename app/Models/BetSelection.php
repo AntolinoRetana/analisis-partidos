@@ -16,6 +16,7 @@ class BetSelection extends Model
             'probability' => 'float',
             'usual' => 'float',
             'odd' => 'float',
+            'manual' => 'boolean',
         ];
     }
 

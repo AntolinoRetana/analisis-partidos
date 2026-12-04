@@ -21,6 +21,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/historial', [HistorialController::class, 'index'])->name('historial');
     Route::get('/apuestas/ajustes', [AjustesDeApuestasController::class, 'edit'])->name('apuestas.ajustes');
     Route::put('/apuestas/ajustes', [AjustesDeApuestasController::class, 'update'])->name('apuestas.ajustes.update');
+    Route::get('/apuestas', [ApuestasController::class, 'index'])->name('apuestas.index');
+    Route::patch('/apuestas/selecciones/{seleccion}', [ApuestasController::class, 'marcar'])->name('apuestas.marcar')->whereNumber('seleccion');
+    Route::delete('/apuestas/{apuesta}', [ApuestasController::class, 'borrar'])->name('apuestas.borrar')->whereNumber('apuesta');
     Route::get('/partidos/{partido}/anotar', [ApuestasController::class, 'crear'])->name('apuestas.anotar')->whereNumber('partido');
     Route::post('/partidos/{partido}/anotar', [ApuestasController::class, 'guardar'])->name('apuestas.guardar')->whereNumber('partido');
     Route::get('/apuestas/real/nueva', [ApuestasController::class, 'crearManual'])->name('apuestas.manual');

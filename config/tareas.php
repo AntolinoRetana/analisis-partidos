@@ -19,6 +19,8 @@ return [
         'csv:proximos' => ['cada' => 'dia', 'depende' => []],
         'pronosticos:generar' => ['cada' => 'dia', 'depende' => ['csv:importar', 'datos:actualizar', 'csv:proximos']],
         'historial:marcar' => ['cada' => 'dia', 'depende' => ['csv:importar', 'datos:actualizar']],
+        // Fase 5: liquida las apuestas con lo que acaba de marcar el historial
+        'apuestas:liquidar' => ['cada' => 'dia', 'depende' => ['historial:marcar']],
     ],
 
 ];
