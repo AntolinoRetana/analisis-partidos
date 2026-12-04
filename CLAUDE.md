@@ -407,7 +407,22 @@ Pasos:
 0. Copas de América 2022-2024 (15 consultas autorizadas) y recalibrar el modelo cruzado. Hecho (versión 2.6).
 1. Congelar el modelo (versión y huella) y escribir las reglas en `config/examenes.php`. Hecho.
 2. Motor del examen (`examen:correr`): cada partido solo con datos anteriores, mismo código para estudio y exámenes,
-   tabla `examen_opciones` sin cuotas.
+   tabla `examen_opciones` sin cuotas. Hecho (2026-12-03):
+   - `app/Futbol/Examen/MotorDelExamen`: hace lo mismo que el `Pronosticador` (mismas piezas, topes, lo normal y
+     árbitro), pero carga cada liga una vez y arranca cada ajuste del día anterior (el `Pronosticador` tardaría ~8 horas
+     con 40,636 partidos; así, ~0.2 s por partido). Corte al inicio del día (UTC), como el pronóstico de las 6:30.
+   - `examen:comprobar` compara partidos al azar con el `Pronosticador`: en 40 partidos reales de LaLiga y Premier,
+     2,126 opciones, diferencia máxima 0.000009 y los mismos niveles.
+   - Se guardan las tres opciones del 1X2 y, del resto, las de 50 % o más (el otro lado es su complemento), con nivel
+     oficial, nivel con señales (paso 7), lo normal y si pasó. Variante `sin_arbitro` para las tarjetas (paso 8).
+   - Copas del estudio (2023/24) con factores ajustados cada semana, como en la calibración; copas del examen con los
+     factores congelados. Las copas siempre quedan en Media o menos (tope de copas).
+   - `examen_corridas` anota versión, huella y tiempo de cada liga y periodo; lo ya hecho con el mismo modelo se salta
+     (`--rehacer` lo repite). No corre si el modelo no es el congelado.
+   - Corrida del 2026-12-03 (~1.5 horas, sin consultas): estudio 20,468 partidos de liga + 779 de copa; examen 1
+     10,129 + 844; examen 2 10,039 (sin copas). 1.78 millones de opciones (331 MB). Segunda comprobación: 60 partidos
+     al azar de todos los grupos, diferencia máxima 0.00001, mismos niveles.
+   - `LoNormal` guarda en memoria todo lo que lee: el motor usa uno nuevo cada vez (si no, pasa de 1 GB).
 3. Acierto, Brier y calibración por nivel y tipo de mercado, estudio contra exámenes.
 4. Modelo contra "lo normal".
 5. Modelo contra Bet365 (vara de medir).
