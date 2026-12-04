@@ -72,3 +72,37 @@ it('solo el reporte usa la lectura de cuotas', function () {
 
     expect($usan)->toBe(['PartidoController.php']);
 });
+
+// Fase 5: las cuotas que el usuario anota en sus apuestas solo sirven para medir la ganancia
+it('el motor no llega a las apuestas ni a sus cuotas', function () {
+    $apuestas = '/\\bbets\\b|bet_selections|bet_settings|\\bBet\\b|BetSelection|BetSetting/';
+
+    foreach (File::allFiles(app_path('Futbol')) as $archivo) {
+        expect($archivo->getContents())->not->toMatch($apuestas);
+    }
+
+    // Los modelos que usa el motor tampoco (User sí: cada usuario tiene sus apuestas)
+    foreach (File::allFiles(app_path('Models')) as $archivo) {
+        if (! in_array($archivo->getFilename(), ['Bet.php', 'BetSelection.php', 'BetSetting.php', 'User.php'], true)) {
+            expect($archivo->getContents())->not->toMatch($apuestas);
+        }
+    }
+});
+
+it('solo una lista cerrada de clases toca las apuestas, y ninguna junta la cuota con la probabilidad', function () {
+    $tocan = collect(File::allFiles(app_path()))
+        ->filter(fn ($archivo) => $archivo->getExtension() === 'php'
+            && preg_match('/\\bbets\\b|bet_selections|\\bBet\\b|BetSelection/', $archivo->getContents()));
+
+    // Se agrega a propósito cada clase nueva de la Fase 5 que lea o guarde apuestas
+    expect($tocan->map(fn ($archivo) => $archivo->getFilename())->sort()->values()->all())
+        ->toBe(['Bet.php', 'BetSelection.php', 'User.php']);
+
+    // Nada de "valor" ni "ventaja" por la cuota: ninguna línea usa la cuota y la probabilidad juntas
+    foreach ($tocan as $archivo) {
+        foreach (explode("\n", $archivo->getContents()) as $n => $linea) {
+            expect(preg_match('/\\bodds?\\b.*probab|probab.*\\bodds?\\b|cuota.*probab|probab.*cuota/i', $linea))
+                ->toBe(0, $archivo->getFilename().':'.($n + 1));
+        }
+    }
+});

@@ -24,6 +24,8 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
    - Las clases del modelo no pueden leer esa tabla. Solo la capa de presentación la muestra, al final,
      como "Cuota Bet365 (referencia)". Esa tarjeta solo muestra la cuota: no la compara con el modelo ni opina
      (decisión del usuario, 2026-12-03).
+   - Las cuotas que el usuario anota en sus apuestas (Fase 5) van solo a las tablas de apuestas (`bets`,
+     `bet_selections`): sirven para medir la ganancia, nunca se comparan con la probabilidad ni recomiendan apuestas.
    - Si alguna vez una tarea pide mezclar cuotas en el cálculo, detente y avisa.
 2. **La IA (si se agrega) solo explica lo que el modelo ya calculó.** Nunca calcula ni cambia probabilidades.
 3. **Nunca subir secretos.** La API key va en `.env`. `.env` está en `.gitignore`. Nunca escribir claves en el código ni en commits.
@@ -208,14 +210,16 @@ Reglas de tope:
 
 - **Reporte del partido** estilo Previa90: tarjetas con números + texto resumen.
 - **Lista del día** ordenada de mayor a menor confianza.
-- **Armador de folds** (el usuario suele hacer folds de 5 a 10): elige cantidad, toma los pronósticos de mayor
-  confianza y muestra la probabilidad combinada real (producto de las probabilidades) de forma muy visible.
+- **Armador de folds** (Fase 5): máximo 3 selecciones (configurable hasta 5, con aviso), siempre de partidos distintos.
+  Propone las de mayor confianza y muestra la probabilidad combinada (producto) de forma muy visible, con el aviso de que
+  en los exámenes las combinadas acertaron menos que el producto.
 - **Historial de aciertos:** cada pronóstico se guarda y se marca acierto/fallo al terminar el partido.
   Estadísticas por nivel de confianza, mercado, liga y versión (hecho en la Fase 3, `/historial`); por tamaño de fold
   en la Fase 5.
 - **Prueba con temporadas pasadas (backtesting):** 3 temporadas, usando solo datos anteriores a cada partido.
 - **Registro de apuestas** por usuario: monto, resultado, ganancia/pérdida, rendimiento mensual.
-- **Unidades según confianza** (configurable por usuario): alta 2u, media-alta 1u, media 0.5u, baja no apostar.
+- **Unidades** (Fase 5, decisión del usuario del 2026-12-04): monto fijo, 1 % de la banca por apuesta (máximo 2 %),
+  media unidad permitida, nunca más. Baja no se anota.
 - **Límite de pérdidas** semanal por usuario con aviso al alcanzarlo.
 - **Panel de estadísticas** y **segunda opinión** (comparar con `/predictions` de API-Football, sin mezclarlo en el modelo).
 - **Bot de Telegram:** pronósticos de la mañana y avisos de bajas de último momento.
@@ -707,6 +711,47 @@ goleador puede estar inflado (paso 11, `historial:vigilar`).
 Al hacerla: subir `modelo.version` a 2.7 (cambia la huella), sus pronósticos se guardan aparte y su historial empieza el
 día que se activa. La regla `dinero_real` se le aplica con sus propias apuestas de práctica.
 
+## Fase 5: plan aprobado (2026-12-04)
+
+Sin consultas a la API. No cambia el modelo ni la huella.
+
+Decisiones (del usuario, 2026-12-04):
+- **Modo práctica por defecto** (la regla `dinero_real` no se cumplió). El modo "dinero real" aparece bloqueado hasta la
+  revisión de junio de 2027. Cada usuario ve solo sus apuestas (ni el administrador ve las de otros).
+- **Anotar:** desde una opción del pronóstico guardado (Media o más; sin marcador exacto ni doblete), solo antes del
+  inicio. Se copian la probabilidad, el nivel, lo normal y la versión de ese momento. La cuota Bet365 la escribe el
+  usuario a mano y va solo a las tablas de apuestas: el modelo nunca la lee, nada la compara con la probabilidad ni
+  recomienda apuestas por ella (`CuotasSeparadasTest`). Después del inicio no se edita ni se borra.
+- **Unidades:** banca de práctica del usuario, 1 % por apuesta (máximo 2 %), media unidad permitida, nunca más (no hay
+  campo de monto). Cambiar banca o porcentaje vale desde el lunes siguiente y no se puede subir si el mes va en pérdida.
+- **Límites:** −3 unidades al día y −6 a la semana (lunes a domingo, hora de El Salvador). Cuentan lo perdido más lo que
+  está en juego. Al llegar, no deja anotar hasta el día o la semana siguiente. Bajar un límite vale al momento; subirlo,
+  desde la semana siguiente.
+- **Folds:** máximo 3 (en ajustes hasta 5, con aviso), partidos distintos, 1 unidad. Cuota = producto de las cuotas
+  anotadas; una selección anulada cuenta con cuota 1. Aviso fijo: en los exámenes, de 3 ganaron ~28 % (decía 34 %), de
+  5 ~13 % (decía 16.5 %); con 10 casi nunca se gana.
+- **Práctica automática:** cada semana, después de `csv:importar` (en `ponerse-al-dia`), se simulan solas todas las
+  opciones Alta y Media-alta de 2026/27 con cuota Bet365 de los CSV (1X2 y más/menos 2.5), como el paso 10 de la Fase 4,
+  en la clase de evaluación de solo lectura (`app/Evaluacion`). Cuenta para el avance hacia `dinero_real`, separada del
+  cuaderno del usuario (que mide solo sus elecciones).
+- **Registro de apuestas reales:** el usuario puede anotar también lo que apuesta de verdad en Bet365, marcado "real
+  (registro)", aparte de la práctica. No cuenta para `dinero_real` ni desbloquea nada; muestra su ganancia o pérdida
+  real con las mismas rachas y caídas. Respeta los mismos límites de pérdida y el máximo del fold.
+- **Estadísticas:** acierto, ganancia y ROI (margen agrupado por partido) por tipo de mercado y nivel; sencillas y folds
+  aparte (folds por tamaño, dijo contra pasó frente al producto); por mes; racha perdedora más larga y peor caída.
+  Avance hacia `dinero_real` por tipo (solo sencillas de práctica y la práctica automática): N de 200 apuestas, le gana
+  a lo normal, calibrado a ±3 puntos, ganancia de 0 o más.
+
+Pasos (commit por paso, push en los pasos 4 y 8):
+1. Tablas (`bet_settings`, `bets`, `bet_selections`) y `CuotasSeparadasTest` ampliada.
+2. Ajustes: banca de práctica y real, porcentaje, límites, máximo del fold.
+3. Anotar una sencilla desde el reporte (práctica o real), con la copia del momento, la cuota a mano y los bloqueos.
+4. Liquidar (`apuestas:liquidar` en `ponerse-al-dia`, después de `historial:marcar`) y "Mis apuestas".
+5. Armador de folds.
+6. Práctica automática (semanal, después de `csv:importar`).
+7. Estadísticas de práctica, real (registro) y automática; avance hacia `dinero_real`.
+8. Pruebas, CLAUDE.md y lista de fases.
+
 ## Fuentes de datos por competición
 
 Estado al 2026-12-04. El plan gratis de API-Football solo permite las temporadas 2022 a 2024.
@@ -849,6 +894,11 @@ Quedan abiertos:
 ### Pendientes para la Fase 6
 
 - Telegram: aviso 1 hora antes del partido para confirmar alineaciones y bajas.
+- Registrar apuestas desde la imagen que genera Bet365 al compartir una apuesta o fold (pedido por el usuario el
+  2026-12-04): subirla a la web o mandarla al bot de Telegram. El sistema lee la imagen (comparar OCR local gratis
+  contra IA con visión), empareja los equipos con las equivalencias (`team_aliases`) y los mercados con los del
+  sistema, y siempre muestra una pantalla para confirmar o corregir antes de guardar. La cuota leída va solo a las
+  tablas de apuestas.
 
 ### Pendientes para la Fase 7
 

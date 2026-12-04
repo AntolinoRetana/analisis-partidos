@@ -2,9 +2,10 @@
 
 namespace App\Models;
 
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -24,6 +25,16 @@ class User extends Authenticatable implements MustVerifyEmail
     public function esAdmin(): bool
     {
         return $this->role === self::ADMIN;
+    }
+
+    public function bets(): HasMany
+    {
+        return $this->hasMany(Bet::class);
+    }
+
+    public function betSettings(): HasMany
+    {
+        return $this->hasMany(BetSetting::class);
     }
 
     /**
