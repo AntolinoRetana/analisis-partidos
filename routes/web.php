@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AjustesDeApuestasController;
 use App\Http\Controllers\BajasController;
 use App\Http\Controllers\EquivalenciaController;
 use App\Http\Controllers\HistorialController;
@@ -17,6 +18,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/dashboard', [PartidoController::class, 'index'])->name('dashboard');
     Route::get('/partidos/{partido}', [PartidoController::class, 'show'])->name('partidos.show')->whereNumber('partido');
     Route::get('/historial', [HistorialController::class, 'index'])->name('historial');
+    Route::get('/apuestas/ajustes', [AjustesDeApuestasController::class, 'edit'])->name('apuestas.ajustes');
+    Route::put('/apuestas/ajustes', [AjustesDeApuestasController::class, 'update'])->name('apuestas.ajustes.update');
 });
 
 Route::middleware('auth')->group(function () {

@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Schema;
 
 // Fase 5: apuestas de cada usuario (práctica y registro de las reales). Las cuotas anotadas viven solo aquí:
 // el modelo nunca lee estas tablas (CuotasSeparadasTest).
+// Práctica: 1 o 0.5 unidades, folds de hasta 5, con bloqueos. Real (registro): lo que de verdad se apostó, sin bloqueos;
+// lo que pasa de las reglas queda marcado en 'warnings'.
 return new class extends Migration
 {
     public function up(): void
@@ -25,17 +27,18 @@ return new class extends Migration
             $t->unique(['user_id', 'valid_from']);
         });
 
-        // Una apuesta: sencilla (1 selección) o fold (2 a 5)
+        // Una apuesta: sencilla (1 selección) o fold (2 o más)
         Schema::create('bets', function (Blueprint $t) {
             $t->id();
             $t->foreignId('user_id')->constrained()->cascadeOnDelete();
             $t->string('mode', 10);                     // practica | real (registro)
-            $t->decimal('units', 3, 1);                 // 1 o 0.5
+            $t->decimal('units', 8, 2);                 // práctica: 1 o 0.5; real: monto ÷ unidad
             $t->decimal('unit_value', 12, 2);           // valor de 1 unidad al anotar
-            $t->decimal('stake', 12, 2);
+            $t->decimal('stake', 12, 2);                // real: el monto que de verdad se apostó
             $t->decimal('odd', 10, 3);                  // cuota total (en un fold, el producto)
             $t->string('status', 10)->default('pendiente'); // pendiente | ganada | perdida | anulada
             $t->decimal('profit', 12, 2)->nullable();
+            $t->json('warnings')->nullable();           // real: pasa_unidad, limite_dia, limite_semana, fold_grande
             $t->timestamp('placed_at');
             $t->timestamp('settled_at')->nullable();
             $t->timestamps();

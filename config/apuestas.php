@@ -1,0 +1,26 @@
+<?php
+
+// Fase 5: apuestas de práctica y registro de las reales. No entra en la huella del modelo.
+return [
+
+    // Valores con que empieza cada usuario (decisión del usuario, 2026-12-04)
+    'por_defecto' => [
+        'stake_percent' => 1.0,     // % de la banca por apuesta
+        'daily_limit' => 3.0,       // unidades que se pueden perder en un día
+        'weekly_limit' => 6.0,      // unidades que se pueden perder en una semana (lunes a domingo)
+        'fold_max' => 3,            // selecciones de un fold de práctica
+    ],
+
+    // Lo que se puede elegir en los ajustes: [mínimo, máximo]
+    'rangos' => [
+        'bankroll' => [1, 1000000],
+        'stake_percent' => [0.5, 2.0],
+        'daily_limit' => [1, 5],
+        'weekly_limit' => [1, 15],
+        'fold_max' => [1, 5],       // 1 = sin folds
+    ],
+
+    // Folds de más de esto llevan aviso (en práctica al elegir el máximo; en real, la apuesta queda marcada)
+    'fold_sin_aviso' => 3,
+
+];

@@ -736,15 +736,28 @@ Decisiones (del usuario, 2026-12-04):
   cuaderno del usuario (que mide solo sus elecciones).
 - **Registro de apuestas reales:** el usuario puede anotar también lo que apuesta de verdad en Bet365, marcado "real
   (registro)", aparte de la práctica. No cuenta para `dinero_real` ni desbloquea nada; muestra su ganancia o pérdida
-  real con las mismas rachas y caídas. Respeta los mismos límites de pérdida y el máximo del fold.
+  real con las mismas rachas y caídas. **Cambio del usuario (2026-12-04): el registro muestra la verdad.** Esas apuestas
+  ya se hicieron, así que en modo real:
+  - Se anota el monto que de verdad se apostó (campo libre) y el fold del tamaño que fue (hasta 10 o más), con sus
+    cuotas.
+  - Nada se bloquea (ni límites ni máximo del fold): se muestra un aviso ("pasa tu unidad", "pasaste tu límite del
+    día / de la semana", "fold de más de 3") y la apuesta queda marcada (`bets.warnings`: `pasa_unidad`, `limite_dia`,
+    `limite_semana`, `fold_grande`) para contar cuántas veces se pasó.
+  - La práctica sigue igual, con sus bloqueos.
 - **Estadísticas:** acierto, ganancia y ROI (margen agrupado por partido) por tipo de mercado y nivel; sencillas y folds
   aparte (folds por tamaño, dijo contra pasó frente al producto); por mes; racha perdedora más larga y peor caída.
   Avance hacia `dinero_real` por tipo (solo sencillas de práctica y la práctica automática): N de 200 apuestas, le gana
   a lo normal, calibrado a ±3 puntos, ganancia de 0 o más.
 
 Pasos (commit por paso, push en los pasos 4 y 8):
-1. Tablas (`bet_settings`, `bets`, `bet_selections`) y `CuotasSeparadasTest` ampliada.
-2. Ajustes: banca de práctica y real, porcentaje, límites, máximo del fold.
+1. Tablas (`bet_settings`, `bets`, `bet_selections`) y `CuotasSeparadasTest` ampliada. Hecho (2026-12-04).
+2. Ajustes: banca de práctica y real, porcentaje, límites, máximo del fold. Hecho (2026-12-04): `/apuestas/ajustes`,
+   `App\Apuestas\AjustesDeApuestas`, `config/apuestas.php`. Cada cambio es una fila de `bet_settings` con su fecha
+   (`valid_from`, texto 'AAAA-MM-DD' en hora de El Salvador). Lo que baja el riesgo (unidad más chica, límite más bajo,
+   fold más corto) vale desde hoy; lo que lo sube, desde el lunes siguiente (fila aparte; volver a los valores de hoy la
+   cancela). La unidad de práctica no sube si el mes va en pérdida (práctica liquidada del mes). La banca real vale
+   desde hoy: solo marca las apuestas reales que pasan la unidad. Rangos: porcentaje 0.5-2 %, día 1-5 u, semana 1-15 u
+   (no menor que el día), fold de práctica 1-5 (más de 3 con aviso).
 3. Anotar una sencilla desde el reporte (práctica o real), con la copia del momento, la cuota a mano y los bloqueos.
 4. Liquidar (`apuestas:liquidar` en `ponerse-al-dia`, después de `historial:marcar`) y "Mis apuestas".
 5. Armador de folds.

@@ -24,6 +24,7 @@ class Bet extends Model
             'stake' => 'float',
             'odd' => 'float',
             'profit' => 'float',
+            'warnings' => 'array',
             'placed_at' => 'datetime',
             'settled_at' => 'datetime',
         ];

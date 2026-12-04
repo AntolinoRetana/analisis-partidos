@@ -12,8 +12,8 @@ class BetSetting extends Model
 
     protected function casts(): array
     {
+        // valid_from queda como texto 'AAAA-MM-DD' (hora de El Salvador): así se compara igual en PostgreSQL y SQLite
         return [
-            'valid_from' => 'date',
             'bankroll' => 'float',
             'real_bankroll' => 'float',
             'stake_percent' => 'float',
