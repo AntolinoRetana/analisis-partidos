@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Evaluacion\ComparacionConBet365;
 use App\Futbol\Examen\GruposDelExamen;
+use App\Futbol\Examen\ModeloCongelado;
 use Illuminate\Console\Command;
 
 // Fase 4, paso 5: el modelo contra Bet365 en los mismos partidos, solo como vara de medir.
@@ -24,6 +25,11 @@ class ExamenContraBet365 extends Command
 
     public function handle(ComparacionConBet365 $comparacion): int
     {
+        // Solo lee lo guardado: con otro modelo avisa y sigue
+        if ($aviso = ModeloCongelado::aviso()) {
+            $this->warn($aviso);
+        }
+
         $this->z = config('examenes.errores_estandar');
         $partidos = collect($comparacion->porPartido());
 

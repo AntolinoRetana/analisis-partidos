@@ -54,9 +54,10 @@ class CargarLigas extends Command
     {
         $competicion = Competition::firstOrNew(['api_football_id' => $dato['league']['id']]);
 
-        // 'activa' solo se pone al crear, para no pisar cambios posteriores
+        // 'activa' y 'calibracion' solo se ponen al crear, para no pisar cambios posteriores
         if (! $competicion->exists) {
             $competicion->active = $liga['activa'] ?? false;
+            $competicion->calibration = $liga['calibracion'] ?? false;
         }
 
         $competicion->fill([

@@ -240,10 +240,16 @@
                         </table>
                         @if ($dato === 'tarjetas')
                             <div class="mt-2"><x-fila-prob nombre="Tarjeta para cada equipo" :p="$m['tarjetas_ambos']['si']" /></div>
+                            @php($t = $d['conteos']['tarjetas'] ?? [])
                             <p class="mt-1 text-xs text-gray-500">
-                                {{ ($d['conteos']['tarjetas']['partidos_arbitro'] ?? 0) > 0
-                                    ? 'Ajuste del árbitro ×'.number_format($d['conteos']['tarjetas']['factor_arbitro'], 2).' ('.$d['conteos']['tarjetas']['partidos_arbitro'].' partidos).'
-                                    : 'Sin ajuste por árbitro.' }}
+                                {{-- Desde la 2.6.1 el árbitro no entra en las tarjetas: solo se muestra su historial --}}
+                                @if (($t['partidos_arbitro'] ?? 0) === 0)
+                                    {{ ! empty($t['arbitro']) ? "Árbitro: {$t['arbitro']} (sin historial)." : 'Árbitro sin designar.' }}
+                                @elseif ($t['arbitro_aplicado'] ?? true)
+                                    Ajuste del árbitro ×{{ number_format($t['factor_arbitro'], 2) }} ({{ $t['partidos_arbitro'] }} partidos).
+                                @else
+                                    Árbitro: {{ $t['arbitro'] }}, saca ×{{ number_format($t['factor_arbitro'], 2) }} lo normal ({{ $t['partidos_arbitro'] }} partidos). Solo información: no cambia estas probabilidades.
+                                @endif
                             </p>
                         @else
                             <p class="mt-2 text-xs text-gray-500">Saca más: {{ $local }} {{ $pct($m["{$dato}_quien_mas"]['local']) }} · iguales {{ $pct($m["{$dato}_quien_mas"]['iguales']) }} · {{ $visita }} {{ $pct($m["{$dato}_quien_mas"]['visita']) }}</p>

@@ -59,9 +59,9 @@ final class EscalaDeConfianza
         return ['nivel' => $nivel, 'senales' => $leidas ?: null, 'motivos' => $motivos];
     }
 
-    // Topes que le tocan a un mercado de un partido: [código => Nivel máximo]
+    // Topes que le tocan a una opción de un partido: [código => Nivel máximo]
     // $faltan: códigos de datos que faltaron. $menor: amistosos, femeninas y asiáticas.
-    public function topes(string $mercado, bool $copa, array $faltan, bool $menor = false): array
+    public function topes(string $mercado, string $opcion, bool $copa, array $faltan, bool $menor = false): array
     {
         $topes = [];
 
@@ -79,13 +79,30 @@ final class EscalaDeConfianza
             $topes[$codigo] = Nivel::MediaAlta;
         }
 
-        foreach ($this->config['maximo_media'] as $codigo => $prefijo) {
-            if (str_starts_with($mercado, $prefijo)) {
-                $topes[$codigo] = Nivel::Media;
+        // Máximo Media por mercado y opción, salvo los lados que demostraron que pueden subir
+        $clave = "{$mercado}:{$opcion}";
+
+        if (! self::coincide($clave, $this->config['pueden_subir'] ?? [])) {
+            foreach ($this->config['maximo_media'] as $codigo => $comienzos) {
+                if (self::coincide($clave, (array) $comienzos)) {
+                    $topes[$codigo] = Nivel::Media;
+                }
             }
         }
 
         return $topes;
+    }
+
+    // ¿'mercado:opción' empieza por alguno de los comienzos? Un comienzo sin ':' vale para todas las opciones.
+    private static function coincide(string $clave, array $comienzos): bool
+    {
+        foreach ($comienzos as $comienzo) {
+            if (str_starts_with($clave, $comienzo)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function porProbabilidad(float $p): Nivel

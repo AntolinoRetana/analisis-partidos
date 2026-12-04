@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Futbol\Examen\ModeloCongelado;
 use App\Futbol\Pronostico\Pronosticador;
 use App\Models\Fixture;
 use Illuminate\Console\Command;
@@ -21,6 +22,13 @@ class ComprobarExamen extends Command
 
     public function handle(Pronosticador $pronosticador): int
     {
+        // Compara con el Pronosticador de hoy: solo tiene sentido con el modelo congelado
+        if ($rechazo = ModeloCongelado::rechazo()) {
+            $this->error($rechazo);
+
+            return self::FAILURE;
+        }
+
         $ids = DB::table('examen_opciones')->where('variante', 'oficial')
             ->where(fn ($q) => $q->where('modelo', 'liga')->orWhere('periodo', '!=', 'estudio'))
             ->distinct()->pluck('fixture_id')->shuffle()->take((int) $this->option('partidos'));

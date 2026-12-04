@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 // Premier y Championship de 2021 a 2025. Cada temporada sube a la Premier un equipo X distinto (X1 en 2022, X2 en
 // 2023...) y baja el del año anterior. Cinco fijos en cada división.
 beforeEach(function () {
+    congelarModeloParaPruebas();
     $this->premier = Competition::create(['name' => 'Premier League', 'country' => 'England', 'type' => 'liga', 'csv_code' => 'E0', 'active' => true]);
     $this->championship = Competition::create(['name' => 'Championship', 'country' => 'England', 'type' => 'liga', 'csv_code' => 'E1', 'active' => false]);
     $nuevo = fn ($nombre) => Team::create(['name' => $nombre])->id;

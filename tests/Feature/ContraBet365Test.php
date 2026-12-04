@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 // Liga de 6 equipos (2021 a 2024) con examen 1 corrido y cuotas Bet365 en sus partidos de 2024
 beforeEach(function () {
+    congelarModeloParaPruebas();
     $liga = Competition::create(['name' => 'La Liga', 'country' => 'Spain', 'type' => 'liga', 'csv_code' => 'SP1', 'active' => true]);
     $equipos = collect(range(1, 6))->map(fn ($i) => Team::create(['name' => "Equipo {$i}"]));
 

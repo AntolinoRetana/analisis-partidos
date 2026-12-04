@@ -77,7 +77,7 @@ final class ControlDeConfianza
                     continue;
                 }
 
-                if ($dato === 'tarjetas' && $x->arbitro !== null) {
+                if ($dato === 'tarjetas' && $x->arbitro !== null && config('modelo.arbitro_en_tarjetas')) {
                     $factor = FactorDeArbitro::calcular($partidos, $x->arbitro, $corte, config('modelo.arbitro_acercar'))['factor'];
                     [$l, $v] = [$l * $factor, $v * $factor];
                 }
@@ -195,7 +195,7 @@ final class ControlDeConfianza
                 throw new RuntimeException("Falta el dato para revisar {$mercado} {$opcion}.");
             }
 
-            $topes = $escala->topes($mercado, $copa, $faltan);
+            $topes = $escala->topes($mercado, $opcion, $copa, $faltan);
             $a = array_reduce($topes, fn (Nivel $n, Nivel $tope) => $n->menor($tope), $escala->porProbabilidad(round($p, 5)));
             $b = $conSenales->evaluar($p, $detector->senales($mercado, $opcion), $topes);
             $enContra = count(array_filter($b['senales'] ?? [], fn (array $s) => $s[2] === 'contra'));

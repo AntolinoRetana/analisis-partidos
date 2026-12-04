@@ -2,15 +2,16 @@
 
 // Competiciones de la fase 1. País y nombre tal como los escribe API-Football.
 // 'csv' es el código en football-data.co.uk ('new/XXX': archivo con todas las temporadas, solo resultados);
-// 'activa' marca las que se pronostican al desarrollar.
+// 'activa': se pronostica y se muestra. 'calibracion': sus partidos ajustan los parámetros del modelo (solo LaLiga y
+// Premier; las otras grandes son de control). Las dos solo se ponen al crear la competición (ligas:cargar).
 return [
 
     'nucleo' => [
-        ['pais' => 'Spain', 'nombre' => 'La Liga', 'csv' => 'SP1', 'activa' => true],
-        ['pais' => 'England', 'nombre' => 'Premier League', 'csv' => 'E0', 'activa' => true],
-        ['pais' => 'Italy', 'nombre' => 'Serie A', 'csv' => 'I1'],
-        ['pais' => 'Germany', 'nombre' => 'Bundesliga', 'csv' => 'D1'],
-        ['pais' => 'France', 'nombre' => 'Ligue 1', 'csv' => 'F1'],
+        ['pais' => 'Spain', 'nombre' => 'La Liga', 'csv' => 'SP1', 'activa' => true, 'calibracion' => true],
+        ['pais' => 'England', 'nombre' => 'Premier League', 'csv' => 'E0', 'activa' => true, 'calibracion' => true],
+        ['pais' => 'Italy', 'nombre' => 'Serie A', 'csv' => 'I1', 'activa' => true],
+        ['pais' => 'Germany', 'nombre' => 'Bundesliga', 'csv' => 'D1', 'activa' => true],
+        ['pais' => 'France', 'nombre' => 'Ligue 1', 'csv' => 'F1', 'activa' => true],
         ['pais' => 'Spain', 'nombre' => 'Copa del Rey'],
         ['pais' => 'Spain', 'nombre' => 'Super Cup'],
         ['pais' => 'England', 'nombre' => 'FA Cup'],
@@ -87,10 +88,14 @@ return [
     'confianza_maxima_media' => [],
 
     // Zonas de la tabla por id de API-Football. Son aproximadas: cambian por el coeficiente UEFA y por quién gana
-    // las copas. 'desempate': 'enfrentamientos' (LaLiga) o 'diferencia' (Premier).
+    // las copas. 'desempate': 'enfrentamientos' (LaLiga, Serie A) o 'diferencia' (Premier, Bundesliga, Ligue 1).
+    // Bundesliga y Ligue 1 (18 equipos): el descenso cuenta el puesto 16, que juega la promoción.
     'zonas' => [
         140 => ['titulo' => 1, 'champions' => 4, 'europa' => 5, 'conference' => 6, 'descenso' => 3, 'desempate' => 'enfrentamientos'],
         39 => ['titulo' => 1, 'champions' => 4, 'europa' => 5, 'conference' => 6, 'descenso' => 3, 'desempate' => 'diferencia'],
+        135 => ['titulo' => 1, 'champions' => 4, 'europa' => 5, 'conference' => 6, 'descenso' => 3, 'desempate' => 'enfrentamientos'],
+        78 => ['titulo' => 1, 'champions' => 4, 'europa' => 5, 'conference' => 6, 'descenso' => 3, 'desempate' => 'diferencia'],
+        61 => ['titulo' => 1, 'champions' => 4, 'europa' => 5, 'conference' => 6, 'descenso' => 3, 'desempate' => 'diferencia'],
     ],
 
     // Puntos quitados por sanciones. Nombre del equipo como en los CSV.

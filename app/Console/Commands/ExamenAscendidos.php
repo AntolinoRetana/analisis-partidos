@@ -31,17 +31,20 @@ class ExamenAscendidos extends Command
 
     public function handle(AscendidosDelExamen $ascendidos): int
     {
-        if ($diferencias = ModeloCongelado::diferencias()) {
-            $this->error('El modelo no es el congelado para los exámenes: '.implode('; ', $diferencias).'.');
-
-            return self::FAILURE;
-        }
-
         $this->z = config('examenes.errores_estandar');
         $ligas = AscendidosDelExamen::ligas();
 
+        // Calcular necesita el modelo congelado; consultar lo ya calculado, no
         if ($this->option('rehacer') || ! DB::table('examen_ascendidos')->exists()) {
+            if ($rechazo = ModeloCongelado::rechazo()) {
+                $this->error($rechazo);
+
+                return self::FAILURE;
+            }
+
             $this->calcular($ligas);
+        } elseif ($aviso = ModeloCongelado::aviso()) {
+            $this->warn($aviso);
         }
 
         $partidos = $this->partidos();

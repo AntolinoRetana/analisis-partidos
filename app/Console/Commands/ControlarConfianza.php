@@ -29,7 +29,7 @@ class ControlarConfianza extends Command
 
         $conCsv = collect(config('ligas.nucleo'))->pluck('csv')->filter()->reject(fn ($c) => str_starts_with($c, 'new/'))->all();
         $ligas = Competition::where('type', 'liga')->whereIn('csv_code', $conCsv)->orderBy('id')->get();
-        $secciones = ['ajuste' => ['Ligas de ajuste', $ligas->where('active', true)], 'control' => ['Ligas de control', $ligas->where('active', false)]];
+        $secciones = ['ajuste' => ['Ligas de ajuste', $ligas->where('calibration', true)], 'control' => ['Ligas de control', $ligas->where('calibration', false)]];
         $filas = $partidos = $porLiga = [];
 
         foreach ($secciones as $s => [$titulo, $suyas]) {

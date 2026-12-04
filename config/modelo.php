@@ -5,7 +5,7 @@ return [
 
     // Versión del modelo que se guarda con cada pronóstico. Subirla al cambiar el código del modelo.
     // (Un cambio en los parámetros de este archivo se nota solo: cambia la "huella".)
-    'version' => '2.6',
+    'version' => '2.6.1',
 
     // Datos que pueden faltarle a un pronóstico (se guardan los códigos)
     'faltan' => [
@@ -58,9 +58,13 @@ return [
         'remates_a_puerta' => ['vida_media' => 240, 'acercar' => 40.0, 'ascendido' => 0.2, 'dispersion' => 30.0],
     ],
 
-    // Partidos imaginarios de árbitro promedio (0 = no usar el árbitro).
+    // Partidos imaginarios de árbitro promedio.
     // Calibrado solo con la Premier (los CSV de LaLiga no traen árbitro): mejora muy poco.
     'arbitro_acercar' => 80.0,
+
+    // ¿El árbitro cambia las tarjetas esperadas? Versión 2.6.1: no. En la Fase 4 (paso 8) no mejoró las tarjetas de
+    // la Premier en los exámenes y en LaLiga nunca se examinó. Su factor se sigue calculando y se muestra como información.
+    'arbitro_en_tarjetas' => false,
 
     // Mínimo de partidos con el dato por equipo; con menos se muestra "sin datos"
     'minimo_partidos' => 5,

@@ -117,16 +117,19 @@ final class MotorDelExamen
                             ? FactorDeArbitro::calcular($antes, $fixture->referee, $corte, config('modelo.arbitro_acercar'))
                             : ['factor' => 1.0, 'partidos' => 0];
 
-                        if ($arbitro['partidos'] === 0) {
-                            $faltan[] = 'arbitro';
-                        }
+                        // Igual que el Pronosticador: desde la 2.6.1 el árbitro no entra (modelo.arbitro_en_tarjetas)
+                        if (config('modelo.arbitro_en_tarjetas')) {
+                            if ($arbitro['partidos'] === 0) {
+                                $faltan[] = 'arbitro';
+                            }
 
-                        // Variante para el paso 8: las mismas tarjetas sin el árbitro
-                        if ($arbitro['factor'] !== 1.0) {
-                            $sinArbitro = $this->opciones->opcionesDeConteo($dato, $ml, $mv);
-                        }
+                            // Variante para el paso 8: las mismas tarjetas sin el árbitro
+                            if ($arbitro['factor'] !== 1.0) {
+                                $sinArbitro = $this->opciones->opcionesDeConteo($dato, $ml, $mv);
+                            }
 
-                        [$ml, $mv] = [$ml * $arbitro['factor'], $mv * $arbitro['factor']];
+                            [$ml, $mv] = [$ml * $arbitro['factor'], $mv * $arbitro['factor']];
+                        }
                     }
 
                     $mercados = [...$mercados, ...$this->opciones->opcionesDeConteo($dato, $ml, $mv)];
@@ -226,7 +229,7 @@ final class MotorDelExamen
             }
 
             $senales = $detector->senales($mercado, $opcion);
-            $topes = $escala->topes($mercado, $copa, $faltan, $menor);
+            $topes = $escala->topes($mercado, $opcion, $copa, $faltan, $menor);
             $evento = Eventos::deMercado($mercado, $opcion, true);
             $paso = $evento === null ? null : ($this->eventos[$evento]['pasa'])($resultado->propio(), $resultado->rival());
 

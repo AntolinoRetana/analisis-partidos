@@ -1,5 +1,6 @@
 <?php
 
+use App\Futbol\Pronostico\VersionDelModelo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -44,7 +45,11 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+// Los exámenes solo corren con el modelo congelado (versión 2.6, con el árbitro en las tarjetas). Para probar el
+// motor del examen con datos de prueba, el modelo actual pasa por congelado, con el árbitro encendido como en la 2.6.
+function congelarModeloParaPruebas(): void
 {
-    // ..
+    config(['modelo.arbitro_en_tarjetas' => true]);
+    config(['examenes.congelado.version' => VersionDelModelo::version(),
+        'examenes.congelado.huella' => VersionDelModelo::huella()]);
 }

@@ -31,8 +31,8 @@ class ResultadosDelExamen extends Command
             return self::FAILURE;
         }
 
-        if ($diferencias = ModeloCongelado::diferencias()) {
-            $this->warn('Ojo: el modelo actual no es el congelado ('.implode('; ', $diferencias).'). Los resultados son del congelado.');
+        if ($aviso = ModeloCongelado::aviso()) {
+            $this->warn($aviso);
         }
 
         $z = config('examenes.errores_estandar');

@@ -14,6 +14,7 @@ class Competition extends Model
     {
         return [
             'active' => 'boolean',
+            'calibration' => 'boolean',
         ];
     }
 

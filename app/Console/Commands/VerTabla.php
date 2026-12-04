@@ -10,13 +10,14 @@ use Illuminate\Support\Carbon;
 
 class VerTabla extends Command
 {
-    protected $signature = 'tabla:ver {liga : Nombre, por ejemplo "La Liga"} {--temporada= : Año de inicio; por defecto, la actual} {--fecha= : Tabla antes de esta fecha (AAAA-MM-DD)}';
+    protected $signature = 'tabla:ver {liga : Nombre, por ejemplo "La Liga" o "Germany Bundesliga"} {--temporada= : Año de inicio; por defecto, la actual} {--fecha= : Tabla antes de esta fecha (AAAA-MM-DD)}';
 
     protected $description = 'Muestra la tabla calculada con los resultados guardados (no gasta consultas)';
 
     public function handle(TablaDeLiga $tablas): int
     {
-        $liga = Competition::whereRaw('lower(name) = ?', [mb_strtolower($this->argument('liga'))])->where('type', 'liga')->first();
+        // Por nombre, "país nombre" o id; con dos del mismo nombre ("Bundesliga", "Serie A"), primero la activa
+        $liga = Competition::buscar($this->argument('liga'))->where('type', 'liga')->sortByDesc('active')->first();
 
         if (! $liga) {
             $this->error('No encuentro esa liga.');

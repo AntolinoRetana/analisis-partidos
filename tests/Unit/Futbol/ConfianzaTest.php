@@ -75,7 +75,7 @@ it('las señales nunca suben el nivel y por debajo de 55 % es Baja', function ()
 it('aplica cada tope', function () {
     $e = escalaDePrueba();
     $bien = senalesDePrueba([10, 10], [10, 10], [5, 5], [5, 5], [5, 5]);
-    $nivel = fn (string $mercado, bool $copa = false, array $faltan = [], bool $menor = false) => $e->evaluar(0.90, $bien, $e->topes($mercado, $copa, $faltan, $menor));
+    $nivel = fn (string $mercado, bool $copa = false, array $faltan = [], bool $menor = false, string $opcion = 'mas_2.5') => $e->evaluar(0.90, $bien, $e->topes($mercado, $opcion, $copa, $faltan, $menor));
 
     // En liga, no saber las bajas no bloquea
     expect($nivel('goles', faltan: ['lesionados', 'alineaciones', 'arbitro'])['nivel'])->toBe(Nivel::Alta)
@@ -91,6 +91,35 @@ it('aplica cada tope', function () {
         ->and($nivel('goleador_local')['motivos'])->toBe(['tope:goleador'])
         // Remates sigue las reglas normales
         ->and($nivel('remates_total')['nivel'])->toBe(Nivel::Alta);
+});
+
+// Versión 2.6.1 (Fase 4, paso 8 y precauciones de los pasos 3, 4 y 10)
+it('deja subir de Media solo los lados de córners y tarjetas que cumplieron la regla', function () {
+    $e = escalaDePrueba();
+    $tope = fn (string $mercado, string $opcion) => array_keys($e->topes($mercado, $opcion, false, []));
+
+    // Pueden subir
+    foreach ([['corners_local', 'mas_4.5'], ['corners_visita', 'mas_3.5'], ['corners_visita', 'menos_5.5'], ['corners_quien_mas', 'local'],
+        ['tarjetas_local', 'mas_0.5'], ['tarjetas_local', 'menos_2.5'], ['tarjetas_visita', 'mas_1.5'], ['tarjetas_visita', 'menos_0.5'],
+        ['tarjetas_total', 'menos_4.5']] as [$mercado, $opcion]) {
+        expect($tope($mercado, $opcion))->toBe([], "{$mercado} {$opcion}");
+    }
+
+    // Siguen en Media
+    foreach ([['corners_total', 'mas_9.5'], ['corners_total', 'menos_10.5'], ['corners_local', 'menos_4.5'], ['corners_quien_mas', 'visita'],
+        ['corners_quien_mas', 'iguales'], ['tarjetas_total', 'mas_3.5'], ['tarjetas_ambos', 'si'], ['tarjetas_ambos', 'no'],
+        ['tarjetas_quien_mas', 'visita'], ['tarjetas_quien_mas', 'local']] as [$mercado, $opcion]) {
+        expect($tope($mercado, $opcion))->toBe([str_starts_with($mercado, 'corners') ? 'corners' : 'tarjetas'], "{$mercado} {$opcion}");
+    }
+
+    // Precaución: ambos marcan (los dos lados) y "menos de 2.5"; las demás líneas de goles, sin tope
+    expect($tope('ambos_marcan', 'si'))->toBe(['precaucion'])
+        ->and($tope('ambos_marcan', 'no'))->toBe(['precaucion'])
+        ->and($tope('goles', 'menos_2.5'))->toBe(['precaucion'])
+        ->and($tope('goles', 'mas_2.5'))->toBe([])
+        ->and($tope('goles', 'menos_3.5'))->toBe([])
+        ->and($tope('goles_local', 'menos_2.5'))->toBe([])
+        ->and($tope('goleador_local', 'Jugador'))->toBe(['goleador']);
 });
 
 it('el marcador exacto y el doblete no llevan nivel', function () {

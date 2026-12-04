@@ -18,13 +18,13 @@ class ControlarCalibracion extends Command
         $this->line('Solo temporadas de estudio ('.implode(' y ', array_map(fn ($a) => "{$a}/".($a + 1 - 2000), config('modelo.estudio')))
             .'). Cada partido se pronostica con los anteriores.');
 
-        // Las activas son las que se usaron para ajustar; las otras grandes sirven de control
+        // Las de calibración son las que se usaron para ajustar; las otras grandes (aunque estén activas) sirven de control
         $conCsv = collect(config('ligas.nucleo'))->pluck('csv')->filter()->reject(fn ($c) => str_starts_with($c, 'new/'))->all();
         $ligas = Competition::where('type', 'liga')->whereIn('csv_code', $conCsv)->orderBy('id')->get();
 
         $secciones = [
-            'Ligas con las que se ajustó el modelo' => $ligas->where('active', true),
-            'Ligas de control (no se usaron para ajustar)' => $ligas->where('active', false),
+            'Ligas con las que se ajustó el modelo' => $ligas->where('calibration', true),
+            'Ligas de control (no se usaron para ajustar)' => $ligas->where('calibration', false),
         ];
 
         foreach ($secciones as $titulo => $suyas) {

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 // Dos ligas de 4 equipos (2022 a 2024) y una Champions con cruces entre ellas en el estudio y en el examen 1
 beforeEach(function () {
+    congelarModeloParaPruebas();
     $this->ligas = [
         Competition::create(['name' => 'La Liga', 'country' => 'Spain', 'type' => 'liga', 'csv_code' => 'SP1']),
         Competition::create(['name' => 'Premiership', 'country' => 'Scotland', 'type' => 'liga', 'csv_code' => 'SC0']),

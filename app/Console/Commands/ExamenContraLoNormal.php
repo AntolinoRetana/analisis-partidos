@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Futbol\Examen\GruposDelExamen;
 use App\Futbol\Examen\MedidasDelExamen;
+use App\Futbol\Examen\ModeloCongelado;
 use App\Services\Presentacion\TiposDeMercado;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,11 @@ class ExamenContraLoNormal extends Command
 
     public function handle(MedidasDelExamen $medidas): int
     {
+        // Solo lee lo guardado: con otro modelo avisa y sigue
+        if ($aviso = ModeloCongelado::aviso()) {
+            $this->warn($aviso);
+        }
+
         if (! DB::table('examen_opciones')->exists()) {
             $this->error('No hay exámenes guardados. Corre primero: php artisan examen:correr');
 

@@ -6,6 +6,7 @@ use App\Evaluacion\SimulacionDeGanancia;
 use App\Futbol\Cruzado\FactoresDelEstudio;
 use App\Futbol\Examen\GruposDelExamen;
 use App\Futbol\Examen\MedidasDelExamen;
+use App\Futbol\Examen\ModeloCongelado;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Random\Engine\Mt19937;
@@ -37,6 +38,11 @@ class ExamenGanancia extends Command
 
     public function handle(SimulacionDeGanancia $simulacion, MedidasDelExamen $medidas): int
     {
+        // Solo lee lo guardado: con otro modelo avisa y sigue
+        if ($aviso = ModeloCongelado::aviso()) {
+            $this->warn($aviso);
+        }
+
         // Los favoritos de Bet365 de todos los partidos no caben en los 128 MB de PHP
         FactoresDelEstudio::masMemoria();
         $this->z = config('examenes.errores_estandar');

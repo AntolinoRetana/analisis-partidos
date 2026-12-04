@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 // Liga de 6 equipos con córners y tarjetas: historia (2021), estudio (2022 y 2023) y exámenes (2024 y 2025)
 beforeEach(function () {
+    congelarModeloParaPruebas();
     $this->liga = Competition::create(['name' => 'La Liga', 'country' => 'Spain', 'type' => 'liga', 'csv_code' => 'SP1', 'active' => true]);
     $this->equipos = collect(range(1, 6))->map(fn ($i) => Team::create(['name' => "Equipo {$i}"]));
 
@@ -50,7 +51,7 @@ it('pronostica estudio y exámenes con el modelo congelado y guarda si cada opci
     // 30 partidos por temporada: estudio (2 temporadas) y cada examen
     $corridas = DB::table('examen_corridas')->where('competition_id', $this->liga->id)->pluck('partidos', 'periodo')->all();
     expect($corridas)->toBe(['estudio' => 60, 'examen_1' => 30, 'examen_2' => 30])
-        ->and(DB::table('examen_corridas')->where('competition_id', $this->liga->id)->value('version'))->toBe('2.6');
+        ->and(DB::table('examen_corridas')->where('competition_id', $this->liga->id)->value('version'))->toBe(config('modelo.version'));
 
     $opciones = DB::table('examen_opciones')->where('variante', 'oficial');
     expect((clone $opciones)->distinct()->pluck('grupo')->all())->toBe(['ajuste'])
@@ -59,8 +60,8 @@ it('pronostica estudio y exámenes con el modelo congelado y guarda si cada opci
         ->and((clone $opciones)->where('mercado', '!=', '1x2')->where('probabilidad', '<', 0.5)->count())->toBe(0)
         ->and((clone $opciones)->whereNull('paso')->count())->toBe(0)
         ->and((clone $opciones)->where('mercado', 'like', 'corners_%')->count())->toBeGreaterThan(0)
-        // Córners y tarjetas: nunca más de Media
-        ->and((clone $opciones)->where('mercado', 'like', 'corners_%')->whereIn('nivel', ['alta', 'media_alta'])->count())->toBe(0);
+        // Con los topes de la 2.6.1 (en la 2.6, todos en Media): córners totales nunca pasan de Media
+        ->and((clone $opciones)->where('mercado', 'corners_total')->whereIn('nivel', ['alta', 'media_alta'])->count())->toBe(0);
 
     // El 1X2 de un partido: las tres opciones suman 1 y pasó una sola
     $f = DB::table('examen_opciones')->where(['periodo' => 'examen_1', 'mercado' => '1x2'])->value('fixture_id');

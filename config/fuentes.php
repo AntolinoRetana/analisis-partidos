@@ -18,8 +18,8 @@ return [
     'arbitro_del_csv' => [39],
 
     // Goleadores de football-data.org (lista completa, con asistencias): id => código.
-    // LaLiga y Premier: los partidos salen de los CSV, los goleadores de aquí.
-    'goleadores' => [2 => 'CL', 71 => 'BSA', 140 => 'PD', 39 => 'PL'],
+    // Ligas con CSV (LaLiga, Premier, Serie A, Bundesliga, Ligue 1): los partidos salen de los CSV, los goleadores de aquí.
+    'goleadores' => [2 => 'CL', 71 => 'BSA', 140 => 'PD', 39 => 'PL', 135 => 'SA', 78 => 'BL1', 61 => 'FL1'],
 
     // Partidos que API-Football trae mal y que no se pueden detectar solos: id del partido => datos correctos.
     // Se aplican también al reaplicar las respuestas guardadas.

@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 // Premier de 6 equipos de 2021 a 2025 con dos árbitros: uno saca más tarjetas que el otro
 beforeEach(function () {
+    congelarModeloParaPruebas();
     $this->liga = Competition::create(['name' => 'Premier League', 'country' => 'England', 'type' => 'liga', 'csv_code' => 'E0', 'active' => true]);
     $equipos = collect(range(1, 6))->map(fn ($i) => Team::create(['name' => "Equipo {$i}"]));
 

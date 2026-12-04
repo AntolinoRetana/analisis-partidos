@@ -54,6 +54,25 @@ it('da la probabilidad de cada opción de tarjetas', function () {
         ->and(VigilarSinExamen::probabilidadDeTarjetas($this->m, 'tarjetas_total', 'mas_9.5'))->toBeNull();
 });
 
+it('desde la 2.6.1 mide qué habría pasado con el árbitro, que ya no entra en las tarjetas', function () {
+    // Mismo partido, pero guardado sin el árbitro: medias 2.0 y 1.8 (con él serían × 1.1 = 2.2 y 1.98)
+    $p = Prediction::where('model', 'liga')->first();
+    $p->update(['details' => ['conteos' => ['tarjetas' => ['local' => 2.0, 'visita' => 1.8, 'arbitro' => 'M Oliver', 'factor_arbitro' => 1.1,
+        'partidos_arbitro' => 40, 'arbitro_aplicado' => false]]]]);
+    $sin = (new MercadosDeConteo(2.0, 1.8, null))->todos(config('modelo.lineas.tarjetas'));
+    $con = (new MercadosDeConteo(2.2, 1.98, null))->todos(config('modelo.lineas.tarjetas'));
+    $p->markets()->where('market', 'tarjetas_local')->update(['probability' => $sin['local_mas']['0.5']]);
+    $p->markets()->where('market', 'tarjetas_total')->update(['probability' => $sin['total_mas']['3.5']]);
+
+    // Pasaron las dos: con el árbitro (más tarjetas) el Brier habría sido mejor
+    $esperado = (((1 - $sin['local_mas']['0.5']) ** 2 - (1 - $con['local_mas']['0.5']) ** 2)
+        + ((1 - $sin['total_mas']['3.5']) ** 2 - (1 - $con['total_mas']['3.5']) ** 2)) / 2;
+
+    expect(Artisan::call('historial:vigilar'))->toBe(0)
+        ->and(Artisan::output())->toContain(sprintf('sin árbitro − con árbitro: %+.4f', $esperado))
+        ->toContain('Desde la versión 2.6.1 el árbitro no cambia las tarjetas');
+});
+
 it('cuenta cuánto falta para cada cosa sin examinar', function () {
     expect(Artisan::call('historial:vigilar'))->toBe(0);
 

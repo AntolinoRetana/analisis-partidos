@@ -52,7 +52,8 @@ class CalibrarModelo extends Command
         $limite = Carbon::parse(config('modelo.examenes_desde'), 'UTC');
         $estudio = config('modelo.estudio');
 
-        $ligas = Competition::where('active', true)->where('type', 'liga')->get()
+        // Solo las ligas de calibración (LaLiga y Premier), no todas las activas
+        $ligas = Competition::where('calibration', true)->where('type', 'liga')->get()
             ->mapWithKeys(fn ($c) => [$c->name => $historial->partidos($c, $limite)])
             ->filter()
             ->all();

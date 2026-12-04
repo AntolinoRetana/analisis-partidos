@@ -51,7 +51,7 @@ final class ControlDeCalibracion
                     continue;
                 }
 
-                if ($dato === 'tarjetas' && $x->arbitro !== null) {
+                if ($dato === 'tarjetas' && $x->arbitro !== null && config('modelo.arbitro_en_tarjetas')) {
                     $factor = FactorDeArbitro::calcular($partidos, $x->arbitro, $corte, config('modelo.arbitro_acercar'))['factor'];
                     [$l, $v] = [$l * $factor, $v * $factor];
                 }

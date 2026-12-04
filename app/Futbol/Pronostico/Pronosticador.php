@@ -132,7 +132,7 @@ final class Pronosticador
             }
 
             $r = $escala->evaluar($m['probabilidad'], $detector->senales($m['mercado'], $m['opcion']),
-                $escala->topes($m['mercado'], $copa, $faltan, $menor));
+                $escala->topes($m['mercado'], $m['opcion'], $copa, $faltan, $menor));
 
             if ($bajaClave && $r['nivel'] !== $r['nivel']->unoMenos()) {
                 $r['nivel'] = $r['nivel']->unoMenos();
@@ -263,10 +263,17 @@ final class Pronosticador
                 $arbitro = $partido->referee
                     ? FactorDeArbitro::calcular($partidos, $partido->referee, $corte, config('modelo.arbitro_acercar'))
                     : ['factor' => 1.0, 'partidos' => 0];
-                [$ml, $mv] = [$ml * $arbitro['factor'], $mv * $arbitro['factor']];
-                $detalles[$dato] = ['local' => $ml, 'visita' => $mv, 'arbitro' => $partido->referee, 'factor_arbitro' => $arbitro['factor'], 'partidos_arbitro' => $arbitro['partidos']];
+                // Desde la 2.6.1 el árbitro solo se muestra (modelo.arbitro_en_tarjetas): no cambia las tarjetas
+                $aplicado = (bool) config('modelo.arbitro_en_tarjetas');
 
-                if ($arbitro['partidos'] === 0) {
+                if ($aplicado) {
+                    [$ml, $mv] = [$ml * $arbitro['factor'], $mv * $arbitro['factor']];
+                }
+
+                $detalles[$dato] = ['local' => $ml, 'visita' => $mv, 'arbitro' => $partido->referee, 'factor_arbitro' => $arbitro['factor'],
+                    'partidos_arbitro' => $arbitro['partidos'], 'arbitro_aplicado' => $aplicado];
+
+                if ($aplicado && $arbitro['partidos'] === 0) {
                     $faltan[] = 'arbitro';
                 }
             }

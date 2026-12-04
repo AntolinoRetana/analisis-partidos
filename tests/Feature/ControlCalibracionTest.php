@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Artisan;
 
 // Liga de 6 equipos: una temporada de historia (2021) y las dos de estudio
 beforeEach(function () {
-    $this->liga = Competition::create(['name' => 'La Liga', 'country' => 'Spain', 'type' => 'liga', 'csv_code' => 'SP1', 'active' => true]);
+    $this->liga = Competition::create(['name' => 'La Liga', 'country' => 'Spain', 'type' => 'liga', 'csv_code' => 'SP1', 'active' => true, 'calibration' => true]);
     $this->equipos = collect(range(1, 6))->map(fn ($i) => Team::create(['name' => "Equipo {$i}"]));
 
     foreach ([2021, 2022, 2023, 2024] as $anio) {

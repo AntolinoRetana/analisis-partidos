@@ -61,8 +61,10 @@ test('calcula todos los mercados y anota los datos que faltan', function () {
         ->and($p->probabilidad('goles', 'mas_2.5') + $p->probabilidad('goles', 'menos_2.5'))->toEqualWithDelta(1.0, 1e-6)
         ->and($p->probabilidad('corners_total', 'mas_9.5'))->not->toBeNull()
         ->and($p->probabilidad('goleador_local', 'Goleador'))->toBeGreaterThan(0.3)
-        // Sin remates en los datos, sin árbitro, sin goleadores del visitante; nunca hay lesionados ni alineaciones
-        ->and($p->faltan)->toContain('remates', 'remates_a_puerta', 'arbitro', 'goleadores', 'lesionados', 'alineaciones')
+        // Sin remates en los datos, sin goleadores del visitante; nunca hay lesionados ni alineaciones
+        ->and($p->faltan)->toContain('remates', 'remates_a_puerta', 'goleadores', 'lesionados', 'alineaciones')
+        // Desde la 2.6.1 el árbitro no entra en las tarjetas: no saberlo ya no es un dato que falta
+        ->and($p->faltan)->not->toContain('arbitro')
         // Con varios valores, not->toContain pasa si falta uno solo: se revisan de a uno
         ->and($p->faltan)->not->toContain('corners')
         ->and($p->faltan)->not->toContain('tarjetas')
@@ -162,8 +164,14 @@ test('guarda la confianza de cada opción y todos los lados tienen su fila', fun
         ->and($marca->probability)->toBeGreaterThan(0.75)
         ->and([$marca->confidence, $marca->reasons])->toBe(['media_alta', ['tope:pocos_partidos']]);
 
-    // Córners nunca pasa de Media
-    expect($filas->filter(fn ($m) => str_starts_with($m->market, 'corners_'))->whereIn('confidence', ['alta', 'media_alta']))->toBeEmpty();
+    // Córners y tarjetas pasan de Media solo en los lados que cumplieron la regla (2.6.1); ambos marcan y "menos de
+    // 2.5", nunca (precaución)
+    $pueden = fn ($m) => collect(config('confianza.pueden_subir'))->contains(fn ($c) => str_starts_with("{$m->market}:{$m->selection}", $c));
+    $altas = $filas->whereIn('confidence', ['alta', 'media_alta']);
+    expect($altas->filter(fn ($m) => preg_match('/^(corners|tarjetas)_/', $m->market) && ! $pueden($m)))->toBeEmpty()
+        ->and($altas->filter(fn ($m) => $m->market === 'ambos_marcan' || ($m->market === 'goles' && $m->selection === 'menos_2.5')))->toBeEmpty()
+        ->and($filas->filter(fn ($m) => $m->confidence === 'media' && in_array('tope:precaucion', $m->reasons ?? [], true))->count()
+            + $filas->filter(fn ($m) => in_array('tope:corners', $m->reasons ?? [], true))->count())->toBeGreaterThan(0);
 });
 
 test('un cambio en la escala de confianza cambia la huella', function () {

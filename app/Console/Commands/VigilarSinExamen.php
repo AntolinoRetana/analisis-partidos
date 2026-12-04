@@ -120,30 +120,34 @@ class VigilarSinExamen extends Command
             }
 
             $conArbitro[] = $f;
-            // Las mismas tarjetas sin el árbitro: se quita su factor a las medias guardadas
-            $m = $mercados[$f['prediccion']] ??= (new MercadosDeConteo($t['local'] / $t['factor_arbitro'], $t['visita'] / $t['factor_arbitro'],
+            // Hasta la 2.6 el árbitro entraba en las medias guardadas: se le quita su factor. Desde la 2.6.1 no entra
+            // (solo información): se le pone, para saber qué habría pasado con él.
+            $aplicado = $t['arbitro_aplicado'] ?? true;
+            $cambio = $aplicado ? 1 / $t['factor_arbitro'] : $t['factor_arbitro'];
+            $m = $mercados[$f['prediccion']] ??= (new MercadosDeConteo($t['local'] * $cambio, $t['visita'] * $cambio,
                 config('modelo.conteos.tarjetas.dispersion')))->todos(config('modelo.lineas.tarjetas'));
             $q = self::probabilidadDeTarjetas($m, $f['mercado'], $f['opcion']);
 
             if ($q !== null) {
-                $pares[] = $f + ['q' => $q];
+                $pares[] = $f + ($aplicado ? ['con' => $f['p'], 'sin' => $q] : ['con' => $q, 'sin' => $f['p']]);
             }
         }
 
         $partidos = count(array_unique(array_column($conArbitro, 'partido')));
         $this->newLine();
         $this->info('=== 3. Árbitro en el día a día (en el examen solo la Premier tenía árbitro, y no mejoró) ===');
+        $this->line('Desde la versión 2.6.1 el árbitro no cambia las tarjetas (solo información): aquí se mide qué habría pasado con él.');
         $this->line('Partidos con árbitro conocido (y con historial): '.$this->meta($partidos, self::METAS['arbitro']['partidos'], 'partidos'));
 
         if ($pares) {
-            [$media, $error] = MedidasDeConfianza::mediaPorPartido($pares, fn ($f) => ($f['q'] - $f['paso']) ** 2 - ($f['p'] - $f['paso']) ** 2);
+            [$media, $error] = MedidasDeConfianza::mediaPorPartido($pares, fn ($f) => ($f['sin'] - $f['paso']) ** 2 - ($f['con'] - $f['paso']) ** 2);
             $this->line(sprintf('Brier de tarjetas sin árbitro − con árbitro: %+.4f ± %.4f (positivo = el árbitro ayuda) en %s opciones%s.',
                 $media, 2 * $error, number_format(count($pares)), self::pocos($pares) ? ' · pocos datos' : ''));
         }
 
         $this->table(['Tarjetas, opciones de 65 % o más', 'Dijo / pasó (pasó − dijo ± margen) · opciones · partidos'], [
-            ['Con árbitro', $this->texto($tablas->grupo(array_values(array_filter($conArbitro, fn ($f) => $f['p'] >= 0.65))))],
-            ['Sin árbitro', $this->texto($tablas->grupo(array_values(array_filter($sinArbitro, fn ($f) => $f['p'] >= 0.65))))],
+            ['Con árbitro conocido', $this->texto($tablas->grupo(array_values(array_filter($conArbitro, fn ($f) => $f['p'] >= 0.65))))],
+            ['Sin árbitro conocido', $this->texto($tablas->grupo(array_values(array_filter($sinArbitro, fn ($f) => $f['p'] >= 0.65))))],
         ]);
     }
 

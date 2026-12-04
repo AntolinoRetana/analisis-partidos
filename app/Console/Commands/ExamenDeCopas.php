@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Futbol\Cruzado\FactoresDelEstudio;
 use App\Futbol\Examen\CopasDelExamen;
 use App\Futbol\Examen\MedidasDelExamen;
+use App\Futbol\Examen\ModeloCongelado;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -34,6 +35,13 @@ class ExamenDeCopas extends Command
 
     public function handle(CopasDelExamen $copas, MedidasDelExamen $medidas): int
     {
+        // Recalcula las copas con y sin tipo de cambio: solo con el modelo congelado
+        if ($rechazo = ModeloCongelado::rechazo()) {
+            $this->error($rechazo);
+
+            return self::FAILURE;
+        }
+
         if (! DB::table('examen_opciones')->where('grupo', 'copas')->exists()) {
             $this->error('No hay copas en el examen. Corre primero: php artisan examen:correr');
 

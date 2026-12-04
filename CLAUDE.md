@@ -99,8 +99,9 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
   cada equipo, localía por liga), con sus propios parámetros (`config/modelo.php`, calibrados con 2022/23 y 2023/24).
 - Distribución: córners, remates y remates a puerta con binomial negativa (necesitan más variación que Poisson);
   tarjetas (amarillas + rojas) con Poisson, porque la calibración no pidió variación extra.
-- Árbitro: multiplica las tarjetas esperadas según su historial, acercado a la media con 80 partidos imaginarios.
-  En la Premier mejoró muy poco (18.81 % contra 18.79 % sin árbitro). Revisar en la Fase 4.
+- Árbitro: desde la versión 2.6.1 **no cambia las tarjetas** (`modelo.arbitro_en_tarjetas` = false): en los exámenes
+  no mejoró la Premier y LaLiga nunca se examinó (Fase 4, paso 8). Su factor (historial acercado a la media con 80
+  partidos imaginarios) se calcula, se guarda y se muestra solo como información.
 - El total de un partido supone que los dos equipos son independientes.
 - Córners, tarjetas (por equipo y totales, con datos del árbitro cuando esté designado), remates y remates a puerta.
 - Mercados por equipo: equipo marca, goles de un equipo, tarjeta para cada equipo, gana un equipo concreto.
@@ -194,7 +195,11 @@ Reglas de tope:
 - **Calidad de datos:** si la liga o el partido tiene pocos datos, nunca puede ser "Alta".
 - **Copas:** confianza máxima "Media" hasta que salgan las alineaciones (rotaciones).
 - **Amistosos, femeninas y asiáticas:** confianza máxima "Media".
-- **Córners, tarjetas y goleador:** confianza máxima "Media" (hasta que la Fase 4 demuestre que aciertan).
+- **Córners y tarjetas:** confianza máxima "Media", salvo los lados que cumplieron la regla de la Fase 4 (paso 8,
+  `confianza.pueden_subir`): córners local más, visita más, visita menos y "quién más" el local; tarjetas del local y
+  de la visita (más y menos) y total menos. **Goleador:** máximo "Media".
+- **Precaución (versión 2.6.1):** "Ambos marcan" (sí y no) y "Menos de 2.5" goles, máximo "Media" hasta la 2.7: no le
+  ganan a lo normal o salen inflados (Fase 4, pasos 3, 4 y 10).
 - **Baja clave** marcada por el administrador: todas las opciones del partido bajan un nivel.
 - El análisis de copas se hace sobre los 90 minutos (sin prórroga ni penales).
 - Los umbrales deben ser configurables: se ajustarán con la prueba de temporadas pasadas.
@@ -381,7 +386,7 @@ Pasos (todos hechos):
 6. Ajuste por bajas.
 7. Cierre: pruebas, CLAUDE.md, lista de fases.
 
-## Fase 4: plan aprobado (2026-12-03)
+## Fase 4: plan aprobado (2026-12-03), cerrada el 2026-12-04
 
 Decisiones:
 - Exámenes: 2024/25 (ligas y copas) y 2025/26 (solo ligas). Nada se ajusta con ellos. Estudio = 2022/23 y 2023/24.
@@ -415,8 +420,9 @@ Reglas de decisión (fijadas antes de ver los exámenes; margen = 2 errores est�
   el año). Copas: examen desde el 2024-07-01, porque las anteriores ajustaron los factores del cruzado.
 - **Modelo congelado (paso 1, 2026-12-03):** versión 2.6, huella `6e1a6c79286a`. Todo en `config/examenes.php`.
   `ModeloCongelado` impide correr los exámenes con otro modelo y `ModeloCongeladoTest` falla si se cambia
-  `config/modelo.php`, `config/confianza.php` o los topes de `config/ligas.php` durante la Fase 4. Al cerrar la fase,
-  una versión nueva deja esa prueba al día (los resultados de los exámenes son de la 2.6).
+  `config/modelo.php`, `config/confianza.php` o los topes de `config/ligas.php` durante la Fase 4. Al cerrar la fase
+  (versión 2.6.1) la prueba pasó a comprobar que el congelado queda como registro y que el modelo actual es otro
+  (los resultados de los exámenes son de la 2.6).
 
 Pasos:
 0. Copas de América 2022-2024 (15 consultas autorizadas) y recalibrar el modelo cruzado. Hecho (versión 2.6).
@@ -605,17 +611,54 @@ Pasos:
     | Goleador ("sí marca") | No hay tablas de goleadores de temporadas pasadas | Inflado (penaltis, partidos jugados en vez de minutos, `acercar` a mano): Raphinha 62 % | Media (tope actual); casi todos quedan en Baja | `historial:vigilar` punto 1 por franjas; `/historial` tipo Goleador | 1,000 opciones (~5 semanas) y 300 de 35 % o más (~10 semanas) |
     | Doblete | Igual | Menor: probabilidades de 1-25 % | Sin nivel (como ahora) | Punto 1 | 1,000 opciones (~5 semanas); con p tan bajas solo detecta errores grandes |
     | Ajuste por bajas y revisión | No hay lesionados de temporadas pasadas; valores elegidos a mano | Ajuste mal medido; bajas no marcadas (al 2026-12-04, ninguna) | Sin tope; una baja clave baja un nivel. Sin revisión: aviso de Sofascore | Punto 2; `/historial` "Ajuste por bajas" y revisados contra no revisados | 100 partidos con baja marcada (depende del administrador: a 3 por jornada, ~1 temporada) |
-    | Árbitro en el día a día | Solo la Premier tenía árbitro en el examen, y no mejoró; LaLiga lo usa (football-data.org) sin examen | El factor puede empeorar las tarjetas | Media (tope de tarjetas). Si se quita en la 2.7, ya no hay que vigilarlo | Punto 3: Brier sin árbitro − con árbitro (recalculado con el factor guardado), y "dijo contra pasó" con y sin árbitro | 360 partidos con árbitro (~1 temporada de Premier) |
+    | Árbitro en el día a día | Solo la Premier tenía árbitro en el examen, y no mejoró; LaLiga lo usa (football-data.org) sin examen | El factor puede empeorar las tarjetas | Media (tope de tarjetas). Desde la 2.6.1 el árbitro no entra (solo información): se vigila qué habría pasado con él | Punto 3: Brier sin árbitro − con árbitro (recalculado con el factor guardado), y "dijo contra pasó" con y sin árbitro | 360 partidos con árbitro (~1 temporada de Premier) |
     | Copas 2025/26 y copas en curso | El plan gratis no tiene copas de 2025; el cruzado solo se examinó con 2024/25 | Rotaciones, cambio de nivel de las ligas; los factores no se reajustan | Media (tope de copas hasta las alineaciones) | Punto 4: opciones Media y Brier contra lo normal del modelo cruzado; `/historial` por liga | 300 partidos de copa y 1,000 opciones Media (Champions: 189 por temporada; más de 1 temporada sin plan Pro) |
     | xG (segunda lectura) | Los CSV solo traen xG desde 2026/27 | Ninguno en el pronóstico: no entra en la probabilidad | Solo información (como ahora) | Punto 5: Brier del xG − Brier oficial en 1X2, más de 2.5 y ambos marcan | 760 partidos (~1 temporada) |
     | Córners, tarjetas y remates en América y en copas | Sin estadísticas sin plan Pro | Ninguno: no se muestran ("sin datos") | No se muestran | No se puede hasta tener plan Pro | - |
     | Alineaciones y lesionados | No hay datos con el plan gratis | Bajas y rotaciones que el modelo no ve, sobre todo en copas y al final de la temporada | Copas en Media; ligas con el aviso de Sofascore | Punto 2 (revisados contra no revisados); con plan Pro, comparar el pronóstico de 1 hora antes | Con plan Pro |
     | Ganancia en mercados sin cuota Bet365 (doble oportunidad, goles por equipo, ambos marcan, 1.5 y 3.5, córners, tarjetas, remates, goleador) | Solo hay cuotas de 1X2 y más/menos 2.5 | Su calibración y Brier sí se examinaron, pero no si dan dinero; en 1X2 y 2.5 se pierde | El nivel no cambia (habla de probabilidad); ningún mercado para dinero real | Modo práctica de la Fase 5 con la cuota Bet365 anotada en cada apuesta: ROI por tipo | 200 apuestas por tipo para la regla (margen ~±10 %); ~2,000 para ±3 % |
-12. Resultados, decisiones y cierre.
+12. Resultados, decisiones y cierre. Hecho (2026-12-04):
+    - Reglas de `config/examenes.php` y su veredicto:
+
+    | Regla | Qué pregunta | Veredicto | Qué se hizo |
+    |---|---|---|---|
+    | `memoriza` | ¿Rinde peor en los exámenes que en el estudio (se aprendió los datos de memoria)? | **No memoriza.** 5 alertas, ninguna de memoria: temporadas más difíciles o sesgos que ya estaban en el estudio (paso 3) | Nada |
+    | `senales` | ¿Las señales de patrones mejoran el pronóstico si bajan el nivel? | **No.** Avisan ~1 punto, pero no mejoran el Brier en ningún examen (paso 7) | Siguen apagadas, solo información |
+    | `tope_media` | ¿Córners y tarjetas pueden pasar de Media? | **Algunos lados sí** (paso 8): córners local más, visita más, visita menos y "quién más" local; tarjetas local y visita (más y menos) y total menos. Los demás no | Esos lados suben (2.6.1) |
+    | `arbitro` | ¿El árbitro mejora las tarjetas de la Premier en los dos exámenes? | **No** (examen 1 empeora, examen 2 igual) | Apagado (2.6.1); se muestra como información |
+    | `ascendidos` | ¿Arrancar a los ascendidos con su fuerza de abajo y el tipo de cambio es mejor? | **No se adopta:** igual en todo (paso 9) | Sin cambio |
+    | `cruzado` | ¿El modelo de copas aguanta el examen 2024/25? | **Se mantiene:** dentro del margen del estudio; el tipo de cambio ayuda mucho (paso 6) | Sin cambio; factores congelados |
+    | `dinero_real` | ¿Listo para apostar con dinero real? | **No.** Ganador y Goles totales pierden dinero en los dos exámenes (paso 10) | 2026/27 solo de práctica |
+
+    - **Versión 2.6.1** (huella `30b6d2aaf77e`): solo lo que dictan las reglas y precauciones. Nada se recalibró; ninguna
+      probabilidad de goles cambia.
+      - Topes (`config/confianza.php`): `maximo_media` va por comienzos de "mercado:opción" y `pueden_subir` deja pasar los
+        lados que cumplieron `tope_media`. Precaución (motivo `tope:precaucion`): "Ambos marcan" (sí y no) y "Menos de 2.5"
+        goles, máximo Media hasta la 2.7. `EscalaDeConfianza::topes` recibe la opción.
+      - Árbitro: `modelo.arbitro_en_tarjetas` = false. El factor se guarda en `details.conteos.tarjetas` con
+        `arbitro_aplicado`; el reporte lo muestra como información ("solo información: no cambia estas probabilidades")
+        y "arbitro" ya no es un dato que falta. `historial:vigilar` mide qué habría pasado con él. El motor del examen,
+        `modelo:control-calibracion` y `confianza:control` siguen la misma opción.
+      - Señales apagadas; ascendidos sin cambio.
+      - Comandos del examen: los resultados son de la 2.6 (sigue en `config/examenes.php` como registro). Los que solo leen
+        lo guardado (`examen:resultados`, `examen:contra-normal`, `examen:bet365`, `examen:corners-tarjetas`,
+        `examen:ganancia`, y `examen:senales` y `examen:ascendidos` ya calculados) avisan que los números son del modelo
+        2.6 y siguen. Los que recalculan con el modelo (`examen:correr`, `examen:comprobar`, `examen:copas`, contar señales
+        y calcular ascendidos) se niegan con un mensaje claro (`ModeloCongelado::aviso` y `rechazo`). Las pruebas del
+        motor usan `congelarModeloParaPruebas()` (tests/Pest.php).
+    - **Ligas:** columna `competitions.calibration`, separada de `active`. De calibración (ajustan parámetros): solo LaLiga
+      y Premier (`modelo:calibrar`, `modelo:control-calibracion`, `confianza:control`; el control sigue con los mismos
+      1,520 partidos de ajuste y 2,058 de control). Activas (se pronostican y se muestran): además Serie A, Bundesliga y
+      Ligue 1, con goleadores de football-data.org (`fuentes.goleadores`: 3 consultas más a football-data.org en cada
+      `datos:actualizar`, ninguna a API-Football) y zonas de tabla en `config/ligas.php`. `tabla:ver` acepta "país
+      nombre" ("Germany Bundesliga") y, con dos del mismo nombre, toma la activa.
+    - Primeros pronósticos 2.6.1 (2026-12-04): 46 partidos de las 5 ligas. Los de la 2.6 quedan guardados; `/historial`
+      separa las versiones.
 
 ## Plan de práctica 2026/27 (Fase 4, paso 11, 2026-12-04)
 
-La regla `dinero_real` no se cumplió (paso 10): en 2026/27 el sistema se usa **solo de práctica, sin dinero real**.
+La regla `dinero_real` no se cumplió (paso 10): en 2026/27 el sistema se usa **solo de práctica, sin dinero real**,
+con la versión 2.6.1 (cierre de la Fase 4) en LaLiga, Premier, Serie A, Bundesliga y Ligue 1.
 
 - Qué se hace: se usan la lista y el reporte como siempre. Desde la Fase 5, cada apuesta se anota en el modo práctica
   con la cuota Bet365 de ese momento (todos los mercados, también córners y tarjetas), solo para medir la ganancia.
@@ -634,14 +677,44 @@ La regla `dinero_real` no se cumplió (paso 10): en 2026/27 el sistema se usa **
 - Una versión nueva (2.7) es un modelo nuevo: los exámenes ya no la protegen. Su historial empieza el día que se
   activa y se evalúa aparte (`/historial` separa las versiones).
 
+## Versión 2.7: plan (no hecha, 2026-12-04)
+
+La 2.7 sería un modelo nuevo: los exámenes (2024/25 y 2025/26) ya se vieron y no la protegen. **Nada de esto se ajusta
+ni se decide con los exámenes.** Se prueba con 2026/27: cada cambio se pronostica walk-forward (solo partidos
+anteriores) sobre los partidos ya jugados de 2026/27 y se compara con la 2.6.1 en los mismos partidos (Brier y "dijo
+contra pasó", margen de 2 errores estándar agrupando por partido). Se adopta solo si mejora con margen que no cruce
+cero. Primera lectura a mitad de temporada (fin de enero de 2027, solo lectura); decisión al terminar la temporada.
+
+Qué se prueba:
+1. **Sesgo hacia pocos goles.** "Menos de 2.5" sale inflado 3 a 6 puntos y "No marcan los dos" ~6 puntos (dice ~58 %,
+   pasa ~52 %), en estudio y exámenes (Fase 4, pasos 3, 4 y 10). Posibles causas: la corrección Dixon-Coles (ρ) o suponer
+   goles independientes. Probar otro ρ, una distribución con dependencia entre los goles de los dos equipos o un poco
+   más de variación. Si se corrige, quitar la precaución (`confianza.maximo_media.precaucion`).
+2. **Descendidos tratados como ascendidos.** `HistorialDeLiga::ascendidos` marca a todo equipo nuevo en la liga, también
+   a los que bajan de la división de arriba (Championship y League One, 3 por temporada), que arrancan en −0.20. Probar
+   que arranquen con su fuerza de la división de arriba y el tipo de cambio. No toca LaLiga ni Premier (solo reciben
+   ascendidos), pero sí a las segundas divisiones y la fuerza en su liga del modelo cruzado.
+3. **Árbitro en Championship, League One y League Two.** Mejoró las tarjetas en los dos exámenes (+0.0008 a +0.0020 de
+   Brier), pero la regla solo hablaba de la Premier. Medirlo con los partidos de 2026/27 de esas ligas (sus CSV traen
+   árbitro); si se confirma, encenderlo solo en ellas (hoy no se pronostican: solo sirve si se activan).
+4. **Recalibrar con las 5 ligas.** Ajustar los parámetros con LaLiga, Premier, Serie A, Bundesliga y Ligue 1 (y, por ser
+   un modelo nuevo, con todas las temporadas hasta 2025/26). Después, `competitions.calibration` = true en las cinco y
+   ya no quedan ligas de control: la única prueba es 2026/27.
+
+También candidatos (si hay tiempo): el tipo de cambio entre divisiones del mismo país se queda corto (paso 6) y el
+goleador puede estar inflado (paso 11, `historial:vigilar`).
+
+Al hacerla: subir `modelo.version` a 2.7 (cambia la huella), sus pronósticos se guardan aparte y su historial empieza el
+día que se activa. La regla `dinero_real` se le aplica con sus propias apuestas de práctica.
+
 ## Fuentes de datos por competición
 
-Estado al 2026-12-02. El plan gratis de API-Football solo permite las temporadas 2022 a 2024.
+Estado al 2026-12-04. El plan gratis de API-Football solo permite las temporadas 2022 a 2024.
 
 | Competición | Temporada actual con plan gratis | Solo con API-Football Pro |
 |---|---|---|
 | LaLiga, Premier | CSV: resultados, remates, córners, faltas, tarjetas, xG. Árbitro solo en Premier. football-data.org: calendario (hora, jornada), resultados del día, goleadores y asistencias | Lesionados y alineaciones (falta programarlo) |
-| Serie A, Bundesliga, Ligue 1 | CSV (se importa; ligas aún sin activar para pronósticos). Calendario de football-data.org | Lesionados y alineaciones (falta programarlo) |
+| Serie A, Bundesliga, Ligue 1 | CSV: resultados, remates, córners, faltas, tarjetas. football-data.org: calendario, goleadores y asistencias. Activas desde el cierre de la Fase 4 (se pronostican; no son de calibración) | Lesionados y alineaciones (falta programarlo) |
 | Champions | football-data.org: resultados, goles y goleadores | Córners, faltas, tarjetas, remates, lesionados (automático) |
 | Europa League, Conference | Sin fuente | Partidos, córners, faltas, tarjetas, remates, lesionados (automático) |
 | Brasileirão | football-data.org: resultados, goles y goleadores. CSV `new/BRA`: resultados | Córners, tarjetas, remates (falta programarlo) |
@@ -745,74 +818,28 @@ Todo lo de abajo se decide con el historial de aciertos de 2026/27 (`/historial`
   los valores elegidos a mano (reemplazo 0.5, impactos, baja clave con 15 % y 5 goles + asistencias, tope ×1.25).
   No hay lesionados de temporadas pasadas: este ajuste no entra en la calibración.
 - Revisión de bajas: comparar "dijo contra pasó" de partidos revisados contra no revisados.
-- Córners, tarjetas y goleador siguen con máximo "Media"; solo suben si los exámenes de la Fase 4 lo justifican.
+- Córners y tarjetas: resuelto en la Fase 4 (paso 8 y versión 2.6.1, solo los lados que cumplieron la regla). El
+  goleador sigue con máximo "Media".
 - Para saber: el favorito 1X2 pasa del 75 % pocas veces y "ambos marcan" casi nunca pasa del 65 %: habrá pocas "Alta"
   en esos mercados.
 - El goleador se marca comparando la tabla de goleadores del día siguiente: si una descarga falla y el equipo juega
   otra vez antes de la siguiente, queda "sin datos".
 
-### Pendientes para la Fase 4
+### Pendientes de la Fase 4 (cerrada el 2026-12-04)
 
-Para el cierre de la Fase 4 (pedido por el usuario el 2026-12-03):
-- Activar Serie A, Bundesliga y Ligue 1 para mostrar pronósticos. Antes, separar "activa" (se pronostica y se
-  muestra) de "liga de calibración": hoy `competitions.active` sirve para las dos cosas (`CalibrarModelo`,
-  `modelo:control-calibracion` y `confianza:control` toman las activas como ligas de ajuste y las demás como control).
-  Agregar sus goleadores de football-data.org y sus zonas de tabla en `config/ligas.php`.
-- Decidir qué hacer con "Ambos marcan": el "no" sale inflado unos 6 puntos en estudio y exámenes (paso 3). Posible
-  causa: la corrección Dixon-Coles o suponer goles independientes. Hasta corregirlo, sus opciones de 55-65 % pasan
-  menos de lo que dicen.
-- El paso 4 confirma el sesgo hacia pocos goles: "Ambos marcan" no le gana a lo normal y "Menos de 2.5" sale inflado
-  3 a 6 puntos (Media y Media-alta), en estudio y exámenes. Revisar juntos con la posible versión 2.7. Para la regla
-  del dinero real: Goles totales apenas supera a lo normal.
-- Modelo cruzado (paso 6): entre divisiones del mismo país el tipo de cambio se queda algo corto (el de la división de
-  arriba gana ~6-8 puntos más de lo que dice; solo pasa el margen en el examen 1). Revisarlo con la versión 2.7.
-- Árbitro (paso 8): mejora las tarjetas en Championship, League One y League Two en los dos exámenes, pero la regla
-  solo hablaba de la Premier (donde no mejora). Queda como candidato para la versión 2.7, a confirmar con el historial
-  de 2026/27; no se adopta ahora.
-- Descendidos (paso 9): `HistorialDeLiga::ascendidos` marca a todo equipo nuevo en la liga, también a los que bajan
-  de la división de arriba (Championship y League One, 3 por temporada), y arrancan en −0.20. No toca LaLiga ni
-  Premier (solo reciben ascendidos), pero sí la fuerza en su liga del modelo cruzado y las segundas divisiones si se
-  activan. Revisarlo con la 2.7.
-- Mejoras para intentar arreglar el resultado del paso 10 (pedidas por el usuario el 2026-12-04):
-  - Versión 2.7: corregir el sesgo hacia pocos goles ("Menos de 2.5" y "No marcan los dos" salen inflados).
-  - Probar el plan Pro de API-Football: alineaciones y lesionados, con un pronóstico una hora antes del partido.
-  - Fase 5, modo práctica: al registrar una apuesta de córners o tarjetas, anotar la cuota que ofrecía Bet365, solo
-    para medir en 2026/27 si en esos mercados hay ganancia. El modelo nunca la lee (va con las apuestas del usuario,
-    no en `app/Futbol`).
-- Decidir, según los exámenes, si se recalibra con las 5 ligas como versión 2.7 (sería un modelo nuevo: los exámenes
-  ya no lo protegerían y su prueba sería el historial de 2026/27).
+Resueltos en el cierre (paso 12): ligas activas separadas de las de calibración, Serie A + Bundesliga + Ligue 1
+activas, topes de córners y tarjetas, árbitro apagado y precaución en "Ambos marcan" y "Menos de 2.5".
 
-Señales de patrones: revisadas en el paso 7 con 2024/25 y 2025/26; no mejoran el Brier y quedan solo como
-información (`confianza.senales_bajan` = false).
-
-Método de prueba:
-
-1. Prueba hacia adelante (walk-forward): cada pronóstico usa solo partidos anteriores a su fecha.
-2. Separación por tiempo: 2022/23 y 2023/24 para calcular factores y umbrales; 2024/25 como examen 1 (ligas y copas
-   europeas, datos de API-Football) y 2025/26 como examen 2 (solo ligas de los CSV). No ajustar nada con los exámenes.
-3. Comparar aciertos de "estudio" contra "exámenes" para detectar si el modelo memoriza.
-4. Después, validar con la temporada actual 2026/27: pronósticos guardados antes del inicio de cada partido.
-
-Comparar el modelo contra Bet365 en los mismos partidos de 2024/25 y 2025/26: acierto del favorito y Brier de cada
-uno, con las cuotas guardadas **solo como vara de medir**.
-- El modelo nunca las lee. La comparación va en una clase de evaluación fuera de `app/Futbol`, que se suma a propósito
-  a la lista permitida de `CuotasSeparadasTest`; la prueba debe seguir pasando.
-- La cuota trae el margen de la casa: antes de medir el Brier, repartir las probabilidades (1 / cuota) para que sumen 1.
-- Solo hay cuotas de 1X2 y más/menos 2.5 (en las ligas `new/`, solo 1X2 y de cierre). Comparar solo los partidos que
-  tienen las dos cosas.
-
-Equipos recién ascendidos: en vez del factor fijo de ascendido, probar su fuerza en la división de abajo multiplicada
-por el tipo de cambio entre ligas del modelo cruzado (por ejemplo, Coventry desde el Championship). Validarlo solo con
-2022/23 y 2023/24 y compararlo en los exámenes.
-
-Revisar si las probabilidades de goleador están infladas (por ejemplo, Raphinha 62 % contra el Celta el 2026-12-03
-parece alto). Posibles causas a mirar: los goles incluyen penaltis, "partidos jugados" no son minutos, el valor
-`modelo.goleador.acercar` se eligió a mano y no hay goleadores de temporadas pasadas para calibrarlo. Comparar con el
-historial de aciertos de 2026/27.
-
-También: validar el modelo cruzado de competiciones con las copas 2024/25 (examen; los factores están congelados con
-el estudio). Después de los exámenes, decidir si los factores se reajustan con todas las copas guardadas.
-Descargar los datos de API-Football que falten gasta consultas: avisar antes.
+Quedan abiertos:
+- Versión 2.7: ver "Versión 2.7: plan" (sesgo hacia pocos goles, descendidos, árbitro en las ligas inglesas de abajo,
+  recalibrar con las 5 ligas, tipo de cambio entre divisiones).
+- Probar el plan Pro de API-Football: alineaciones y lesionados, con un pronóstico una hora antes del partido.
+- Fase 5, modo práctica: al registrar una apuesta (también de córners o tarjetas), anotar la cuota que ofrecía Bet365,
+  solo para medir en 2026/27 si hay ganancia. El modelo nunca la lee (va con las apuestas del usuario, no en
+  `app/Futbol`).
+- Modelo cruzado: decidir si los factores se reajustan con todas las copas guardadas (sería parte de una versión
+  nueva). Descargar datos de API-Football que falten gasta consultas: avisar antes.
+- Goleador: revisar si sale inflado (Raphinha 62 % contra el Celta el 2026-12-03) con `historial:vigilar` (paso 11).
 
 ### Pendientes para la Fase 5
 

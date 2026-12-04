@@ -28,11 +28,22 @@ return [
     // Datos que faltan (config/modelo.php, 'faltan') que impiden la confianza Alta
     'impiden_alta' => ['pocos_partidos', 'liga_poco_fiable', 'copa_sin_calibrar'],
 
-    // Mercados que no pasan de Media: motivo => comienzo del nombre del mercado
+    // Opciones que no pasan de Media: motivo => comienzos de "mercado:opción" (sin ':' vale para todas las opciones)
     'maximo_media' => [
-        'corners' => 'corners_',
-        'tarjetas' => 'tarjetas_',
-        'goleador' => 'goleador_',
+        'corners' => ['corners_'],
+        'tarjetas' => ['tarjetas_'],
+        'goleador' => ['goleador_'],
+        // Precaución (versión 2.6.1): "ambos marcan" no le gana a lo normal y sale inflado (el "no" dice ~58 %, pasa
+        // ~52 %); "menos de 2.5" sale inflado 3 a 6 puntos y fue lo que más perdió en la simulación (Fase 4, pasos 3, 4
+        // y 10). Hasta la versión 2.7.
+        'precaucion' => ['ambos_marcan', 'goles:menos_2.5'],
+    ],
+
+    // Lados de córners y tarjetas que sí pasan de Media: cumplieron la regla tope_media en los dos exámenes (calibrados
+    // a ±3 puntos y mejores que lo normal en las opciones de 65 % o más; Fase 4, paso 8). Versión 2.6.1.
+    'pueden_subir' => [
+        'corners_local:mas_', 'corners_visita:mas_', 'corners_visita:menos_', 'corners_quien_mas:local',
+        'tarjetas_local:', 'tarjetas_visita:', 'tarjetas_total:menos_',
     ],
 
 ];

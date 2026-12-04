@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Futbol\Examen\MedidasDelExamen;
+use App\Futbol\Examen\ModeloCongelado;
 use App\Futbol\Examen\SenalesDelExamen;
 use App\Services\Presentacion\TiposDeMercado;
 use Illuminate\Console\Command;
@@ -37,6 +38,17 @@ class ExamenDeSenales extends Command
 
         // Cuenta lo que falte (todo la primera vez; si se cortó, sigue donde quedó)
         $faltan = $this->option('recontar') ? null : $senales->faltan()->count();
+
+        // Contar usa la escala de confianza actual: solo con el modelo congelado. Consultar lo contado, sí.
+        if ($faltan !== 0 && $rechazo = ModeloCongelado::rechazo()) {
+            $this->error($rechazo);
+
+            return self::FAILURE;
+        }
+
+        if ($faltan === 0 && $aviso = ModeloCongelado::aviso()) {
+            $this->warn($aviso);
+        }
 
         if ($faltan !== 0) {
             $this->line(($faltan === null ? 'Contando desde cero' : "Faltan {$faltan} partidos").': señales de cada opción de 55 % o más '

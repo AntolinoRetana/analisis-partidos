@@ -25,8 +25,8 @@ class CorrerExamen extends Command
 
     public function handle(): int
     {
-        if ($diferencias = ModeloCongelado::diferencias()) {
-            $this->error('El modelo no es el congelado para los exámenes: '.implode('; ', $diferencias).'.');
+        if ($rechazo = ModeloCongelado::rechazo()) {
+            $this->error($rechazo);
 
             return self::FAILURE;
         }
