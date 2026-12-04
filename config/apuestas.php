@@ -46,6 +46,9 @@ return [
         'niveles' => ['alta', 'media_alta', 'media'],
         // Con menos apuestas que esto, "todavía pocos datos para concluir" (como la regla dinero_real)
         'minimo' => 200,
+        // Racha perdedora más larga de las sencillas en los exámenes (examen:ganancia, modelo 2.6: opciones Alta y
+        // Media-alta de Ganador y más/menos 2.5, todas las ligas, en orden de fecha). Para el texto del fantasma.
+        'racha_de_los_examenes' => ['examen_1' => 6, 'examen_2' => 9],
     ],
 
 ];

@@ -261,13 +261,15 @@ aporta su propio modelo.
 
 ## Orden de construcción
 
-1. Base: Docker Compose (app, PostgreSQL, colas, scheduler), Laravel 12, autenticación, servicio de API con contador
-   y caché, importación de CSV, ligas del núcleo.
-2. Motor Poisson + mercados + reporte del partido.
-3. Escala de confianza, detector de patrones e historial de aciertos.
-4. Prueba con 3 temporadas pasadas (antes de usar el sistema para apostar).
-5. Registro de apuestas, unidades, límite de pérdidas y armador de folds.
-6. Panel de estadísticas y bot de Telegram.
+1. ~~Base: Docker Compose (app, PostgreSQL, colas, scheduler), Laravel 12, autenticación, servicio de API con contador
+   y caché, importación de CSV, ligas del núcleo.~~
+2. ~~Motor Poisson + mercados + reporte del partido.~~ (cerrada el 2026-12-03)
+3. ~~Escala de confianza, detector de patrones e historial de aciertos.~~ (cerrada el 2026-12-03)
+4. ~~Prueba con 3 temporadas pasadas (antes de usar el sistema para apostar).~~ (cerrada el 2026-12-04)
+5. ~~Registro de apuestas, unidades, límite de pérdidas y armador de folds.~~ (cerrada el 2026-12-04; también la
+   práctica automática y las estadísticas de apuestas)
+6. Panel de estadísticas y bot de Telegram. Pendiente: bot de Telegram, leer la imagen de Bet365 y rediseño de
+   `/historial` (ver "Pendientes para la Fase 6").
 7. Despliegue en la Raspberry Pi (Tailscale Funnel, copias de seguridad).
 8. Ampliación de ligas, otros deportes e IA local.
 
@@ -712,7 +714,19 @@ goleador puede estar inflado (paso 11, `historial:vigilar`).
 Al hacerla: subir `modelo.version` a 2.7 (cambia la huella), sus pronósticos se guardan aparte y su historial empieza el
 día que se activa. La regla `dinero_real` se le aplica con sus propias apuestas de práctica.
 
-## Fase 5: plan aprobado (2026-12-04)
+## Fase 5: plan aprobado (2026-12-04), cerrada el 2026-12-04
+
+**Resumen de la fase.** Sin consultas a la API; no cambia el modelo ni la huella (sigue la versión 2.6.1).
+- Apuestas por usuario (`bets`, `bet_selections`, `bet_settings`), separadas del modelo: la cuota que anota el usuario
+  solo mide la ganancia. **Práctica** (por defecto; 1 % de la banca, máximo 2 %, media unidad; límites −3 u por día y
+  −6 u por semana; solo Media o más; sin repetir una opción pendiente) y **registro real** (la verdad: monto libre,
+  cualquier nivel o sin pronóstico, nada se bloquea, solo avisos). Dinero real bloqueado hasta junio de 2027.
+- Anotar desde el reporte, armador de folds (en la sesión), liquidación diaria con el historial y "Mis apuestas".
+- **Apostador fantasma** (`practica:automatica`, semanal): el sistema solo, 1 unidad a cada opción de 1X2 y más/menos
+  2.5 de nivel Media o más, desde la 2.6.1, con la cuota Bet365 del CSV (antes del partido o de cierre).
+- **Estadísticas** (`/apuestas/estadisticas`): avance hacia `dinero_real` (Alta + Media-alta, la regla de la Fase 4),
+  fantasma, mi práctica (contra el fantasma) y mi registro real; por mes, rachas y caídas.
+- `CuotasSeparadasTest` revisa todas las clases y vistas de la fase.
 
 Sin consultas a la API. No cambia el modelo ni la huella.
 
@@ -831,7 +845,23 @@ Pasos (commit por paso, push en los pasos 4 y 8):
      no cuenta para decidir si el sistema sirve.
    - Margen: fantasma agrupando por partido; apuestas del usuario, por apuesta. Con menos de 200 apuestas, "Todavía
      pocos datos para concluir" en cada fila. `Bet::dentroDelSistema()` pasó del controlador al modelo.
-8. Pruebas, CLAUDE.md y lista de fases.
+8. Por mes, rachas y caídas; pruebas, CLAUDE.md y lista de fases. Hecho (2026-12-04):
+   - Estadísticas: por mes (apuestas, ganancia y ROI), racha perdedora más larga, rachas de 5 o más y peor caída desde el
+     punto más alto, para el fantasma, mi práctica y mi registro real. Mismo cálculo de los exámenes:
+     `ExamenGanancia::rachas` (recibe ahora la banca: el fantasma con 100 u como en los exámenes, la práctica con
+     100 / porcentaje por apuesta, el real con la banca real en dinero; sin banca real, la caída va sin %). Meses y
+     rachas en orden del primer partido de cada apuesta, en hora de El Salvador.
+   - Fantasma: "En los exámenes, una racha de 6 a 9 perdidas seguidas fue normal": la racha más larga de las sencillas
+     Alta + Media-alta en `examen:ganancia` (6 en el examen 1, 9 en el examen 2;
+     `apuestas.practica_automatica.racha_de_los_examenes`).
+   - "Tus elecciones contra el fantasma" compara solo tus sencillas (corrección del usuario: los folds tienen mucha más
+     varianza y van aparte).
+   - `CuotasSeparadasTest` ("cubre todas las clases y vistas de la Fase 5"): lista cerrada de los archivos de la fase,
+     ninguna línea junta la cuota con la probabilidad (también en las vistas de `resources/views/apuestas`), y una clase
+     nueva en `app/Apuestas` o `app/Evaluacion` obliga a revisarla.
+   - Revisado en el navegador en tamaño de celular (390 px, con datos de prueba en una base aparte): Estadísticas y "Mis
+     apuestas" caben sin desplazamiento horizontal. El menú de Apuestas pasó a pestañas (los filtros siguen siendo
+     botones redondos) y el ROI de cada mes ya no se parte en dos líneas.
 
 ## Decisiones aprobadas (Fase 5)
 
@@ -874,22 +904,27 @@ Del paso 6, aprobadas el 2026-12-04:
 18. **Página del fantasma para todos los usuarios**, aparte de "Mis apuestas" (es del sistema, no de un usuario).
 19. **Cuotas de cierre guardadas para toda la tabla**, no solo para el fantasma; el reporte sigue mostrando la de antes.
 
+Del paso 7, aprobadas el 2026-12-04:
+
+20. **"Faltan datos" hasta las 200 apuestas** en las cuatro condiciones del avance (con su lectura de ahora), para no
+    mostrar un ✓ o ✗ con 10 partidos. Con 200 o más, cada una da ✓ o ✗ como en la Fase 4 (le gana a lo normal: Brier
+    más bajo, sin pedir margen).
+21. **Las mismas semanas** (con un ajuste del usuario): cada sencilla tuya de práctica cuenta en la semana (lunes a
+    domingo, hora de El Salvador) de su partido; el fantasma, en la de su partido. Solo tus sencillas, contra todas las
+    del fantasma de esas semanas (Media o más); los folds van aparte. El margen de la diferencia suma los dos márgenes
+    como si fueran independientes (aproximado: son los mismos partidos).
+22. **Pocos datos = menos de 200 apuestas** en todas las secciones (la misma cifra de la regla), también en tu práctica
+    y tu registro real.
+23. **Por mes, rachas y caídas:** sí, hechos en el paso 8.
+
 ## Dudas para revisar
 
-Del paso 7 (2026-12-04):
-1. **"Faltan datos" hasta las 200 apuestas** en las cuatro condiciones del avance (con su lectura de ahora), para no
-   mostrar un ✓ o ✗ con 10 partidos. Con 200 o más, cada una da ✓ o ✗ como en la Fase 4 (le gana a lo normal: Brier
-   más bajo, sin pedir margen).
-2. **Las mismas semanas:** cada apuesta tuya cuenta en la semana (lunes a domingo, hora de El Salvador) de su primer
-   partido; el fantasma, en la de su partido. Se comparan todas tus apuestas de práctica (sencillas y folds) con todas
-   las del fantasma de esas semanas (Media o más, como lo que tú puedes anotar). El margen de la diferencia suma los dos
-   márgenes como si fueran independientes (es aproximado: son los mismos partidos).
-3. **Pocos datos = menos de 200 apuestas** en todas las secciones (la misma cifra de la regla), también en tu práctica
-   y tu registro real.
-4. **Sin "por mes", rachas ni caídas** todavía: estaban en el plan de la Fase 5 pero no en el pedido del paso 7. ¿Se
-   agregan en el paso 8?
+Ninguna por ahora.
 
 ## Fuentes de datos por competición
+
+**Marcador en vivo: no se agrega con el plan gratis** (decisión del usuario, 2026-12-04). El sistema trabaja antes del
+partido y con resultados ya terminados; un marcador en vivo gastaría consultas que el plan gratis no tiene.
 
 Estado al 2026-12-04. El plan gratis de API-Football solo permite las temporadas 2022 a 2024.
 
@@ -1024,14 +1059,17 @@ Quedan abiertos:
   nueva). Descargar datos de API-Football que falten gasta consultas: avisar antes.
 - Goleador: revisar si sale inflado (Raphinha 62 % contra el Celta el 2026-12-03) con `historial:vigilar` (paso 11).
 
-### Pendientes para la Fase 5
+### Pendientes de la Fase 5 (cerrada el 2026-12-04)
 
-- El registro de apuestas debe tener un modo "de práctica" (sin dinero) para anotar folds y ver si habría ganado.
-  Si la Fase 4 dice que el sistema no está listo para apostar con dinero real, en 2026/27 se usa solo así.
+- Hecho: modo práctica (por defecto), registro real, folds, práctica automática y estadísticas.
+- En junio de 2027 (o antes con una versión 2.7): aplicar la regla `dinero_real` con lo que muestra "Avance hacia
+  dinero real". Hasta entonces, nada sugiere subir montos ni pasar a dinero real.
 
 ### Pendientes para la Fase 6
 
+- Bot de Telegram: pronósticos de la mañana y avisos de bajas de último momento.
 - Telegram: aviso 1 hora antes del partido para confirmar alineaciones y bajas.
+- Rediseño de `/historial` (pedido por el usuario al cerrar la Fase 5).
 - Registrar apuestas desde la imagen que genera Bet365 al compartir una apuesta o fold (pedido por el usuario el
   2026-12-04): subirla a la web o mandarla al bot de Telegram. El sistema lee la imagen (comparar OCR local gratis
   contra IA con visión), empareja los equipos con las equivalencias (`team_aliases`) y los mercados con los del

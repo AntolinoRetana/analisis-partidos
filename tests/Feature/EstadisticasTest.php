@@ -3,6 +3,7 @@
 use App\Apuestas\EstadisticasDeApuestas;
 use App\Evaluacion\AvanceHaciaDineroReal;
 use App\Evaluacion\PracticaAutomatica;
+use App\Evaluacion\ResumenDePracticaAutomatica;
 use App\Models\Bet;
 use App\Models\Competition;
 use App\Models\Fixture;
@@ -95,13 +96,14 @@ it('mide la práctica: total, sencillas contra folds, folds por tamaño, por mer
         ->and(array_map(fn ($f) => $f['apuestas'], $p['por_nivel']))->toBe(['Alta' => 0, 'Media-alta' => 1]);
 });
 
-it('compara tus elecciones con el fantasma en las mismas semanas', function () {
+it('compara solo tus sencillas con el fantasma en las mismas semanas', function () {
     $c = app(EstadisticasDeApuestas::class)->practica($this->yo)['contra_fantasma'];
 
-    // Fantasma de esa semana: 5 apuestas, +1 u (ROI +20 %); tú: ROI +160 %
+    // Fantasma de esa semana: 5 apuestas, +1 u (ROI +20 %); tus sencillas: 1 jugada, +0.5 u (los folds van aparte)
     expect($c['semanas'])->toBe(1)
+        ->and([$c['tuyas']['apuestas'], $c['tuyas']['ganancia']])->toBe([1, 0.5])
         ->and([$c['fantasma']['apuestas'], $c['fantasma']['ganancia']])->toBe([5, 1.0])
-        ->and($c['diferencia'])->toEqualWithDelta(1.6 - 0.2, 1e-9)
+        ->and($c['diferencia'])->toEqualWithDelta(0.5 - 0.2, 1e-9)
         ->and($c['lectura'])->toBe('Todavía pocos datos para comparar');
 
     // En semanas sin apuestas tuyas, el fantasma no cuenta
@@ -109,6 +111,30 @@ it('compara tus elecciones con el fantasma en las mismas semanas', function () {
     $apuestas = Bet::where('user_id', $this->yo->id)->where('mode', 'practica')->whereNotNull('settled_at')->with('selections.fixture')->get();
     $apuestas->each(fn (Bet $b) => $b->selections->each(fn ($s) => $s->fixture->kickoff_at = Carbon::parse('2026-12-12 15:00', 'UTC')));
     expect(app(EstadisticasDeApuestas::class)->contraElFantasma($apuestas)['fantasma']['apuestas'])->toBe(0);
+});
+
+it('da los meses, la racha perdedora y la peor caída con el mismo cálculo de los exámenes', function () {
+    $e = app(EstadisticasDeApuestas::class);
+    $p = $e->practica($this->yo);
+
+    // Práctica en orden: +0.5, +4, −0.5 u. Sin ajustes, banca de 100 u (1 % por apuesta)
+    expect(array_keys($p['meses']))->toBe(['2026-12'])
+        ->and($p['meses']['2026-12']['apuestas'])->toBe(3)
+        ->and($p['rachas'])->toMatchArray(['racha' => 1, 'rachas5' => 0, 'caida' => 0.5])
+        ->and($p['rachas']['caida_pct'])->toEqualWithDelta(0.5 / 104.5, 1e-9);
+
+    // Con 2 % por apuesta, la banca es de 50 unidades
+    $this->yo->betSettings()->create(['valid_from' => '2026-12-01', 'bankroll' => 500, 'stake_percent' => 2]);
+    expect($e->practica($this->yo)['rachas']['caida_pct'])->toEqualWithDelta(0.5 / 54.5, 1e-9);
+
+    // Real sin banca real: la caída en dinero, sin %
+    expect($e->real($this->yo)['rachas'])->toMatchArray(['racha' => 1, 'caida' => 10.0, 'caida_pct' => null]);
+
+    // Fantasma en orden de partido y mercado: +0.5, −1, −1, +1, +1.5 → 2 perdidas seguidas y caída de 2 u
+    $f = app(ResumenDePracticaAutomatica::class)->resumen();
+    expect($f['rachas'])->toMatchArray(['racha' => 2, 'rachas5' => 0, 'caida' => 2.0])
+        ->and($f['meses']['2026-12']['ganancia'])->toBe(1.0)
+        ->and(ResumenDePracticaAutomatica::nombreDelMes('2026-12'))->toBe('diciembre de 2026');
 });
 
 it('separa el registro real dentro y fuera del sistema', function () {
@@ -160,6 +186,10 @@ it('muestra la página de estadísticas, con lo de cada usuario por separado', f
         ->assertSeeText('No cuenta para decidir si el sistema sirve')
         ->assertSeeText('Fuera del sistema (alguna Baja o sin pronóstico)')
         ->assertSeeText('Todavía pocos datos para concluir (3 de 200 apuestas)')
+        ->assertSeeText('Diciembre de 2026: 3 apuestas · +4.00 u')
+        ->assertSeeText('Racha perdedora más larga: 2 apuestas seguidas')
+        ->assertSeeText('En los exámenes, una racha de 6 a 9 perdidas seguidas fue normal')
+        ->assertSeeText('Los folds van aparte')
         ->assertDontSeeText('Por ahora cumple');
 
     // Otro usuario ve el fantasma y el avance, pero no mis apuestas

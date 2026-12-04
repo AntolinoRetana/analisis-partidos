@@ -2,6 +2,7 @@
 
 namespace App\Apuestas;
 
+use App\Console\Commands\ExamenGanancia;
 use App\Evaluacion\ResumenDePracticaAutomatica;
 use App\Futbol\Confianza\Nivel;
 use App\Futbol\Examen\MedidasDelExamen;
@@ -16,7 +17,7 @@ use Illuminate\Support\Collection;
 // apuesta (un fold es una sola apuesta).
 final class EstadisticasDeApuestas
 {
-    public function __construct(private ResumenDePracticaAutomatica $fantasma) {}
+    public function __construct(private ResumenDePracticaAutomatica $fantasma, private AjustesDeApuestas $ajustes) {}
 
     // Práctica, en unidades: total, sencillas y folds, folds por tamaño, sencillas por tipo de mercado y por nivel, y
     // tus elecciones contra el fantasma en las mismas semanas
@@ -27,12 +28,17 @@ final class EstadisticasDeApuestas
         $porTipo = $sencillas->groupBy(fn (Bet $b) => TiposDeMercado::de($b->selections->first()->market ?? '') ?? 'otro');
         $porNivel = $sencillas->groupBy(fn (Bet $b) => $b->selections->first()->confidence);
 
-        return $this->comunes($apuestas, false) + [
+        // Banca en unidades para la caída en %: 100 / porcentaje por apuesta (con 1 %, 100 unidades)
+        $ajustes = $this->ajustes->vigentes($usuario);
+        $banca = 100 / ($ajustes->stake_percent ?? 1);
+
+        return $this->comunes($apuestas, false, $banca) + [
             'por_tipo' => collect(TiposDeMercado::TIPOS)->filter(fn ($n, $t) => $porTipo->has($t))
                 ->mapWithKeys(fn ($nombre, $t) => [$nombre => $this->medir($porTipo[$t], false)])->all(),
             'por_nivel' => collect(array_reverse(Nivel::cases()))->filter(fn (Nivel $n) => $porNivel->has($n->value))
                 ->mapWithKeys(fn (Nivel $n) => [$n->nombre() => $this->medir($porNivel[$n->value], false)])->all(),
-            'contra_fantasma' => $this->contraElFantasma($apuestas),
+            // Solo sencillas: los folds tienen mucha más varianza y van aparte
+            'contra_fantasma' => $this->contraElFantasma($sencillas),
             'pendientes' => Bet::de($usuario)->where('mode', Bet::PRACTICA)->whereNull('settled_at')->count(),
         ];
     }
@@ -41,21 +47,22 @@ final class EstadisticasDeApuestas
     public function real(User $usuario): array
     {
         $apuestas = $this->liquidadas($usuario, Bet::REAL);
+        // Banca real en dinero para la caída en %; sin banca real, sin %
+        $banca = $this->ajustes->vigentes($usuario)?->real_bankroll;
 
-        return $this->comunes($apuestas, true) + [
+        return $this->comunes($apuestas, true, $banca === null ? null : (float) $banca) + [
             'dentro' => $this->medir($apuestas->filter(fn (Bet $b) => $b->dentroDelSistema()), true),
             'fuera' => $this->medir($apuestas->reject(fn (Bet $b) => $b->dentroDelSistema()), true),
             'pendientes' => Bet::de($usuario)->where('mode', Bet::REAL)->whereNull('settled_at')->count(),
         ];
     }
 
-    // Tus apuestas de práctica contra las del fantasma en los partidos de las mismas semanas (lunes a domingo, por el
-    // primer partido de cada apuesta). ['tuyas', 'fantasma', 'semanas', 'diferencia' (ROI tuyo − ROI del fantasma),
+    // Tus sencillas de práctica contra las apuestas del fantasma en los partidos de las mismas semanas (lunes a
+    // domingo, por el partido de cada apuesta). ['tuyas', 'fantasma', 'semanas', 'diferencia' (ROI tuyo − ROI del fantasma),
     // 'margen', 'lectura']
     public function contraElFantasma(Collection $apuestas): array
     {
-        $semanas = $apuestas->map(fn (Bet $b) => ResumenDePracticaAutomatica::semana(
-            $b->selections->map(fn (BetSelection $s) => $s->fixture?->kickoff_at)->filter()->min() ?? $b->placed_at))->unique()->values()->all();
+        $semanas = $apuestas->map(fn (Bet $b) => ResumenDePracticaAutomatica::semana(self::inicio($b)))->unique()->values()->all();
         $tuyas = $this->medir($apuestas, false);
         $fantasma = $this->fantasma->enSemanas($semanas);
         $hay = $tuyas['roi'] !== null && $fantasma['roi'] !== null;
@@ -107,17 +114,31 @@ final class EstadisticasDeApuestas
         ];
     }
 
-    private function liquidadas(User $usuario, string $modo): Collection
+    // Primer partido de la apuesta (sin partido, cuando se anotó)
+    private static function inicio(Bet $b): mixed
     {
-        return Bet::de($usuario)->where('mode', $modo)->whereNotNull('settled_at')->with('selections.fixture')->orderBy('placed_at')->get();
+        return $b->selections->map(fn (BetSelection $s) => $s->fixture?->kickoff_at)->filter()->min() ?? $b->placed_at;
     }
 
-    // Total, sencillas contra folds y folds por tamaño
-    private function comunes(Collection $apuestas, bool $dinero): array
+    // En orden de su primer partido, para las rachas y los meses
+    private function liquidadas(User $usuario, string $modo): Collection
+    {
+        return Bet::de($usuario)->where('mode', $modo)->whereNotNull('settled_at')->with('selections.fixture')->get()
+            ->sortBy(fn (Bet $b) => [self::inicio($b)->getTimestamp(), $b->id])->values();
+    }
+
+    // Total, sencillas contra folds, folds por tamaño, por mes (del más nuevo al más viejo) y rachas con caída
+    private function comunes(Collection $apuestas, bool $dinero, ?float $banca): array
     {
         $folds = $apuestas->filter(fn (Bet $b) => $b->selections->count() > 1);
+        $jugadas = $apuestas->where('status', '!=', 'anulada');
+        $rachas = ExamenGanancia::rachas($jugadas->map(fn (Bet $b) => $dinero ? $b->profit : $b->profit / $b->unit_value)->values()->all(), $banca ?? 100.0);
 
         return [
+            'meses' => $apuestas->groupBy(fn (Bet $b) => ResumenDePracticaAutomatica::mes(self::inicio($b)))->sortKeysDesc()
+                ->map(fn (Collection $g) => $this->medir($g, $dinero))->all(),
+            // Sin banca (real sin banca real), la caída no se da en %
+            'rachas' => $banca === null ? ['caida_pct' => null] + $rachas : $rachas,
             'total' => $this->medir($apuestas, $dinero),
             'sencillas' => $this->medir($apuestas->filter(fn (Bet $b) => $b->selections->count() === 1), $dinero),
             'folds' => $this->medir($folds, $dinero),

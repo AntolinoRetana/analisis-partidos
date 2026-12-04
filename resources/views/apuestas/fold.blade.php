@@ -68,7 +68,7 @@
                     @endforeach
                 </section>
 
-                {{-- Dos datos separados: la cuota (solo para medir la ganancia) y la probabilidad del sistema. No se mezclan. --}}
+                {{-- Dos datos en líneas separadas, que nunca se mezclan: lo que pagaría Bet365 (solo mide la ganancia) y lo que dice el sistema --}}
                 <section class="bg-white rounded-xl shadow-sm p-4 space-y-2">
                     <p class="text-sm text-gray-700">Cuota total: <span class="text-lg font-bold text-gray-900 tabular-nums" x-text="total ?? '—'">—</span>
                         <span class="text-xs text-gray-500">(producto de las cuotas)</span></p>

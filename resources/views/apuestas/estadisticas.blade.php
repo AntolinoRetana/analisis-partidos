@@ -7,6 +7,9 @@
         'faltan' => ['faltan datos', 'text-amber-700'],
     ];
     $signo = fn (float $x) => $x > 0 ? '+' : ($x < 0 ? '−' : '');
+    // Racha perdedora más larga de los exámenes (examen:ganancia): "6 a 9"
+    $examenes = config('apuestas.practica_automatica.racha_de_los_examenes', []);
+    $rachaDeLosExamenes = $examenes ? (min($examenes) === max($examenes) ? (string) min($examenes) : min($examenes).' a '.max($examenes)) : null;
 @endphp
 
 <x-app-layout>
@@ -62,6 +65,12 @@
             @foreach (Fantasma::NIVELES as $clave => $nombre)
                 @include('apuestas._medida', ['nombre' => "Nivel {$nombre}", 'f' => $fantasma['niveles'][$clave], 'dinero' => false, 'minimo' => $minimo])
             @endforeach
+            @include('apuestas._meses', ['meses' => $fantasma['meses'], 'dinero' => false])
+            @include('apuestas._rachas', ['r' => $fantasma['rachas'], 'apuestas' => $fantasma['total']['apuestas'], 'dinero' => false, 'banca' => 'de una banca de 100 u'])
+            @if ($rachaDeLosExamenes)
+                <p class="text-xs text-gray-500">En los exámenes, una racha de {{ $rachaDeLosExamenes }} perdidas seguidas fue normal (la más larga de
+                    cada temporada, con las opciones Alta y Media-alta).</p>
+            @endif
         </section>
 
         {{-- 3. Mi práctica --}}
@@ -73,9 +82,10 @@
             @php($c = $practica['contra_fantasma'])
             <div class="p-3 rounded-lg bg-gray-50 text-sm space-y-1">
                 <p class="font-medium text-gray-800">Tus elecciones contra el fantasma</p>
-                <p class="text-xs text-gray-500">En las mismas semanas ({{ $c['semanas'] }}): ¿elegir a mano suma o resta frente a apostar todo lo del sistema?</p>
+                <p class="text-xs text-gray-500">Tus sencillas en las mismas semanas ({{ $c['semanas'] }}): ¿elegir a mano suma o resta frente a apostar
+                    todo lo del sistema? Los folds van aparte: varían mucho más y ensuciarían la comparación.</p>
                 @if ($c['diferencia'] !== null)
-                    <p class="text-gray-700 tabular-nums">Tú: ROI {{ $signo($c['tuyas']['roi']).number_format(abs(100 * $c['tuyas']['roi']), 1) }} % en {{ $c['tuyas']['apuestas'] }} ·
+                    <p class="text-gray-700 tabular-nums">Tus sencillas: ROI {{ $signo($c['tuyas']['roi']).number_format(abs(100 * $c['tuyas']['roi']), 1) }} % en {{ $c['tuyas']['apuestas'] }} ·
                         fantasma: ROI {{ $signo($c['fantasma']['roi']).number_format(abs(100 * $c['fantasma']['roi']), 1) }} % en {{ $c['fantasma']['apuestas'] }}</p>
                     <p class="text-gray-700 tabular-nums">Diferencia: {{ $signo($c['diferencia']).number_format(abs(100 * $c['diferencia']), 1) }} puntos{{ $c['margen'] !== null ? ' ± '.number_format(100 * $c['margen'], 1) : '' }}</p>
                 @endif
@@ -88,6 +98,9 @@
             @foreach ($practica['por_tamano'] as $n => $f)
                 @include('apuestas._medida', ['nombre' => "Folds de {$n}", 'f' => $f, 'dinero' => false, 'minimo' => $minimo])
             @endforeach
+
+            @include('apuestas._meses', ['meses' => $practica['meses'], 'dinero' => false])
+            @include('apuestas._rachas', ['r' => $practica['rachas'], 'apuestas' => $practica['total']['apuestas'], 'dinero' => false, 'banca' => 'de tu banca de práctica'])
 
             @if ($practica['por_tipo'])
                 <h3 class="pt-2 text-sm font-semibold text-gray-700">Sencillas por mercado</h3>
@@ -119,6 +132,8 @@
             @foreach ($real['por_tamano'] as $n => $f)
                 @include('apuestas._medida', ['nombre' => "Folds de {$n}", 'f' => $f, 'dinero' => true, 'minimo' => $minimo])
             @endforeach
+            @include('apuestas._meses', ['meses' => $real['meses'], 'dinero' => true])
+            @include('apuestas._rachas', ['r' => $real['rachas'], 'apuestas' => $real['total']['apuestas'], 'dinero' => true, 'banca' => 'de tu banca real'])
         </section>
 
         <p class="text-xs text-gray-500">

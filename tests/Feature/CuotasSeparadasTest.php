@@ -145,3 +145,45 @@ it('la práctica automática no la usa el motor, solo escribe en su tabla y no j
     // Lo que elige el fantasma y lo que mide el avance sale de los pronósticos en vivo, que no leen cuotas
     expect(File::get(app_path('Services/Historial/PronosticosEnVivo.php')))->not->toMatch('/\bodds?\b|odds_reference|OddsReference|cuota/i');
 });
+
+// Cierre de la Fase 5: todas las clases y vistas de la fase, revisadas a propósito. Ninguna línea junta la cuota con
+// la probabilidad (nada de "valor" ni "ventaja"), y una clase nueva en app/Apuestas o app/Evaluacion obliga a revisarla.
+it('cubre todas las clases y vistas de la Fase 5', function () {
+    $fase5 = [
+        'Apuestas/AjustesDeApuestas.php', 'Apuestas/AnotadorDeApuestas.php', 'Apuestas/EstadisticasDeApuestas.php',
+        'Apuestas/FoldEnArmado.php', 'Apuestas/LimitesDePerdida.php', 'Apuestas/LiquidadorDeApuestas.php',
+        'Apuestas/OpcionesParaAnotar.php',
+        'Console/Commands/LiquidarApuestas.php', 'Console/Commands/PracticaAutomaticaCommand.php',
+        'Evaluacion/AvanceHaciaDineroReal.php', 'Evaluacion/PracticaAutomatica.php', 'Evaluacion/ResumenDePracticaAutomatica.php',
+        'Http/Controllers/AjustesDeApuestasController.php', 'Http/Controllers/ApuestasController.php',
+        'Http/Controllers/EstadisticasController.php', 'Http/Controllers/FoldController.php',
+        'Http/Controllers/PracticaAutomaticaController.php',
+        'Models/Bet.php', 'Models/BetSelection.php', 'Models/BetSetting.php',
+        'Services/Historial/PronosticosEnVivo.php',
+    ];
+
+    $carpeta = fn (string $c) => collect(File::files(app_path($c)))->map(fn ($a) => "{$c}/".$a->getFilename())->sort()->values()->all();
+    expect($carpeta('Apuestas'))->toBe(array_values(array_filter($fase5, fn ($f) => str_starts_with($f, 'Apuestas/'))))
+        // Las dos de la Fase 4 (vara de medir con Bet365) tienen sus propias pruebas arriba
+        ->and($carpeta('Evaluacion'))->toBe(['Evaluacion/AvanceHaciaDineroReal.php', 'Evaluacion/ComparacionConBet365.php',
+            'Evaluacion/PracticaAutomatica.php', 'Evaluacion/ResumenDePracticaAutomatica.php', 'Evaluacion/SimulacionDeGanancia.php']);
+
+    $archivos = array_merge(
+        array_map(fn ($f) => app_path($f), $fase5),
+        array_map(fn ($a) => $a->getPathname(), File::files(resource_path('views/apuestas'))),
+    );
+
+    foreach ($archivos as $archivo) {
+        expect($archivo)->toBeFile();
+
+        foreach (explode("\n", File::get($archivo)) as $n => $linea) {
+            expect(preg_match('/\bodds?\b.*probab|probab.*\bodds?\b|cuota.*probab|probab.*cuota/i', $linea))
+                ->toBe(0, basename($archivo).':'.($n + 1));
+        }
+    }
+
+    // El motor de cálculo no llega a nada de la fase
+    foreach (File::allFiles(app_path('Futbol')) as $archivo) {
+        expect($archivo->getContents())->not->toMatch('/App\\\\Apuestas|App\\\\Evaluacion|PronosticosEnVivo|practica_automatica/');
+    }
+});

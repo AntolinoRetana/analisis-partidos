@@ -361,9 +361,10 @@ class ExamenGanancia extends Command
     }
 
     // Racha perdedora más larga, cuántas rachas de 5 o más, y peor caída desde el punto más alto (unidades y % de la
-    // banca en ese punto, empezando con BANCA unidades)
-    public static function rachas(array $ganancias): array
+    // banca en ese punto, empezando con BANCA unidades o con $banca). También la usan las estadísticas de la Fase 5.
+    public static function rachas(array $ganancias, ?float $banca = null): array
     {
+        $banca ??= self::BANCA;
         $racha = $actual = $rachas5 = 0;
         $acumulado = $maximo = $caida = $caidaPct = 0.0;
 
@@ -379,7 +380,7 @@ class ExamenGanancia extends Command
             $acumulado += $g;
             $maximo = max($maximo, $acumulado);
             $caida = max($caida, $maximo - $acumulado);
-            $caidaPct = max($caidaPct, ($maximo - $acumulado) / (self::BANCA + $maximo));
+            $caidaPct = max($caidaPct, ($maximo - $acumulado) / ($banca + $maximo));
         }
 
         return ['racha' => $racha, 'rachas5' => $rachas5, 'caida' => $caida, 'caida_pct' => $caidaPct];

@@ -2,6 +2,7 @@
 
 namespace App\Evaluacion;
 
+use App\Console\Commands\ExamenGanancia;
 use App\Futbol\Examen\MedidasDelExamen;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -30,7 +31,16 @@ final class ResumenDePracticaAutomatica
             'cierre' => $conCuota->where('odd_moment', 'cierre')->count(),
             'versiones' => $filas->pluck('model_version')->unique()->sort()->values()->all(),
             'minimo' => (int) config('apuestas.practica_automatica.minimo'),
+            'meses' => $this->porMes($conCuota),
+            // En orden de fecha; caída en % de una banca de 100 unidades, como en los exámenes
+            'rachas' => ExamenGanancia::rachas($conCuota->where('outcome', '!=', 'anulada')->map(fn ($f) => (float) $f->profit)->values()->all()),
         ];
+    }
+
+    // [mes ('AAAA-MM') => medidas], del más nuevo al más viejo
+    private function porMes(Collection $filas): array
+    {
+        return $filas->groupBy(fn ($f) => self::mes($f->kickoff_at))->sortKeysDesc()->map(fn ($g) => $this->medir($g))->all();
     }
 
     // Un mercado ('1x2' o 'goles') con esos niveles (para la regla dinero_real: Alta y Media-alta)
@@ -43,6 +53,20 @@ final class ResumenDePracticaAutomatica
     public function enSemanas(array $semanas): array
     {
         return $this->medir($this->filas()->whereNotNull('odd_moment')->filter(fn ($f) => in_array(self::semana($f->kickoff_at), $semanas, true)));
+    }
+
+    // Mes de un momento en hora de El Salvador ('AAAA-MM') y su nombre ('diciembre de 2026')
+    public static function mes(Carbon|string $momento): string
+    {
+        return Carbon::parse($momento, 'UTC')->setTimezone(config('app.display_timezone'))->format('Y-m');
+    }
+
+    public static function nombreDelMes(string $mes): string
+    {
+        $nombres = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+        [$anio, $numero] = explode('-', $mes);
+
+        return $nombres[(int) $numero - 1]." de {$anio}";
     }
 
     // Lunes de la semana de un momento, en hora de El Salvador ('AAAA-MM-DD')
@@ -73,6 +97,7 @@ final class ResumenDePracticaAutomatica
     {
         return DB::table('practica_automatica as x')
             ->join('fixtures as f', 'f.id', '=', 'x.fixture_id')
+            ->orderBy('f.kickoff_at')->orderBy('x.fixture_id')->orderBy('x.market')->orderBy('x.selection')
             ->get(['x.fixture_id', 'x.model_version', 'x.market', 'x.confidence', 'x.outcome', 'x.odd_moment', 'x.profit',
                 'x.probability', 'f.kickoff_at']);
     }
