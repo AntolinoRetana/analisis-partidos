@@ -81,8 +81,8 @@
                             </div>
                             <div class="mt-1 flex justify-between items-center gap-2">
                                 <div class="min-w-0 font-medium text-gray-900 truncate">{{ $f->homeTeam->name }} – {{ $f->awayTeam->name }}</div>
-                                @if ($f->home_goals !== null)
-                                    <div class="font-bold text-gray-900 tabular-nums whitespace-nowrap">{{ $f->home_goals }} - {{ $f->away_goals }}</div>
+                                @if ($final = $f->textoFinal())
+                                    <div class="rounded-full bg-gray-900 px-2 py-0.5 text-xs font-bold text-white tabular-nums whitespace-nowrap">{{ $final }}</div>
                                 @endif
                             </div>
                             @if ($c = $cabeceras[$f->id])

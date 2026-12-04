@@ -38,6 +38,9 @@ return [
     'football_data_org' => [
         'key' => env('FOOTBALL_DATA_ORG_KEY'),
         'base_url' => env('FOOTBALL_DATA_ORG_BASE_URL', 'https://api.football-data.org/v4'),
+        // El plan gratis pide máximo 10 por minuto y no dice un tope por día: este es un freno propio
+        // (datos:actualizar usa 14 al día; resultados:recientes, unas pocas)
+        'daily_limit' => (int) env('FOOTBALL_DATA_ORG_DAILY_LIMIT', 200),
     ],
 
     'api_football' => [

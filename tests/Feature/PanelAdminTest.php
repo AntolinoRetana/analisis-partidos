@@ -14,6 +14,8 @@ it('muestra al admin las consultas de hoy', function () {
         ->assertOk()
         ->assertSee('2 de 100')
         ->assertSee('Quedan 98')
+        // football-data.org lleva su propia cuenta
+        ->assertSee('Consultas a football-data.org hoy')
         ->assertSee('18:00');
 });
 

@@ -1,11 +1,13 @@
 <?php
 
 use App\Services\Operacion\EjecutorDeTareas;
+use App\Services\Operacion\EsperaDeLaBase;
 use App\Services\Operacion\TareasProgramadas;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Sleep;
 use Symfony\Component\Yaml\Yaml;
 
 // Ejecutor falso: anota lo que corre y falla las tareas de $this->sinInternet
@@ -35,8 +37,10 @@ beforeEach(function () {
     };
 });
 
-const TODAS = ['csv:importar', 'datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar', 'practica:automatica'];
-const DIARIAS = ['datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar'];
+const TODAS = ['csv:importar', 'datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar', 'practica:automatica',
+    'resultados:recientes'];
+// Las diarias y la de cada hora (resultados:recientes)
+const DIARIAS = ['datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar', 'resultados:recientes'];
 
 it('corre en orden lo que falta y no lo repite en el mismo día', function () {
     // Miércoles 9 de diciembre, 10:00 en El Salvador
@@ -45,8 +49,10 @@ it('corre en orden lo que falta y no lo repite en el mismo día', function () {
     expect(($this->correr)())->toBe(TODAS)
         ->and(($this->correr)())->toBe([]);
 
+    // Otra hora del mismo día: solo la de cada hora
     $this->travelTo('2026-12-09 23:00');
-    expect(($this->correr)())->toBe([]);
+    expect(($this->correr)())->toBe(['resultados:recientes'])
+        ->and(($this->correr)())->toBe([]);
 });
 
 it('sin internet no marca como hecha la tarea y la reintenta la hora siguiente, sin repetir lo demás', function () {
@@ -61,12 +67,12 @@ it('sin internet no marca como hecha la tarea y la reintenta la hora siguiente, 
 
     // Sigue sin internet: solo se reintentan las que fallaron
     $this->travelTo('2026-12-09 15:00');
-    expect(($this->correr)())->toBe(['datos:actualizar', 'csv:proximos']);
+    expect(($this->correr)())->toBe(['datos:actualizar', 'csv:proximos', 'resultados:recientes']);
 
     // Vuelve la red: llegan los datos y se rehacen los pronósticos y el historial con ellos
     $this->sinInternet = [];
     $this->travelTo('2026-12-09 16:00');
-    expect(($this->correr)())->toBe(['datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar'])
+    expect(($this->correr)())->toBe(['datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar', 'resultados:recientes'])
         ->and(DB::table('tareas_programadas')->where('tarea', 'datos:actualizar')->value('error'))->toBeNull()
         ->and(($this->correr)())->toBe([]);
 });
@@ -99,7 +105,7 @@ it('si csv:importar falla el martes, lo reintenta cada hora y al lograrlo rehace
 
     $this->sinInternet = [];
     $this->travelTo('2026-12-16 13:00');
-    expect(($this->correr)())->toBe(['csv:importar', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar', 'practica:automatica']);
+    expect(($this->correr)())->toBe(['csv:importar', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar', 'practica:automatica', 'resultados:recientes']);
 });
 
 it('calcula el inicio del día y de la semana en hora de El Salvador', function () {
@@ -111,7 +117,9 @@ it('calcula el inicio del día y de la semana en hora de El Salvador', function 
         // Martes 8 de diciembre a las 00:00 local
         ->and($inicio('semana', '2026-12-08 07:00'))->toBe('2026-12-08 06:00:00')
         ->and($inicio('semana', '2026-12-14 12:00'))->toBe('2026-12-08 06:00:00')
-        ->and($inicio('semana', '2026-12-08 05:00'))->toBe('2026-12-01 06:00:00');
+        ->and($inicio('semana', '2026-12-08 05:00'))->toBe('2026-12-01 06:00:00')
+        // Cada hora: desde el inicio de la hora
+        ->and($inicio('hora', '2026-12-09 03:47'))->toBe('2026-12-09 03:00:00');
 });
 
 it('un error inesperado de un comando cuenta como fallo y no detiene a los demás', function () {
@@ -170,4 +178,50 @@ it('al arrancar el contenedor suelta el candado de una corrida cortada', functio
     $this->artisan('ponerse-al-dia', ['--al-arrancar' => true])->assertSuccessful();
     expect($this->corridas)->toBe(TODAS)
         ->and(Cache::lock('ponerse-al-dia', 60)->get())->toBeTrue();
+});
+
+// Arranque seguro: después de un corte de luz PostgreSQL tarda en responder
+it('al arrancar espera a que la base responda y después corre las tareas', function () {
+    Sleep::fake();
+    config(['tareas.espera_base' => ['segundos_maximo' => 30, 'cada_segundos' => 3]]);
+    $intentos = 0;
+    // La base responde al cuarto intento
+    app()->instance(EsperaDeLaBase::class, new EsperaDeLaBase(function () use (&$intentos) {
+        return ++$intentos >= 4;
+    }));
+    $this->travelTo('2026-12-09 16:00');
+
+    $this->artisan('ponerse-al-dia', ['--al-arrancar' => true])->assertSuccessful();
+
+    expect($intentos)->toBe(4)
+        ->and($this->corridas)->toBe(TODAS);
+    Sleep::assertSleptTimes(3);
+    Sleep::assertSequence([Sleep::for(3)->seconds(), Sleep::for(3)->seconds(), Sleep::for(3)->seconds()]);
+});
+
+it('si la base no responde en el tiempo máximo, no corre nada y avisa', function () {
+    Sleep::fake();
+    config(['tareas.espera_base' => ['segundos_maximo' => 30, 'cada_segundos' => 3]]);
+    $intentos = 0;
+    app()->instance(EsperaDeLaBase::class, new EsperaDeLaBase(function () use (&$intentos) {
+        $intentos++;
+
+        return false;
+    }));
+
+    $this->artisan('ponerse-al-dia', ['--al-arrancar' => true])
+        ->expectsOutputToContain('La base de datos no respondió en 30 segundos')
+        ->assertFailed();
+
+    // 30 segundos de espera: 11 intentos con 10 pausas de 3 segundos
+    expect($intentos)->toBe(11)
+        ->and($this->corridas)->toBe([]);
+    Sleep::assertSleptTimes(10);
+});
+
+it('con la base de verdad responde al primer intento, sin esperar', function () {
+    Sleep::fake();
+
+    expect(app(EsperaDeLaBase::class)->esperar())->toBeTrue();
+    Sleep::assertNeverSlept();
 });

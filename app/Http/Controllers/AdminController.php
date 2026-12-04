@@ -21,6 +21,8 @@ class AdminController extends Controller
             // La cuota se reinicia a las 00:00 UTC
             'reinicio' => now('UTC')->addDay()->startOfDay()->local(),
             'historial' => ApiUsage::where('api', 'football')->orderByDesc('date')->limit(7)->get(),
+            // football-data.org (plan gratis): calendario, resultados y goleadores
+            'fdo' => ['usadas' => $contador->usadas('football-data-org'), 'limite' => $contador->limite('football-data-org')],
         ]);
     }
 }

@@ -3,17 +3,23 @@
 namespace App\Services\FootballDataOrg;
 
 use App\Models\ApiResponse;
+use App\Services\ApiFootball\ContadorDeConsultas;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Sleep;
 use RuntimeException;
 
-// Única puerta hacia football-data.org (fuente secundaria)
+// Única puerta hacia football-data.org (fuente secundaria). Cada consulta pasa por el contador del día.
 class ClienteFootballDataOrg
 {
     // Límite del plan gratis
     private const POR_MINUTO = 10;
+
+    // Nombre en el contador de consultas
+    public const API = 'football-data-org';
+
+    public function __construct(private ContadorDeConsultas $contador) {}
 
     // Sin "limit" solo da los 10 primeros
     public static function rutaGoleadores(string $codigo): string
@@ -21,11 +27,11 @@ class ClienteFootballDataOrg
         return "competitions/{$codigo}/scorers?limit=500";
     }
 
-    // Devuelve la respuesta guardada si es de hoy
-    public function get(string $ruta): array
+    // Devuelve la respuesta guardada si es de hoy. $fresca: consulta aunque haya una de hoy (resultados del momento).
+    public function get(string $ruta, bool $fresca = false): array
     {
         $llave = "fdo:{$ruta}";
-        $guardada = ApiResponse::where('key', $llave)->first();
+        $guardada = $fresca ? null : ApiResponse::where('key', $llave)->first();
 
         if ($guardada?->fetched_at->isSameDay(now())) {
             return $guardada->payload;
@@ -42,6 +48,9 @@ class ClienteFootballDataOrg
             Sleep::for(RateLimiter::availableIn('football-data-org') + 1)->seconds();
         }
 
+        // Falla con LimiteDeConsultasAlcanzado si ya se llegó al tope del día
+        $this->contador->reservar(self::API);
+
         try {
             $respuesta = Http::baseUrl(config('services.football_data_org.base_url'))
                 ->withHeaders(['X-Auth-Token' => $clave])
@@ -49,6 +58,11 @@ class ClienteFootballDataOrg
                 ->get($ruta);
         } catch (ConnectionException) {
             throw new RuntimeException('No se pudo conectar con football-data.org.');
+        }
+
+        // La fuente pidió esperar: no es un error de datos
+        if ($respuesta->status() === 429) {
+            throw new DemasiadasConsultas('football-data.org pidió esperar (demasiadas consultas).');
         }
 
         if ($respuesta->failed() || ! is_array($respuesta->json())) {

@@ -2,7 +2,8 @@
 
 // Tareas que el sistema hace solo. No cambia el modelo (no entra en la huella).
 // ponerse-al-dia revisa cada hora, en este orden, si cada tarea ya terminó bien en su periodo; si no, la corre.
-// 'cada': 'dia' (desde las 00:00 de hoy) o 'semana' (desde el último martes a las 00:00), en hora de El Salvador.
+// 'cada': 'hora' (una vez por hora), 'dia' (desde las 00:00 de hoy) o 'semana' (desde el último martes a las 00:00),
+// en hora de El Salvador.
 // 'depende': si una de estas terminó bien después que la tarea, la tarea vuelve a correr (por ejemplo, los pronósticos
 // se hicieron sin internet y después llegaron los datos nuevos).
 return [
@@ -23,6 +24,21 @@ return [
         'apuestas:liquidar' => ['cada' => 'dia', 'depende' => ['historial:marcar']],
         // Fase 5, paso 6: práctica automática con las cuotas nuevas de csv:importar y los resultados ya marcados
         'practica:automatica' => ['cada' => 'semana', 'depende' => ['csv:importar']],
+        // Resultado final sin esperar al día siguiente: si no hay partidos pendientes, no consulta nada
+        'resultados:recientes' => ['cada' => 'hora', 'depende' => []],
+    ],
+
+    // resultados:recientes: partidos con pronóstico que empezaron hace más de 'horas_despues' horas (y menos de
+    // 'horas_maximo') y aún no tienen resultado. Pasado ese tiempo los trae datos:actualizar, como siempre.
+    'resultados_recientes' => [
+        'horas_despues' => 2,
+        'horas_maximo' => 24,
+    ],
+
+    // Arranque: cuánto esperar a que la base de datos responda (después de un corte de luz tarda en arrancar)
+    'espera_base' => [
+        'segundos_maximo' => 90,
+        'cada_segundos' => 3,
     ],
 
 ];

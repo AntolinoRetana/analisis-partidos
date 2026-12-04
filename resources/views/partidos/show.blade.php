@@ -24,6 +24,9 @@
                 <span class="text-2xl font-bold tabular-nums">{{ $partido->home_goals !== null ? "{$partido->home_goals} - {$partido->away_goals}" : 'vs' }}</span>
                 <h1 class="text-lg font-semibold leading-tight">{{ $visita }}</h1>
             </div>
+            @if ($final = $partido->textoFinal(true))
+                <p class="mt-3 inline-block rounded-full bg-white px-3 py-1 text-sm font-bold text-gray-900">{{ $final }}</p>
+            @endif
             @if ($partido->referee)
                 <p class="mt-2 text-xs text-gray-400">Árbitro: {{ $partido->referee }}</p>
             @endif

@@ -57,15 +57,31 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 - La laptop no siempre está encendida: el scheduler corre `ponerse-al-dia` cada hora (y una vez al arrancar el
   contenedor `scheduler`, con `--al-arrancar`, que suelta el candado de una corrida cortada por un apagado). En orden: `csv:importar` (semanal, desde el martes 00:00), `datos:actualizar`,
   `csv:proximos`, `pronosticos:generar`, `historial:marcar` y `apuestas:liquidar` (diarias, desde las 00:00) y
-  `practica:automatica` (semanal; vuelve a correr si `csv:importar` termina bien después), en hora de El Salvador.
-  Lista y dependencias en `config/tareas.php`; no toca el modelo ni la huella.
+  `practica:automatica` (semanal; vuelve a correr si `csv:importar` termina bien después) y `resultados:recientes`
+  (cada hora), en hora de El Salvador. Lista y dependencias en `config/tareas.php`; no toca el modelo ni la huella.
+- **Arranque seguro (2026-12-04):** antes de correr nada, `ponerse-al-dia` espera a que la base responda (reintenta cada
+  3 segundos, máximo 90; `tareas.espera_base`). Si no responde, avisa y la corrida de la hora siguiente lo intenta otra
+  vez. Lo pidió un corte de luz: PostgreSQL aún arrancaba cuando corrió `--al-arrancar`.
+- **Resultado final más rápido (`resultados:recientes`, 2026-12-04):** cada hora busca los partidos con pronóstico que
+  empezaron hace más de 2 horas (y menos de 24) y aún no tienen resultado, solo de las competiciones que trae
+  football-data.org (las 5 ligas activas, Champions y Brasileirão) y con su id de esa fuente. Si no hay ninguno, no
+  consulta nada; si hay, hace **una sola consulta** (`matches?competitions=...&dateFrom=...&dateTo=...`, todas las
+  competiciones y fechas juntas, sin la caché del día), guarda con el mismo sincronizador de `datos:actualizar`, marca el
+  historial de esos partidos y liquida las apuestas al momento. Las ligas que solo llegan por CSV siguen igual. Córners,
+  tarjetas y remates esperan el CSV, como siempre. Al llegar al límite del día o si la fuente pide esperar (429), no
+  es error: lo intenta la hora siguiente. `--ver` muestra los pendientes sin consultar. Valores en
+  `tareas.resultados_recientes`. El reporte y la lista dicen "Final: 2-1" (en copas, a los 90 minutos, con la nota de
+  prórroga o penales en el reporte).
 - La tabla `tareas_programadas` guarda cuándo terminó bien cada tarea: lo hecho en su periodo no se repite. Si falla
   (sin internet, error de la fuente, excepción) no se marca, se anota el error y se reintenta la hora siguiente.
 - Dependencias: si `csv:importar`, `datos:actualizar` o `csv:proximos` terminan bien después de los pronósticos (por
   ejemplo, se hicieron sin internet), los pronósticos vuelven a correr; el historial, igual con las dos primeras.
 - Los pronósticos se guardan aunque sea tarde para los partidos que no han empezado; los empezados se saltan.
 - Las consultas a API-Football siguen pasando por el contador (bloquea al límite del día). Con el plan gratis estas
-  tareas no gastan consultas de API-Football.
+  tareas no gastan consultas de API-Football. Las de football-data.org también pasan por el contador (api
+  `football-data-org`, freno propio de 200 al día en `FOOTBALL_DATA_ORG_DAILY_LIMIT`; la fuente solo pide 10 por
+  minuto): `datos:actualizar` usa 14 al día y `resultados:recientes` una por hora con partidos pendientes. El panel de
+  administración muestra las dos cuentas.
 - A mano: `php artisan ponerse-al-dia` (`--ver` solo muestra el estado). Registro en `storage/logs/ponerse-al-dia.log`.
 - Todos los contenedores tienen `restart: unless-stopped`: arrancan solos cuando arranca Docker.
 
@@ -923,8 +939,7 @@ Ninguna por ahora.
 
 ## Fuentes de datos por competición
 
-**Marcador en vivo: no se agrega con el plan gratis** (decisión del usuario, 2026-12-04). El sistema trabaja antes del
-partido y con resultados ya terminados; un marcador en vivo gastaría consultas que el plan gratis no tiene.
+No hay marcador en vivo; el sistema muestra el resultado final cuando el partido termina.
 
 Estado al 2026-12-04. El plan gratis de API-Football solo permite las temporadas 2022 a 2024.
 
@@ -1083,6 +1098,5 @@ Quedan abiertos:
 - Probar las imágenes Docker en ARM64 (solo se probaron en amd64).
 - Configurar un servicio SMTP real (en desarrollo se usa Mailpit).
 - Crear el administrador en la Pi con `php artisan admin:crear`.
-- Tras un corte de luz (2026-12-04), `ponerse-al-dia --al-arrancar` falló porque PostgreSQL aún arrancaba: el
-  `depends_on` con `service_healthy` solo vale con `docker compose up`, no cuando Docker reinicia los contenedores
-  solo. Nada se perdió (la corrida de cada hora se pone al día), pero en la Pi conviene que espere a la base.
+- ~~Tras un corte de luz, `ponerse-al-dia --al-arrancar` falló porque PostgreSQL aún arrancaba~~: resuelto el
+  2026-12-04 (espera a la base, ver "Arranque seguro").

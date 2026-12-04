@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Operacion\EjecutorDeTareas;
+use App\Services\Operacion\EsperaDeLaBase;
 use App\Services\Operacion\TareasProgramadas;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
@@ -20,12 +21,20 @@ class PonerseAlDia extends Command
 
     protected $description = 'Corre las tareas programadas que faltan hoy (o esta semana) y anota cuándo terminaron bien';
 
-    public function handle(TareasProgramadas $tareas, EjecutorDeTareas $ejecutor): int
+    public function handle(TareasProgramadas $tareas, EjecutorDeTareas $ejecutor, EsperaDeLaBase $base): int
     {
         if ($this->option('ver')) {
             $this->estado($tareas);
 
             return self::SUCCESS;
+        }
+
+        // El candado y la lista de tareas viven en la base: primero hay que esperar a que responda (al arrancar
+        // después de un corte de luz, PostgreSQL tarda unos segundos)
+        if (! $base->esperar()) {
+            $this->error('La base de datos no respondió en '.config('tareas.espera_base.segundos_maximo').' segundos. Se intenta en la próxima hora.');
+
+            return self::FAILURE;
         }
 
         $candado = Cache::lock('ponerse-al-dia', 60 * config('tareas.candado_minutos'));
@@ -85,7 +94,7 @@ class PonerseAlDia extends Command
 
         foreach ($tareas->estado() as $tarea => $f) {
             $hora = fn ($t) => $t ? CarbonImmutable::parse($t, 'UTC')->setTimezone($zona)->format('d/m H:i') : '-';
-            $filas[] = [$tarea, $tareas->lista()[$tarea]['cada'] === 'semana' ? 'semanal' : 'diaria', $hora($f?->terminada_at),
+            $filas[] = [$tarea, ['semana' => 'semanal', 'dia' => 'diaria', 'hora' => 'cada hora'][$tareas->lista()[$tarea]['cada']], $hora($f?->terminada_at),
                 $tareas->falta($tarea, now()) ? 'FALTA' : 'al día',
                 $f?->error ? mb_strimwidth(str_replace("\n", ' ', $f->error), 0, 60, '…') : ''];
         }

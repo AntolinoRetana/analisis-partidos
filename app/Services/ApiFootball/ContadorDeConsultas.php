@@ -7,9 +7,15 @@ use Illuminate\Support\Facades\DB;
 // Lleva la cuenta diaria (en UTC) de cada API
 class ContadorDeConsultas
 {
-    public function limite(): int
+    // Límite del día de cada API (configurable en .env)
+    private const LIMITES = [
+        'football' => 'services.api_football.daily_limit',
+        'football-data-org' => 'services.football_data_org.daily_limit',
+    ];
+
+    public function limite(string $api = 'football'): int
     {
-        return (int) config('services.api_football.daily_limit');
+        return (int) config(self::LIMITES[$api] ?? self::LIMITES['football']);
     }
 
     public function usadas(string $api): int
@@ -32,11 +38,11 @@ class ContadorDeConsultas
 
         // Sumar solo si queda cupo, en una sola operación
         $sumadas = $this->fila($api, $dia)
-            ->where('requests', '<', $this->limite())
+            ->where('requests', '<', $this->limite($api))
             ->increment('requests', 1, ['updated_at' => now()]);
 
         if ($sumadas === 0) {
-            throw new LimiteDeConsultasAlcanzado($api, $this->limite());
+            throw new LimiteDeConsultasAlcanzado($api, $this->limite($api));
         }
     }
 

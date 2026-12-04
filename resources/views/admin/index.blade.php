@@ -27,6 +27,12 @@
             </div>
 
             <div class="bg-white shadow-sm rounded-lg p-6">
+                <h3 class="text-sm text-gray-500">Consultas a football-data.org hoy</h3>
+                <p class="mt-1 text-3xl font-semibold text-gray-900">{{ $fdo['usadas'] }} de {{ $fdo['limite'] }}</p>
+                <p class="mt-3 text-sm text-gray-600">Calendario, resultados y goleadores. Máximo 10 por minuto; el tope del día es propio.</p>
+            </div>
+
+            <div class="bg-white shadow-sm rounded-lg p-6">
                 <h3 class="text-sm text-gray-500">Últimos días con consultas (fecha UTC)</h3>
 
                 @forelse ($historial as $dia)

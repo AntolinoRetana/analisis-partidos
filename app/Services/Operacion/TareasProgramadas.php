@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 // Lleva la cuenta de cuándo terminó bien cada tarea programada (config/tareas.php) y dice cuáles faltan.
 // Una tarea falta si no terminó bien en su periodo (hoy o esta semana, en hora de El Salvador) o si una tarea de la
-// que depende terminó bien después que ella.
+// que depende terminó bien después que ella. Las de cada hora corren en cada corrida (una vez por hora).
 final class TareasProgramadas
 {
     public function lista(): array
@@ -33,9 +33,13 @@ final class TareasProgramadas
         return false;
     }
 
-    // Inicio del día o de la semana en hora local, devuelto en UTC
+    // Inicio de la hora, del día o de la semana en hora local, devuelto en UTC
     public function inicioDelPeriodo(string $cada, CarbonInterface $ahora): CarbonImmutable
     {
+        if ($cada === 'hora') {
+            return CarbonImmutable::instance($ahora)->utc()->startOfHour();
+        }
+
         $local = CarbonImmutable::instance($ahora)->setTimezone(config('app.display_timezone'))->startOfDay();
 
         if ($cada === 'semana') {
