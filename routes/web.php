@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AjustesDeApuestasController;
+use App\Http\Controllers\ApuestasController;
 use App\Http\Controllers\BajasController;
 use App\Http\Controllers\EquivalenciaController;
 use App\Http\Controllers\HistorialController;
@@ -20,6 +21,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/historial', [HistorialController::class, 'index'])->name('historial');
     Route::get('/apuestas/ajustes', [AjustesDeApuestasController::class, 'edit'])->name('apuestas.ajustes');
     Route::put('/apuestas/ajustes', [AjustesDeApuestasController::class, 'update'])->name('apuestas.ajustes.update');
+    Route::get('/partidos/{partido}/anotar', [ApuestasController::class, 'crear'])->name('apuestas.anotar')->whereNumber('partido');
+    Route::post('/partidos/{partido}/anotar', [ApuestasController::class, 'guardar'])->name('apuestas.guardar')->whereNumber('partido');
+    Route::get('/apuestas/real/nueva', [ApuestasController::class, 'crearManual'])->name('apuestas.manual');
+    Route::post('/apuestas/real', [ApuestasController::class, 'guardarManual'])->name('apuestas.manual.guardar');
 });
 
 Route::middleware('auth')->group(function () {

@@ -744,6 +744,11 @@ Decisiones (del usuario, 2026-12-04):
     día / de la semana", "fold de más de 3") y la apuesta queda marcada (`bets.warnings`: `pasa_unidad`, `limite_dia`,
     `limite_semana`, `fold_grande`) para contar cuántas veces se pasó.
   - La práctica sigue igual, con sus bloqueos.
+  - **Opción B (usuario, 2026-12-04):** en real se anotan opciones con pronóstico de cualquier nivel (las Baja llevan el
+    aviso `nivel_baja`) y también selecciones escritas a mano sin pronóstico (aviso `sin_pronostico`): el usuario marca
+    si ganó, perdió o se anuló, y un fold con una de estas se liquida cuando la marque. En las estadísticas del modo
+    real se separa "dentro del sistema" (todas las selecciones con pronóstico de nivel Media o más) de "fuera del
+    sistema" (alguna Baja o sin pronóstico).
 - **Estadísticas:** acierto, ganancia y ROI (margen agrupado por partido) por tipo de mercado y nivel; sencillas y folds
   aparte (folds por tamaño, dijo contra pasó frente al producto); por mes; racha perdedora más larga y peor caída.
   Avance hacia `dinero_real` por tipo (solo sencillas de práctica y la práctica automática): N de 200 apuestas, le gana
@@ -759,11 +764,31 @@ Pasos (commit por paso, push en los pasos 4 y 8):
    desde hoy: solo marca las apuestas reales que pasan la unidad. Rangos: porcentaje 0.5-2 %, día 1-5 u, semana 1-15 u
    (no menor que el día), fold de práctica 1-5 (más de 3 con aviso).
 3. Anotar una sencilla desde el reporte (práctica o real), con la copia del momento, la cuota a mano y los bloqueos.
+   Hecho (2026-12-04): botón "Anotar apuesta" en el reporte → `/partidos/{id}/anotar` (lista de opciones con nivel del
+   último pronóstico guardado; en práctica solo Media o más). Real sin pronóstico: `/apuestas/real/nueva`.
+   `App\Apuestas\AnotadorDeApuestas` copia probabilidad, nivel, lo normal y versión (la selección apunta al pronóstico,
+   no a la fila del mercado, que se recrea al recalcular). `LimitesDePerdida`: unidades del periodo = lo perdido (las
+   ganancias compensan, pero nunca baja de 0) + lo que está en juego, en las apuestas anotadas ese día o semana. Ya sirve
+   para folds (partidos distintos, máximo de los ajustes en práctica, `fold_grande` en real).
 4. Liquidar (`apuestas:liquidar` en `ponerse-al-dia`, después de `historial:marcar`) y "Mis apuestas".
 5. Armador de folds.
 6. Práctica automática (semanal, después de `csv:importar`).
 7. Estadísticas de práctica, real (registro) y automática; avance hacia `dinero_real`.
 8. Pruebas, CLAUDE.md y lista de fases.
+
+## Dudas para revisar
+
+Decisiones tomadas solas, eligiendo la opción más segura, mientras el usuario no estaba (2026-12-04). Revisarlas.
+
+1. **Apuestas reales también solo antes del inicio.** El paso 3 dice "solo antes de que empiece el partido" y se
+   aplicó a los dos modos, para que nadie anote una apuesta con el resultado ya a la vista. Una real olvidada se puede
+   anotar después como "sin pronóstico" (sin la copia del modelo). ¿Permitir las reales después del inicio?
+2. **Límites:** cuentan las apuestas por el día y la semana en que se anotaron (no por la fecha del partido). Las
+   ganancias compensan pérdidas del mismo periodo, pero no dan margen extra (lo perdido nunca baja de 0).
+3. **Apuestas reales sin banca real:** se piden la banca real en los ajustes antes de anotar la primera real (hace falta
+   para la unidad real, los avisos y los límites en unidades).
+4. **Marcador exacto y doblete** no tienen nivel y no salen en la lista para anotar. En real se anotan como "sin
+   pronóstico".
 
 ## Fuentes de datos por competición
 

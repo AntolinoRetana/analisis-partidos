@@ -38,7 +38,7 @@ return new class extends Migration
             $t->decimal('odd', 10, 3);                  // cuota total (en un fold, el producto)
             $t->string('status', 10)->default('pendiente'); // pendiente | ganada | perdida | anulada
             $t->decimal('profit', 12, 2)->nullable();
-            $t->json('warnings')->nullable();           // real: pasa_unidad, limite_dia, limite_semana, fold_grande
+            $t->json('warnings')->nullable();           // real: pasa_unidad, limite_dia, limite_semana, fold_grande, nivel_baja, sin_pronostico
             $t->timestamp('placed_at');
             $t->timestamp('settled_at')->nullable();
             $t->timestamps();
@@ -47,19 +47,23 @@ return new class extends Migration
 
         // Cada selección guarda la copia del pronóstico de ese momento. Apunta al pronóstico (fijo por partido y
         // versión), no a la fila del mercado: esa se vuelve a crear cada vez que se recalcula antes del inicio.
+        // Sin pronóstico (solo en real): partido, pronóstico, mercado y copia quedan vacíos; se describe a mano y el
+        // usuario marca el resultado.
         Schema::create('bet_selections', function (Blueprint $t) {
             $t->id();
             $t->foreignId('bet_id')->constrained()->cascadeOnDelete();
-            $t->foreignId('fixture_id')->constrained();
-            $t->foreignId('prediction_id')->constrained();
-            $t->string('market', 40);
-            $t->string('selection', 120);
-            $t->double('probability');
-            $t->string('confidence', 12);
+            $t->foreignId('fixture_id')->nullable()->constrained();
+            $t->foreignId('prediction_id')->nullable()->constrained();
+            $t->string('market', 40)->nullable();
+            $t->string('selection', 120)->nullable();
+            $t->string('description', 200)->nullable();  // texto de la selección sin pronóstico
+            $t->double('probability')->nullable();
+            $t->string('confidence', 12)->nullable();
             $t->double('usual')->nullable();
-            $t->string('model_version', 20);
+            $t->string('model_version', 20)->nullable();
             $t->decimal('odd', 10, 3);
-            $t->string('outcome', 10)->nullable();      // acierto | fallo | anulada
+            $t->string('outcome', 10)->nullable();      // ganada | perdida | anulada (vacío: pendiente)
+            $t->boolean('manual')->default(false);       // el resultado lo marcó el usuario
             $t->timestamps();
             $t->unique(['bet_id', 'fixture_id']);        // un fold, siempre partidos distintos
         });

@@ -32,6 +32,10 @@
             @endif
         </section>
 
+        @if ($p && $porJugar)
+            <a href="{{ route('apuestas.anotar', $partido) }}" class="block text-center rounded-xl bg-emerald-700 text-white font-semibold py-3 shadow-sm">Anotar apuesta</a>
+        @endif
+
         @if (! $p)
             <x-tarjeta titulo="Sin pronóstico">
                 <p class="text-sm text-gray-700">

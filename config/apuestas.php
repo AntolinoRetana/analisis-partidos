@@ -20,6 +20,19 @@ return [
         'fold_max' => [1, 5],       // 1 = sin folds
     ],
 
+    // Cuota que se puede escribir: [mínimo, máximo]
+    'cuota' => [1.01, 1000],
+
+    // Avisos del modo real (la apuesta se guarda igual y queda marcada)
+    'avisos' => [
+        'pasa_unidad' => 'Pasa tu unidad',
+        'limite_dia' => 'Pasaste tu límite del día',
+        'limite_semana' => 'Pasaste tu límite de la semana',
+        'fold_grande' => 'Fold de más de 3',
+        'nivel_baja' => 'Nivel Baja',
+        'sin_pronostico' => 'Sin pronóstico',
+    ],
+
     // Folds de más de esto llevan aviso (en práctica al elegir el máximo; en real, la apuesta queda marcada)
     'fold_sin_aviso' => 3,
 
