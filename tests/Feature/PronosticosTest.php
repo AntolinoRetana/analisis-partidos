@@ -11,6 +11,8 @@ use App\Models\Prediction;
 use App\Models\PredictionMarket;
 use App\Models\Scorer;
 use App\Models\Team;
+use App\Services\Operacion\EjecutorDeTareas;
+use App\Services\Operacion\TareasProgramadas;
 use App\Services\Pronosticos\GuardadorDePronosticos;
 use Illuminate\Support\Carbon;
 
@@ -185,4 +187,29 @@ test('guarda lo normal en la liga de cada opción', function () {
         ->and($p->details['normal']['partidos'])->toBe(42)
         // El goleador no tiene "lo normal"
         ->and($fila('goleador_local', 'Goleador')->usual)->toBeNull();
+});
+
+test('al ponerse al día tarde y sin internet guarda los partidos por jugar y salta los que ya empezaron', function () {
+    $empezado = Fixture::create([
+        'season_id' => $this->temporadas[2026]->id, 'home_team_id' => $this->equipos[2]->id, 'away_team_id' => $this->equipos[3]->id,
+        'kickoff_at' => '2026-12-03 19:00', 'status' => 'NS',
+    ]);
+
+    // Sin internet: fallan las tareas que bajan datos; pronósticos e historial corren de verdad
+    app()->instance(EjecutorDeTareas::class, new class extends EjecutorDeTareas
+    {
+        public function ejecutar(string $tarea): array
+        {
+            return in_array($tarea, ['pronosticos:generar', 'historial:marcar'], true) ? parent::ejecutar($tarea) : [false, 'No se pudo conectar.'];
+        }
+    });
+
+    // La laptop se enciende el 3 a las 20:00 (hora de El Salvador = 02:00 UTC del 4: ya empezó el de las 19:00 UTC)
+    $this->travelTo('2026-12-03 20:00');
+    $this->artisan('ponerse-al-dia')->assertSuccessful();
+
+    expect(Prediction::where('fixture_id', $this->partido->id)->exists())->toBeTrue()
+        ->and(Prediction::where('fixture_id', $empezado->id)->exists())->toBeFalse()
+        ->and(app(TareasProgramadas::class)->terminada('pronosticos:generar'))->not->toBeNull()
+        ->and(app(TareasProgramadas::class)->terminada('datos:actualizar'))->toBeNull();
 });

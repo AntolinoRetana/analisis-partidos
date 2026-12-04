@@ -1,0 +1,172 @@
+<?php
+
+use App\Services\Operacion\EjecutorDeTareas;
+use App\Services\Operacion\TareasProgramadas;
+use Carbon\CarbonImmutable;
+use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\Yaml\Yaml;
+
+// Ejecutor falso: anota lo que corre y falla las tareas de $this->sinInternet
+beforeEach(function () {
+    $this->corridas = [];
+    $this->sinInternet = [];
+    $prueba = $this;
+
+    app()->instance(EjecutorDeTareas::class, new class($prueba) extends EjecutorDeTareas
+    {
+        public function __construct(private $prueba) {}
+
+        public function ejecutar(string $tarea): array
+        {
+            $this->prueba->corridas[] = $tarea;
+
+            return in_array($tarea, $this->prueba->sinInternet, true) ? [false, 'No se pudo conectar con football-data.org.'] : [true, "{$tarea} listo.\n"];
+        }
+    });
+
+    $this->tareas = app(TareasProgramadas::class);
+    $this->correr = function () {
+        $this->corridas = [];
+        $this->artisan('ponerse-al-dia')->assertSuccessful();
+
+        return $this->corridas;
+    };
+});
+
+const TODAS = ['csv:importar', 'datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar'];
+
+it('corre en orden lo que falta y no lo repite en el mismo día', function () {
+    // Miércoles 9 de diciembre, 10:00 en El Salvador
+    $this->travelTo('2026-12-09 16:00');
+
+    expect(($this->correr)())->toBe(TODAS)
+        ->and(($this->correr)())->toBe([]);
+
+    $this->travelTo('2026-12-09 23:00');
+    expect(($this->correr)())->toBe([]);
+});
+
+it('sin internet no marca como hecha la tarea y la reintenta la hora siguiente, sin repetir lo demás', function () {
+    $this->travelTo('2026-12-09 14:00');
+    $this->sinInternet = ['datos:actualizar', 'csv:proximos'];
+
+    // Los pronósticos e historial se hacen con lo que hay
+    expect(($this->correr)())->toBe(TODAS)
+        ->and($this->tareas->terminada('datos:actualizar'))->toBeNull()
+        ->and(DB::table('tareas_programadas')->where('tarea', 'datos:actualizar')->value('error'))->toContain('No se pudo conectar')
+        ->and($this->tareas->terminada('pronosticos:generar'))->not->toBeNull();
+
+    // Sigue sin internet: solo se reintentan las que fallaron
+    $this->travelTo('2026-12-09 15:00');
+    expect(($this->correr)())->toBe(['datos:actualizar', 'csv:proximos']);
+
+    // Vuelve la red: llegan los datos y se rehacen los pronósticos y el historial con ellos
+    $this->sinInternet = [];
+    $this->travelTo('2026-12-09 16:00');
+    expect(($this->correr)())->toBe(['datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar'])
+        ->and(DB::table('tareas_programadas')->where('tarea', 'datos:actualizar')->value('error'))->toBeNull()
+        ->and(($this->correr)())->toBe([]);
+});
+
+it('un día nuevo repite las diarias y csv:importar solo desde el martes', function () {
+    // Miércoles
+    $this->travelTo('2026-12-09 16:00');
+    ($this->correr)();
+
+    // Jueves a las 00:30 en El Salvador (06:30 UTC): las diarias otra vez; la semanal ya está
+    $this->travelTo('2026-12-10 06:30');
+    expect(($this->correr)())->toBe(array_slice(TODAS, 1));
+
+    // Lunes 23:30 en El Salvador (martes 05:30 UTC): todavía es la semana anterior
+    $this->travelTo('2026-12-15 05:30');
+    expect(($this->correr)())->toBe(array_slice(TODAS, 1));
+
+    // Martes 00:30 en El Salvador: día y semana nuevos
+    $this->travelTo('2026-12-15 06:30');
+    expect(($this->correr)())->toBe(TODAS);
+});
+
+it('si csv:importar falla el martes, lo reintenta cada hora y al lograrlo rehace lo que depende de él', function () {
+    $this->travelTo('2026-12-15 12:00');
+    $this->sinInternet = ['csv:importar'];
+    ($this->correr)();
+
+    $this->travelTo('2026-12-16 12:00');
+    expect(($this->correr)())->toContain('csv:importar');
+
+    $this->sinInternet = [];
+    $this->travelTo('2026-12-16 13:00');
+    expect(($this->correr)())->toBe(['csv:importar', 'pronosticos:generar', 'historial:marcar']);
+});
+
+it('calcula el inicio del día y de la semana en hora de El Salvador', function () {
+    $inicio = fn ($cada, $ahora) => $this->tareas->inicioDelPeriodo($cada, CarbonImmutable::parse($ahora, 'UTC'))->toDateTimeString();
+
+    // 9 dic 03:00 UTC = 8 dic 21:00 local
+    expect($inicio('dia', '2026-12-09 03:00'))->toBe('2026-12-08 06:00:00')
+        ->and($inicio('dia', '2026-12-09 07:00'))->toBe('2026-12-09 06:00:00')
+        // Martes 8 de diciembre a las 00:00 local
+        ->and($inicio('semana', '2026-12-08 07:00'))->toBe('2026-12-08 06:00:00')
+        ->and($inicio('semana', '2026-12-14 12:00'))->toBe('2026-12-08 06:00:00')
+        ->and($inicio('semana', '2026-12-08 05:00'))->toBe('2026-12-01 06:00:00');
+});
+
+it('un error inesperado de un comando cuenta como fallo y no detiene a los demás', function () {
+    $this->travelTo('2026-12-09 16:00');
+    app()->forgetInstance(EjecutorDeTareas::class);
+    config(['tareas.lista' => ['no:existe' => ['cada' => 'dia', 'depende' => []], 'inspire' => ['cada' => 'dia', 'depende' => []]]]);
+
+    $this->artisan('ponerse-al-dia')->assertSuccessful();
+
+    expect($this->tareas->terminada('no:existe'))->toBeNull()
+        ->and(DB::table('tareas_programadas')->where('tarea', 'no:existe')->value('error'))->toContain('no:existe')
+        ->and($this->tareas->terminada('inspire'))->not->toBeNull();
+});
+
+it('--ver solo muestra el estado y no corre nada', function () {
+    $this->artisan('ponerse-al-dia', ['--ver' => true])->expectsOutputToContain('FALTA')->assertSuccessful();
+    expect($this->corridas)->toBe([]);
+});
+
+it('no corre si otra puesta al día tiene el candado', function () {
+    $candado = Cache::lock('ponerse-al-dia', 60);
+    $candado->get();
+
+    $this->artisan('ponerse-al-dia')->expectsOutputToContain('Ya hay otra puesta al día corriendo')->assertSuccessful();
+    expect($this->corridas)->toBe([]);
+    $candado->release();
+});
+
+it('el scheduler la llama cada hora en lugar de las tareas a hora fija', function () {
+    $eventos = collect(app(Schedule::class)->events());
+    $puesta = $eventos->first(fn ($e) => str_contains($e->command, 'ponerse-al-dia'));
+
+    expect($puesta)->not->toBeNull()
+        ->and($puesta->expression)->toBe('0 * * * *');
+
+    foreach (TODAS as $tarea) {
+        expect($eventos->contains(fn ($e) => str_contains($e->command, "'{$tarea}'") || str_ends_with($e->command, " {$tarea}")))->toBeFalse($tarea);
+    }
+});
+
+it('los contenedores arrancan solos con Docker', function () {
+    $compose = Yaml::parseFile(base_path('docker-compose.yml'), Yaml::PARSE_CUSTOM_TAGS);
+
+    foreach (['app', 'nginx', 'postgres', 'queue', 'scheduler', 'mailpit'] as $servicio) {
+        expect($compose['services'][$servicio]['restart'] ?? null)->toBe('unless-stopped', $servicio);
+    }
+
+    expect($compose['services']['scheduler']['command'])->toContain('ponerse-al-dia --al-arrancar');
+});
+
+it('al arrancar el contenedor suelta el candado de una corrida cortada', function () {
+    // Una corrida anterior se cortó (la laptop se apagó) y dejó el candado puesto
+    Cache::lock('ponerse-al-dia', 3600)->get();
+    $this->travelTo('2026-12-09 16:00');
+
+    $this->artisan('ponerse-al-dia', ['--al-arrancar' => true])->assertSuccessful();
+    expect($this->corridas)->toBe(TODAS)
+        ->and(Cache::lock('ponerse-al-dia', 60)->get())->toBeTrue();
+});

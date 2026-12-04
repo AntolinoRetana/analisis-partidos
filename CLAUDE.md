@@ -51,6 +51,21 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 - Se descargan una vez por semana. Las columnas de cuotas se ignoran (excepto las de Bet365, que van a `odds_reference`).
 - Ahorran consultas: córners, remates y tarjetas salen de aquí cuando la liga está cubierta.
 
+### Tareas programadas: ponerse al día (2026-12-03)
+- La laptop no siempre está encendida: el scheduler corre `ponerse-al-dia` cada hora (y una vez al arrancar el
+  contenedor `scheduler`, con `--al-arrancar`, que suelta el candado de una corrida cortada por un apagado). En orden: `csv:importar` (semanal, desde el martes 00:00), `datos:actualizar`,
+  `csv:proximos`, `pronosticos:generar` e `historial:marcar` (diarias, desde las 00:00), en hora de El Salvador.
+  Lista y dependencias en `config/tareas.php`; no toca el modelo ni la huella.
+- La tabla `tareas_programadas` guarda cuándo terminó bien cada tarea: lo hecho en su periodo no se repite. Si falla
+  (sin internet, error de la fuente, excepción) no se marca, se anota el error y se reintenta la hora siguiente.
+- Dependencias: si `csv:importar`, `datos:actualizar` o `csv:proximos` terminan bien después de los pronósticos (por
+  ejemplo, se hicieron sin internet), los pronósticos vuelven a correr; el historial, igual con las dos primeras.
+- Los pronósticos se guardan aunque sea tarde para los partidos que no han empezado; los empezados se saltan.
+- Las consultas a API-Football siguen pasando por el contador (bloquea al límite del día). Con el plan gratis estas
+  tareas no gastan consultas de API-Football.
+- A mano: `php artisan ponerse-al-dia` (`--ver` solo muestra el estado). Registro en `storage/logs/ponerse-al-dia.log`.
+- Todos los contenedores tienen `restart: unless-stopped`: arrancan solos cuando arranca Docker.
+
 ### Estrategia de caché (obligatoria)
 - Tabla de posiciones: 1 vez al día por liga.
 - Partidos del día: 1 consulta por fecha.
@@ -111,7 +126,7 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
   pronóstico de copa.
 
 ### Pronósticos guardados
-- `pronosticos:generar` (cada día a las 6:30) guarda los partidos por jugar de los próximos 3 días: ligas activas con
+- `pronosticos:generar` (cada día, con `ponerse-al-dia`) guarda los partidos por jugar de los próximos 3 días: ligas activas con
   el modelo de liga y copas con el modelo cruzado. Tablas `predictions` (uno por partido y versión) y
   `prediction_markets` (una fila por mercado y opción).
 - Se recalcula hasta el inicio del partido; desde ahí queda fijo y es el que se compara con el resultado.
@@ -340,7 +355,7 @@ Decisiones:
   Opciones por jornada (10 partidos) con A, sin córners ni tarjetas: ~95-116 Alta con remates, ~47-50 sin remates.
 - Paso 4 hecho: lista y reporte con niveles. El reporte muestra "Confianza por mercado" (cada opción con nivel,
   motivos y "sobre lo normal"), "Patrones (información)", "Rachas (información)" y el aviso de Sofascore.
-- Paso 5 hecho: `historial:marcar` (cada día a las 7:00, sin consultas; `--todo` revisa todo) marca cada opción del
+- Paso 5 hecho: `historial:marcar` (cada día, con `ponerse-al-dia`, sin consultas; `--todo` revisa todo) marca cada opción del
   pronóstico fijo como acierto, fallo, anulada (cancelado, en la mesa, aplazado más de 14 días) o sin datos; las que
   esperan un dato quedan pendientes hasta 14 días (`config/historial.php`). Columnas `outcome` y `settled_at` en
   `prediction_markets`. Usa el marcador de 90 minutos y los mismos eventos de los patrones.
@@ -410,7 +425,7 @@ Pasos:
    tabla `examen_opciones` sin cuotas. Hecho (2026-12-03):
    - `app/Futbol/Examen/MotorDelExamen`: hace lo mismo que el `Pronosticador` (mismas piezas, topes, lo normal y
      árbitro), pero carga cada liga una vez y arranca cada ajuste del día anterior (el `Pronosticador` tardaría ~8 horas
-     con 40,636 partidos; así, ~0.2 s por partido). Corte al inicio del día (UTC), como el pronóstico de las 6:30.
+     con 40,636 partidos; así, ~0.2 s por partido). Corte al inicio del día (UTC), como el pronóstico diario.
    - `examen:comprobar` compara partidos al azar con el `Pronosticador`: en 40 partidos reales de LaLiga y Premier,
      2,126 opciones, diferencia máxima 0.000009 y los mismos niveles.
    - Se guardan las tres opciones del 1X2 y, del resto, las de 50 % o más (el otro lado es su complemento), con nivel

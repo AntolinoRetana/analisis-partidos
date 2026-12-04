@@ -47,9 +47,10 @@ services:
     <<: *php
     command: php artisan queue:work --tries=3
 
+  # Al arrancar se pone al día una vez (por si la laptop estuvo apagada); después, cada hora
   scheduler:
     <<: *php
-    command: php artisan schedule:work
+    command: sh -c "php artisan ponerse-al-dia --al-arrancar >> storage/logs/ponerse-al-dia.log 2>&1 & exec php artisan schedule:work"
 
   # Solo para compilar estilos: docker compose run --rm node npm run build
   node:
