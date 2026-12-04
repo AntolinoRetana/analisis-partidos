@@ -30,6 +30,15 @@ final class MedidasDelExamen
         WHEN probabilidad < 0.85 THEN '75-85'
         ELSE '85 o más' END";
 
+    // Lado de cada opción dentro de su tipo (sí/no, más/menos, local/visita...), para que no se escondan sesgos de un
+    // lado. Junta las líneas: "córners local más" reúne más de 3.5, 4.5 y 5.5.
+    public const LADO = "CASE WHEN mercado LIKE 'remates_a_puerta%' THEN 'a puerta ' ELSE '' END ||
+        CASE WHEN mercado LIKE '%quien_mas' THEN 'quién más ' || opcion
+            WHEN mercado IN ('1x2', 'doble_oportunidad', 'ambos_marcan', 'tarjetas_ambos') THEN opcion
+            ELSE CASE WHEN mercado LIKE '%_local' THEN 'local ' WHEN mercado LIKE '%_visita' THEN 'visita ' ELSE 'total ' END
+                || CASE WHEN opcion LIKE 'mas_%' THEN 'más' WHEN opcion LIKE 'menos_%' THEN 'menos' ELSE opcion END
+        END";
+
     private const PASO = 'CASE WHEN paso THEN 1.0 ELSE 0.0 END';
 
     // Medidas de un conjunto de opciones, separadas por $columnas (expresiones SQL con su nombre).
@@ -78,6 +87,71 @@ final class MedidasDelExamen
                 'diferencia_se' => sqrt($ajuste * $f['vd']) / $f['opciones'],
             ];
         }, $filas);
+    }
+
+    // Fase 4, paso 4: el modelo contra "lo normal" de la liga en las mismas opciones (las que tienen lo normal).
+    // mejora = Brier de lo normal − Brier del modelo (positivo: el modelo le gana). Su margen se agrupa por partido.
+    // Devuelve filas con las columnas pedidas más: partidos, opciones, brier, normal_brier, mejora, mejora_se,
+    // dijo, normal (lo normal promedio), paso, diferencia (pasó − dijo), diferencia_se.
+    public function contraLoNormal(array $columnas, string $condicion = '1 = 1', string $variante = 'oficial'): array
+    {
+        $claves = array_keys($columnas);
+        $seleccion = implode(', ', array_map(fn ($nombre, $sql) => "{$sql} AS {$nombre}", $claves, $columnas));
+        $porClave = implode(', ', $claves);
+        $deM = implode(', ', array_map(fn ($c) => "m.{$c}", $claves));
+        $unir = implode(' AND ', array_map(fn ($c) => "m.{$c} = t.{$c}", $claves));
+        $paso = self::PASO;
+
+        $filas = DB::select("
+            WITH m AS (
+                SELECT {$seleccion}, fixture_id, COUNT(*) AS n,
+                    SUM((probabilidad - {$paso}) * (probabilidad - {$paso})) AS s,
+                    SUM((lo_normal - {$paso}) * (lo_normal - {$paso})) - SUM((probabilidad - {$paso}) * (probabilidad - {$paso})) AS g,
+                    SUM({$paso} - probabilidad) AS d,
+                    SUM(probabilidad) AS p, SUM(lo_normal) AS q, SUM({$paso}) AS k
+                FROM examen_opciones
+                WHERE variante = ? AND paso IS NOT NULL AND lo_normal IS NOT NULL AND ({$condicion})
+                GROUP BY {$porClave}, fixture_id
+            ),
+            t AS (
+                SELECT {$porClave}, SUM(g) / SUM(n) AS mg, SUM(d) / SUM(n) AS e
+                FROM m GROUP BY {$porClave}
+            )
+            SELECT {$deM}, COUNT(*) AS partidos, SUM(m.n) AS opciones,
+                SUM(m.s) / SUM(m.n) AS brier, SUM(m.g) / SUM(m.n) AS mejora,
+                SUM(m.p) / SUM(m.n) AS dijo, SUM(m.q) / SUM(m.n) AS normal, SUM(m.k) / SUM(m.n) AS paso,
+                SUM((m.g - t.mg * m.n) * (m.g - t.mg * m.n)) AS vg,
+                SUM((m.d - t.e * m.n) * (m.d - t.e * m.n)) AS vd
+            FROM m JOIN t ON {$unir}
+            GROUP BY {$deM}
+            ORDER BY {$deM}", [$variante]);
+
+        return array_map(function ($f) {
+            $f = (array) $f;
+            // Con un solo partido no hay margen: no se puede decir que gane
+            $ajuste = $f['partidos'] > 1 ? $f['partidos'] / ($f['partidos'] - 1) : INF;
+
+            return $f + [
+                'normal_brier' => $f['brier'] + $f['mejora'],
+                'mejora_se' => sqrt($ajuste * $f['vg']) / $f['opciones'],
+                'diferencia' => $f['paso'] - $f['dijo'],
+                'diferencia_se' => sqrt($ajuste * $f['vd']) / $f['opciones'],
+            ];
+        }, $filas);
+    }
+
+    // Veredicto de una fila de contraLoNormal: 'gana', 'pierde', 'igual' (el margen cruza cero) o 'pocos' (pocas opciones)
+    public static function veredicto(array $fila): string
+    {
+        $margen = config('examenes.errores_estandar') * $fila['mejora_se'];
+
+        return match (true) {
+            $fila['opciones'] < config('examenes.opciones_minimas') => 'pocos',
+            is_nan($margen) || is_infinite($margen) => 'igual',
+            $fila['mejora'] - $margen > 0 => 'gana',
+            $fila['mejora'] + $margen < 0 => 'pierde',
+            default => 'igual',
+        };
     }
 
     // Acierto del favorito 1X2: la opción más probable de cada partido pasó. [clave => [partidos, acierto, se]]

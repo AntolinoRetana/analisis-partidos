@@ -154,3 +154,57 @@ it('muestra los resultados por grupo, nivel y tipo, con las alertas de memorizac
         ->toContain('=== Por tipo de mercado')
         ->toContain('Memorización:');
 });
+
+it('compara el modelo con lo normal en las mismas opciones, con el margen agrupado por partido', function () {
+    $this->artisan('examen:correr', ['--periodo' => ['examen_1']])->assertSuccessful();
+
+    // A mano: mejora = Brier de lo normal − Brier del modelo, y su error estándar agrupando por partido
+    $filas = DB::table('examen_opciones')->where(['periodo' => 'examen_1', 'variante' => 'oficial'])->whereNotNull('lo_normal')->get();
+    expect($filas->count())->toBeGreaterThan(0);
+    $porPartido = $filas->groupBy('fixture_id')->map(fn ($g) => [
+        'n' => $g->count(),
+        'g' => $g->sum(fn ($o) => ($o->lo_normal - (int) $o->paso) ** 2 - ($o->probabilidad - (int) $o->paso) ** 2),
+    ]);
+    $n = $porPartido->sum('n');
+    $mejora = $porPartido->sum('g') / $n;
+    $k = $porPartido->count();
+    $se = sqrt($k / ($k - 1) * $porPartido->sum(fn ($m) => ($m['g'] - $mejora * $m['n']) ** 2)) / $n;
+
+    $f = app(MedidasDelExamen::class)->contraLoNormal(['periodo' => 'periodo'])[0];
+    expect($f['opciones'])->toBe($filas->count())
+        ->and($f['mejora'])->toEqualWithDelta($mejora, 1e-9)
+        ->and($f['mejora_se'])->toEqualWithDelta($se, 1e-9)
+        ->and($f['normal_brier'])->toEqualWithDelta($filas->avg(fn ($o) => ($o->lo_normal - (int) $o->paso) ** 2), 1e-9)
+        ->and($f['normal'])->toEqualWithDelta($filas->avg('lo_normal'), 1e-9);
+});
+
+it('separa cada mercado por lado y da veredicto solo con margen y opciones suficientes', function () {
+    $lados = [['goles', 'mas_2.5', 'total más'], ['goles_local', 'marca', 'local marca'], ['goles_visita', 'no_marca', 'visita no_marca'],
+        ['remates_a_puerta_visita', 'menos_3.5', 'a puerta visita menos'], ['corners_quien_mas', 'visita', 'quién más visita'],
+        ['ambos_marcan', 'no', 'no'], ['1x2', 'empate', 'empate'], ['tarjetas_total', 'mas_4.5', 'total más']];
+
+    foreach ($lados as [$mercado, $opcion, $lado]) {
+        $sql = 'SELECT '.MedidasDelExamen::LADO.' AS lado FROM (SELECT ? AS mercado, ? AS opcion) x';
+        expect(DB::selectOne($sql, [$mercado, $opcion])->lado)->toBe($lado, "{$mercado} {$opcion}");
+    }
+
+    $fila = ['opciones' => 1000, 'mejora' => 0.010, 'mejora_se' => 0.004];
+    expect(MedidasDelExamen::veredicto($fila))->toBe('gana')
+        ->and(MedidasDelExamen::veredicto(['mejora' => -0.010] + $fila))->toBe('pierde')
+        ->and(MedidasDelExamen::veredicto(['mejora' => 0.005] + $fila))->toBe('igual')
+        ->and(MedidasDelExamen::veredicto(['opciones' => 150] + $fila))->toBe('pocos')
+        ->and(MedidasDelExamen::veredicto(['mejora_se' => NAN] + $fila))->toBe('igual');
+});
+
+it('muestra el modelo contra lo normal por grupo, lado, nivel, franja y línea de goles', function () {
+    $this->artisan('examen:correr')->assertSuccessful();
+
+    expect(Artisan::call('examen:contra-normal'))->toBe(0);
+    expect(Artisan::output())->toContain('=== LaLiga + Premier: mejora sobre lo normal')
+        ->toContain('=== Por lado')
+        ->toContain('=== Por nivel')
+        ->toContain('=== Sobre lo normal')
+        ->toContain('=== Goles totales, Examen 2 (2025/26)')
+        ->toContain('Más de 2.5')
+        ->toContain('Dónde el modelo NO le gana a lo normal');
+});

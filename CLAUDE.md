@@ -437,7 +437,21 @@ Pasos:
    - Sesgo encontrado: "No marcan los dos" dice ~58 % y pasa ~52-53 % en los tres periodos (en 65-75: dice 67 %, pasa
      54-61 %); el control de calibración de la Fase 2 no lo vio porque juntaba los dos lados. Ganador 65-75 % se queda
      corto (dice 69 %, pasa 72-73 %), como ya se vio en la Fase 2.
-4. Modelo contra "lo normal".
+4. Modelo contra "lo normal". Hecho (2026-12-03): `php artisan examen:contra-normal` (~20 s, solo lee
+   `examen_opciones`). Mejora = Brier de lo normal − Brier del modelo en las mismas opciones; GANA o PIERDE solo si el
+   margen no cruza cero; con menos de 200 opciones, "pocos datos" (`examenes.opciones_minimas`). Resultado:
+   - Por nivel le gana en los tres periodos: Alta +11.5 / +11.6 / +10.1 %, Media-alta +5.1 / +5.2 / +4.4 %, Media
+     +3.7 / +4.1 / +3.0 %. Le gana claro en Ganador (+7 a +11 % en las grandes, +2 a +4 % en América), Doble
+     oportunidad, Goles por equipo, Remates, Córners (lados por equipo y "quién más") y Tarjetas.
+   - **No le gana a lo normal:** Ambos marcan en ningún grupo ni periodo (el "no" pierde en el estudio: −0.7 %; sus
+     opciones dicen 55 % y pasan 51 %, lo normal dice 50 %). Goles totales casi no le gana (+0.2 a +2.8 %, "igual" en
+     América y en la mayoría de grupos; "menos de" igual a lo normal en estudio y examen 2). Córners totales ("igual"
+     en algún examen). Tarjetas de LaLiga + Premier en el examen 2 y "ambos reciben tarjeta" en el examen 2: igual.
+   - Sobre lo normal (opciones de 55 %+): pasan lo que dijo el modelo en todas las franjas (a 1.3 puntos o menos);
+     las de +20 o más dicen 75 % y pasan 75.9 / 75.8 / 73.8 % (lo normal: 48 %).
+   - Goles totales por línea: "Más de 1.5" se queda corto en Media (dice 62-68 %, pasa 67-70 %). "Menos de 2.5" sale
+     inflado: Media-alta dice 68 % y pasa 62-65 %; Media dice 59 % y pasa 55-56 %. "Menos de 3.5" Alta dice 80 % y
+     pasa 78-79 %. Más de 0.5 no es un mercado del modelo.
 5. Modelo contra Bet365 (vara de medir).
 6. Modelo cruzado con las copas 2024/25.
 7. Señales de patrones (`senales_bajan`).
@@ -575,6 +589,9 @@ Para el cierre de la Fase 4 (pedido por el usuario el 2026-12-03):
 - Decidir qué hacer con "Ambos marcan": el "no" sale inflado unos 6 puntos en estudio y exámenes (paso 3). Posible
   causa: la corrección Dixon-Coles o suponer goles independientes. Hasta corregirlo, sus opciones de 55-65 % pasan
   menos de lo que dicen.
+- El paso 4 confirma el sesgo hacia pocos goles: "Ambos marcan" no le gana a lo normal y "Menos de 2.5" sale inflado
+  3 a 6 puntos (Media y Media-alta), en estudio y exámenes. Revisar juntos con la posible versión 2.7. Para la regla
+  del dinero real: Goles totales apenas supera a lo normal.
 - Decidir, según los exámenes, si se recalibra con las 5 ligas como versión 2.7 (sería un modelo nuevo: los exámenes
   ya no lo protegerían y su prueba sería el historial de 2026/27).
 

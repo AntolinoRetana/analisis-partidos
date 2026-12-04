@@ -48,6 +48,9 @@ return [
     // independientes)
     'errores_estandar' => 2,
 
+    // Paso 4 (contra lo normal): con menos opciones que esto no se da veredicto ("pocos datos")
+    'opciones_minimas' => 200,
+
     'reglas' => [
 
         // ¿Memoriza? Alerta si en un tipo de mercado el Brier del examen es peor que el del estudio por más del
