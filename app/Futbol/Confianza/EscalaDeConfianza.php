@@ -38,7 +38,7 @@ final class EscalaDeConfianza
         }
 
         $leidas = $this->leer($probabilidad, $senales ?? []);
-        $porSenales = $this->porSenales(array_column($leidas, 2));
+        $porSenales = self::porSenales(array_column($leidas, 2));
         $motivos = [];
 
         if ($this->config['senales_bajan'] && $porSenales->orden() < $nivel->orden()) {
@@ -123,8 +123,8 @@ final class EscalaDeConfianza
         return $leidas;
     }
 
-    // El orden de las reglas importa
-    private function porSenales(array $lecturas): Nivel
+    // El orden de las reglas importa. Pública para la medición de la Fase 4 (examen:senales)
+    public static function porSenales(array $lecturas): Nivel
     {
         $cuentan = array_filter($lecturas);
         $veces = array_count_values($cuentan) + ['favor' => 0, 'contra' => 0];
@@ -133,7 +133,7 @@ final class EscalaDeConfianza
             // Sin ninguna señal con muestra suficiente no se confirma una Alta
             $cuentan === [] => Nivel::MediaAlta,
             $veces['contra'] === 0 => Nivel::Alta,
-            $veces['favor'] * 2 > count($cuentan) => Nivel::MediaAlta,
+            count($cuentan) < $veces['favor'] * 2 => Nivel::MediaAlta,
             $veces['contra'] > $veces['favor'] => Nivel::Baja,
             default => Nivel::Media,
         };

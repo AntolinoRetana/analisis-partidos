@@ -47,6 +47,7 @@ final class MedidasDelExamen
     // (pasó − dijo), diferencia_se.
     public function medir(array $columnas, string $condicion = '1 = 1', string $variante = 'oficial'): array
     {
+        self::revisarNombres($columnas);
         $claves = array_keys($columnas);
         $seleccion = implode(', ', array_map(fn ($nombre, $sql) => "{$sql} AS {$nombre}", $claves, $columnas));
         $porClave = implode(', ', $claves);
@@ -95,6 +96,7 @@ final class MedidasDelExamen
     // dijo, normal (lo normal promedio), paso, diferencia (pasó − dijo), diferencia_se.
     public function contraLoNormal(array $columnas, string $condicion = '1 = 1', string $variante = 'oficial'): array
     {
+        self::revisarNombres($columnas);
         $claves = array_keys($columnas);
         $seleccion = implode(', ', array_map(fn ($nombre, $sql) => "{$sql} AS {$nombre}", $claves, $columnas));
         $porClave = implode(', ', $claves);
@@ -138,6 +140,19 @@ final class MedidasDelExamen
                 'diferencia_se' => sqrt($ajuste * $f['vd']) / $f['opciones'],
             ];
         }, $filas);
+    }
+
+    // Un nombre igual a una columna de examen_opciones con otra expresión: PostgreSQL agruparía por la columna real
+    private const COLUMNAS = ['id', 'fixture_id', 'competition_id', 'periodo', 'grupo', 'modelo', 'variante', 'mercado', 'opcion',
+        'probabilidad', 'nivel', 'nivel_senales', 'lo_normal', 'paso'];
+
+    private static function revisarNombres(array $columnas): void
+    {
+        foreach ($columnas as $nombre => $sql) {
+            if (in_array($nombre, self::COLUMNAS, true) && $sql !== $nombre) {
+                throw new \InvalidArgumentException("El nombre {$nombre} es una columna de examen_opciones: usa otro para {$sql}.");
+            }
+        }
     }
 
     // Veredicto de una fila de contraLoNormal: 'gana', 'pierde', 'igual' (el margen cruza cero) o 'pocos' (pocas opciones)

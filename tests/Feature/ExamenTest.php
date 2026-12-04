@@ -208,3 +208,11 @@ it('muestra el modelo contra lo normal por grupo, lado, nivel, franja y línea d
         ->toContain('Más de 2.5')
         ->toContain('Dónde el modelo NO le gana a lo normal');
 });
+
+it('rechaza agrupar con un nombre que es una columna real y otra expresión', function () {
+    $medidas = app(MedidasDelExamen::class);
+
+    expect(fn () => $medidas->medir(['nivel' => 'nivel_senales']))->toThrow(InvalidArgumentException::class)
+        ->and(fn () => $medidas->contraLoNormal(['grupo' => "CASE WHEN paso THEN 'a' ELSE 'b' END"]))->toThrow(InvalidArgumentException::class)
+        ->and($medidas->medir(['nivel' => 'nivel']))->toBe([]);
+});

@@ -504,7 +504,21 @@ Pasos:
    - 90 minutos: 1,552 de 1,623 comparados con la respuesta original de API-Football: todos iguales al marcador de 90
      (188 con prórroga), salvo la final de la Carabao 2024, ya corregida a mano porque la API se equivoca. Los 31 con
      prórroga sin empate a 90 son vueltas de eliminatorias. Los 71 de 2026/27 vienen de football-data.org (`regularTime`).
-7. Señales de patrones (`senales_bajan`).
+7. Señales de patrones (`senales_bajan`). Hecho (2026-12-03): `php artisan examen:senales` (sin consultas, no cambia
+   nada). Recalcula las señales de cada opción de 55 % o más con la muestra de patrones guardada antes del partido
+   (tabla `examen_senales`, 1.33 millones de opciones; `--recontar` empieza de cero, si se corta sigue donde quedó)
+   y comprueba que dan el mismo nivel B guardado (todas coinciden). `EscalaDeConfianza::porSenales` pasó a ser
+   pública para esto; no cambia lo que hace. Resultado (estudio → examen 1 → examen 2):
+   - Cambian de nivel ~31 % de las opciones (las señales solo bajan). Más en Ganador (46-54 %), Remates (43-45 %),
+     Doble oportunidad (42-43 %) y Goles por equipo (38-39 %); menos en Tarjetas (7-8 %) y Córners (15-16 %).
+   - Las que bajarían pasan algo menos que las que quedan, a probabilidad parecida: −1.1 ± 0.3 / −1.0 ± 0.5 /
+     −1.1 ± 0.5 puntos (55-65 %: −2.4 / −1.8 / −1.5). "Más en contra que a favor" (a Baja): dijo ~70 %, pasó ~68.5 %
+     (−1.4 a −1.6). Avisan las señales del local (temporada y últimos 5 en contra: −0.8 a −1.2); las de la visita y el
+     H2H casi no. Con señales a favor y ninguna en contra pasan +0.6 / +0.7 / +0.7 sobre lo que dijo.
+   - Las dos versiones están calibradas por nivel (B: Baja −1.4 a −1.6). Pero saber el nivel B no mejora el Brier:
+     B contra A +0.00002 ± 0.00003 / +0.00003 ± 0.00004 / +0.00003 ± 0.00004 (igual). Un aviso real pero de ~1 punto
+     no cambia el pronóstico.
+   - **Regla: las señales NO se encienden.** Quedan solo como información (`confianza.senales_bajan` = false).
 8. Córners y tarjetas (tope Media) y árbitro.
 9. Ascendidos con tipo de cambio.
 10. Simulación de ganancia: 1 unidad a cada Alta y Media-alta con la cuota Bet365 guardada (solo Ganador y Goles
@@ -647,8 +661,8 @@ Para el cierre de la Fase 4 (pedido por el usuario el 2026-12-03):
 - Decidir, según los exámenes, si se recalibra con las 5 ligas como versión 2.7 (sería un modelo nuevo: los exámenes
   ya no lo protegerían y su prueba sería el historial de 2026/27).
 
-Revisar con los exámenes si las señales de patrones (`confianza.senales_bajan`, apagadas desde la versión 2.3) ayudan
-en 2024/25 y 2025/26; si no, dejarlas solo como información.
+Señales de patrones: revisadas en el paso 7 con 2024/25 y 2025/26; no mejoran el Brier y quedan solo como
+información (`confianza.senales_bajan` = false).
 
 Método de prueba:
 
