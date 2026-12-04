@@ -29,18 +29,23 @@ class ImportadorDeTemporada
         'red_cards' => ['HR', 'AR'],
     ];
 
-    // Solo Bet365. El resto de columnas de cuotas se ignora.
+    // Solo Bet365, la de antes del partido y la de cierre (columnas con C). El resto de columnas de cuotas se ignora.
     private const CUOTAS = [
-        'B365H' => ['1x2', 'local'],
-        'B365D' => ['1x2', 'empate'],
-        'B365A' => ['1x2', 'visita'],
-        'B365>2.5' => ['goles_2.5', 'mas'],
-        'B365<2.5' => ['goles_2.5', 'menos'],
+        'B365H' => ['1x2', 'local', 'antes'],
+        'B365D' => ['1x2', 'empate', 'antes'],
+        'B365A' => ['1x2', 'visita', 'antes'],
+        'B365>2.5' => ['goles_2.5', 'mas', 'antes'],
+        'B365<2.5' => ['goles_2.5', 'menos', 'antes'],
+        'B365CH' => ['1x2', 'local', 'cierre'],
+        'B365CD' => ['1x2', 'empate', 'cierre'],
+        'B365CA' => ['1x2', 'visita', 'cierre'],
+        'B365C>2.5' => ['goles_2.5', 'mas', 'cierre'],
+        'B365C<2.5' => ['goles_2.5', 'menos', 'cierre'],
     ];
 
-    // Archivos "new/": todas las temporadas en uno. Columnas con otro nombre.
+    // Archivos "new/": todas las temporadas en uno. Columnas con otro nombre. Solo traen la cuota de cierre.
     private const COLUMNAS_NUEVAS = ['Home' => 'HomeTeam', 'Away' => 'AwayTeam', 'HG' => 'FTHG', 'AG' => 'FTAG',
-        'B365CH' => 'B365H', 'B365CD' => 'B365D', 'B365CA' => 'B365A'];
+        'B365CH' => 'B365CH', 'B365CD' => 'B365CD', 'B365CA' => 'B365CA'];
 
     // Un partido por jugar que cambió de fecha se busca hasta estos días de distancia
     private const DIAS_APLAZADO = 45;
@@ -299,10 +304,10 @@ class ImportadorDeTemporada
 
     private function guardarCuotas(Fixture $partido, array $fila): void
     {
-        foreach (self::CUOTAS as $columna => [$mercado, $opcion]) {
+        foreach (self::CUOTAS as $columna => [$mercado, $opcion, $momento]) {
             if (is_numeric($fila[$columna] ?? null)) {
                 OddsReference::updateOrCreate(
-                    ['fixture_id' => $partido->id, 'bookmaker' => 'Bet365', 'market' => $mercado, 'selection' => $opcion],
+                    ['fixture_id' => $partido->id, 'bookmaker' => 'Bet365', 'market' => $mercado, 'selection' => $opcion, 'moment' => $momento],
                     ['odd' => $fila[$columna], 'source' => 'csv'],
                 );
             }

@@ -17,7 +17,9 @@ class CuotasDeReferencia
     // [['nombre' => , 'cuota' => ], ...] en el orden de arriba; vacío si no hay
     public function de(Fixture $partido): array
     {
-        $cuotas = OddsReference::where('fixture_id', $partido->id)->where('bookmaker', 'Bet365')->get();
+        // La de antes del partido; si no está, la de cierre
+        $cuotas = OddsReference::where('fixture_id', $partido->id)->where('bookmaker', 'Bet365')
+            ->whereRaw(OddsReference::preferida())->get();
         $filas = [];
 
         foreach (self::NOMBRES as $mercado => $opciones) {

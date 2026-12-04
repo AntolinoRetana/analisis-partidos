@@ -77,7 +77,11 @@
                     <p class="text-xs text-gray-500">
                         Cada selección que agregas baja la probabilidad de acertar todas.
                         {{ $todas === null ? 'Hay selecciones sin pronóstico.' : 'Es aproximada: supone que las selecciones no dependen unas de otras.' }}
-                        En los exámenes, las combinadas acertaron menos de lo que decía este producto.
+                    </p>
+                    <p class="text-xs text-gray-500">
+                        En los exámenes (2024/25 y 2025/26) las combinadas ganaron menos de lo que decía este producto:
+                        de 3, 28-29 % (decía 34 %); de 5, 12.5-13 % (decía 16.5 %); de 10, la mayoría de las temporadas
+                        ninguna (decía 2.8 %). Unas 40 combinadas por examen: es un aviso, no una medida exacta.
                     </p>
                 </section>
 

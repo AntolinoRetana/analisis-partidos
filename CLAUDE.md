@@ -56,8 +56,8 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 ### Tareas programadas: ponerse al día (2026-12-03)
 - La laptop no siempre está encendida: el scheduler corre `ponerse-al-dia` cada hora (y una vez al arrancar el
   contenedor `scheduler`, con `--al-arrancar`, que suelta el candado de una corrida cortada por un apagado). En orden: `csv:importar` (semanal, desde el martes 00:00), `datos:actualizar`,
-  `csv:proximos`, `pronosticos:generar`, `historial:marcar` y `apuestas:liquidar` (diarias, desde las 00:00), en hora
-  de El Salvador.
+  `csv:proximos`, `pronosticos:generar`, `historial:marcar` y `apuestas:liquidar` (diarias, desde las 00:00) y
+  `practica:automatica` (semanal; vuelve a correr si `csv:importar` termina bien después), en hora de El Salvador.
   Lista y dependencias en `config/tareas.php`; no toca el modelo ni la huella.
 - La tabla `tareas_programadas` guarda cuándo terminó bien cada tarea: lo hecho en su periodo no se repite. Si falla
   (sin internet, error de la fuente, excepción) no se marca, se anota el error y se reintenta la hora siguiente.
@@ -732,8 +732,8 @@ Decisiones (del usuario, 2026-12-04):
   anotadas; una selección anulada cuenta con cuota 1. Aviso fijo: en los exámenes, de 3 ganaron ~28 % (decía 34 %), de
   5 ~13 % (decía 16.5 %); con 10 casi nunca se gana.
 - **Práctica automática:** cada semana, después de `csv:importar` (en `ponerse-al-dia`), se simulan solas todas las
-  opciones Alta y Media-alta de 2026/27 con cuota Bet365 de los CSV (1X2 y más/menos 2.5), como el paso 10 de la Fase 4,
-  en la clase de evaluación de solo lectura (`app/Evaluacion`). Cuenta para el avance hacia `dinero_real`, separada del
+  opciones Media o más (cambio del usuario en el paso 6; antes, Alta y Media-alta) de 2026/27 de 1X2 y más/menos 2.5,
+  con cuota Bet365 de los CSV, como el paso 10 de la Fase 4, en `app/Evaluacion`. Cuenta para el avance hacia `dinero_real`, separada del
   cuaderno del usuario (que mide solo sus elecciones).
 - **Registro de apuestas reales:** el usuario puede anotar también lo que apuesta de verdad en Bet365, marcado "real
   (registro)", aparte de la práctica. No cuenta para `dinero_real` ni desbloquea nada; muestra su ganancia o pérdida
@@ -790,7 +790,26 @@ Pasos (commit por paso, push en los pasos 4 y 8):
    `OpcionesParaAnotar` junta lo que comparten anotar y el fold (último pronóstico por jugar y sus opciones).
    Corrección del usuario (2026-12-04): en práctica no se anota dos veces la misma opción del mismo partido mientras la
    primera siga pendiente, sola o dentro de un fold ("Ya anotaste esta opción en práctica."); en real sí.
-6. Práctica automática (semanal, después de `csv:importar`).
+   Corrección del usuario (paso 6): el sistema no muestra afirmaciones sin datos. El aviso de "Mi fold" lleva los
+   números de `examen:ganancia` (medianas de 1000 repeticiones, ~40 combinadas por examen): de 3 ganaron 28-29 %
+   (decía 34 %), de 5 12.5-13 % (decía 16.5 %), de 10 la mayoría de las temporadas ninguna (decía 2.8 %).
+6. Práctica automática (el "apostador fantasma"). Hecho (2026-12-04): `App\Evaluacion\PracticaAutomatica`, comando
+   `practica:automatica` (`--ver` solo muestra) y página `/apuestas/practica-automatica` (enlace en "Mis apuestas", la
+   misma para todos). Tabla propia `practica_automatica` (aparte de `bets` y de las tablas del examen; una fila por
+   partido, mercado y opción: correrla otra vez no duplica nada y quita lo que ya no cumple la regla).
+   - Elige solo el sistema: partidos desde el 2026-07-01 (`apuestas.practica_automatica.desde`) ya marcados por el
+     historial; de cada uno, el último pronóstico guardado antes del inicio (`updated_at` < inicio); todas las opciones
+     de 1X2 y de más/menos 2.5 de nivel Media o más. `elegir()` no lee ninguna cuota (lo comprueba una prueba).
+   - Después, 1 unidad con la cuota Bet365 del CSV de esa opción: la de antes del partido; si falta, la de cierre
+     (columna `odd_moment`). Sin cuota: "sin cuota", aparte y sin ganancia. Acierto = cuota − 1, fallo = −1, anulada = 0.
+   - `odds_reference.moment` ('antes' o 'cierre'): `csv:importar` guarda ahora también las de cierre (B365CH, B365CD,
+     B365CA, B365C>2.5, B365C<2.5). Las de los archivos `new/` ya jugados quedaron como 'cierre'. El reporte y las
+     comparaciones de la Fase 4 leen una por partido con `OddsReference::preferida()` (antes; si no, cierre): los
+     números de los exámenes no cambian (comprobado: `examen:ganancia` y `examen:bet365` iguales).
+   - Resumen (`ResumenDePracticaAutomatica`): apuestas, aciertos, ganancia en unidades y ROI ± 2 errores estándar
+     agrupando por partido, en total, por mercado y por nivel. Con menos de 200 apuestas
+     (`apuestas.practica_automatica.minimo`): "Todavía pocos datos para concluir".
+   - Al 2026-12-04: 1 apuesta fantasma (un solo partido terminado con pronóstico).
 7. Estadísticas de práctica, real (registro) y automática; avance hacia `dinero_real`.
 8. Pruebas, CLAUDE.md y lista de fases.
 
@@ -818,14 +837,23 @@ Tomadas solas, eligiendo la opción más segura, mientras el usuario no estaba; 
    liquidadas; lo pendiente sale aparte como "en juego".
 9. **`apuestas:liquidar` corre una vez al día** (como `historial:marcar`, del que depende): una apuesta ganada se ve
    liquidada al día siguiente del partido. Marcar a mano liquida al momento.
+10. **Un fold necesita al menos 2 selecciones**; para una sola se usa "Anotar apuesta" (paso 5).
+11. **La foto del pronóstico se toma al anotar el fold**, no al agregar cada selección (si se recalculó en medio, se
+    guarda lo último).
+12. **El fold en armado se pierde al cerrar la sesión** (vive en la sesión, como se pidió).
 
 ## Dudas para revisar
 
-Del paso 5 (2026-12-04):
-1. **Un fold necesita al menos 2 selecciones**; para una sola se usa "Anotar apuesta".
-2. **La foto del pronóstico se toma al anotar el fold**, no al agregar cada selección (si se recalculó en medio, se
-   guarda lo último).
-3. **El fold en armado se pierde al cerrar la sesión** (vive en la sesión, como se pidió).
+Del paso 6 (2026-12-04):
+1. **Anuladas:** devuelven la unidad; no cuentan como apuesta ni en el ROI (se guardan con ganancia 0).
+2. **"Esta temporada"** = partidos desde el 2026-07-01, de todas las competiciones con pronóstico. Las copas no tienen
+   cuota Bet365: salen como "sin cuota".
+3. **Cuota de antes o de cierre por opción** (no por mercado): si a una opción le falta la de antes, se usa su cierre.
+4. **Una opción sin marcar todavía** (o "sin datos") no entra; entra en la siguiente corrida cuando el historial la marque.
+5. **Corre cada semana** (después de `apuestas:liquidar`), y otra vez si `csv:importar` se repite. Un partido del lunes
+   entra la semana siguiente.
+6. **Página para todos los usuarios**, aparte de "Mis apuestas" (es del sistema, no de un usuario).
+7. **Cuotas de cierre guardadas para toda la tabla**, no solo para el fantasma; el reporte sigue mostrando la de antes.
 
 ## Fuentes de datos por competición
 
@@ -846,7 +874,8 @@ Estado al 2026-12-04. El plan gratis de API-Football solo permite las temporadas
 - Temporadas 2022 a 2024: API-Football gratis permite cualquier competición, gastando consultas.
 - Pasar a Pro: en `.env`, `API_FOOTBALL_PLAN=pro`, `API_FOOTBALL_DAILY_LIMIT=7500` y `API_FOOTBALL_PER_MINUTE=300`; luego
   `docker compose restart app queue scheduler`. La parte Pro está probada con respuestas simuladas, no con un plan Pro real.
-- Cuotas: solo las de Bet365 de los CSV, en `odds_reference` (en los archivos `new/`, la de cierre). Las de
+- Cuotas: solo las de Bet365 de los CSV, en `odds_reference`, la de antes del partido y la de cierre (`moment`; en los
+  archivos `new/` solo hay de cierre). Se lee una por partido con `OddsReference::preferida()`. Las de
   football-data.org no se guardan.
 - `csv:importar` baja todas las competiciones con CSV, activas o no (una vez por semana, solo la temporada actual).
 - Próximos partidos: `csv:proximos` (cada día, `fixtures.csv` y `new_league_fixtures.csv`: solo unos días, con árbitro

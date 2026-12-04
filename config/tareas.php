@@ -21,6 +21,8 @@ return [
         'historial:marcar' => ['cada' => 'dia', 'depende' => ['csv:importar', 'datos:actualizar']],
         // Fase 5: liquida las apuestas con lo que acaba de marcar el historial
         'apuestas:liquidar' => ['cada' => 'dia', 'depende' => ['historial:marcar']],
+        // Fase 5, paso 6: práctica automática con las cuotas nuevas de csv:importar y los resultados ya marcados
+        'practica:automatica' => ['cada' => 'semana', 'depende' => ['csv:importar']],
     ],
 
 ];

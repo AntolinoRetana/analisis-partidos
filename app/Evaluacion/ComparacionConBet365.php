@@ -2,6 +2,7 @@
 
 namespace App\Evaluacion;
 
+use App\Models\OddsReference;
 use Illuminate\Support\Facades\DB;
 
 // Fase 4, paso 5: el modelo contra Bet365, solo como vara de medir. Las cuotas nunca entran al modelo ni a los
@@ -56,7 +57,7 @@ final class ComparacionConBet365
                     (1.0 / odd) / SUM(1.0 / odd) OVER (PARTITION BY fixture_id, market) AS casa,
                     COUNT(*) OVER (PARTITION BY fixture_id, market) AS cuantas
                 FROM odds_reference
-                WHERE bookmaker = 'Bet365' AND odd > 1
+                WHERE bookmaker = 'Bet365' AND odd > 1 AND ".OddsReference::preferida()."
             ),
             modelo AS (
                 SELECT fixture_id, grupo, periodo, nivel, probabilidad, CASE WHEN paso THEN 1.0 ELSE 0.0 END AS paso,

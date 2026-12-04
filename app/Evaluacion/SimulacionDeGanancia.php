@@ -2,6 +2,7 @@
 
 namespace App\Evaluacion;
 
+use App\Models\OddsReference;
 use Illuminate\Support\Facades\DB;
 
 // Fase 4, paso 10: simulación de ganancia con las cuotas Bet365 guardadas. Las cuotas nunca entran al modelo ni a los
@@ -68,7 +69,7 @@ final class SimulacionDeGanancia
                     (1.0 / odd) / SUM(1.0 / odd) OVER (PARTITION BY fixture_id, market) AS casa,
                     COUNT(*) OVER (PARTITION BY fixture_id, market) AS cuantas
                 FROM odds_reference
-                WHERE bookmaker = 'Bet365' AND odd > 1 AND market IN ('1x2', 'goles_2.5')
+                WHERE bookmaker = 'Bet365' AND odd > 1 AND market IN ('1x2', 'goles_2.5') AND ".OddsReference::preferida()."
             ),
             cuotas AS (
                 SELECT * FROM todas WHERE cuantas = CASE WHEN market = '1x2' THEN 3 ELSE 2 END

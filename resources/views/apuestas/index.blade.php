@@ -21,7 +21,10 @@
     <div class="max-w-2xl mx-auto px-3 py-4 space-y-3">
         <div class="flex items-baseline justify-between gap-2">
             <h1 class="text-xl font-semibold text-gray-900">Mis apuestas</h1>
-            <a href="{{ route('apuestas.ajustes') }}" class="text-sm text-gray-600 underline">Ajustes</a>
+            <div class="flex gap-3 text-sm">
+                <a href="{{ route('apuestas.automatica') }}" class="text-gray-600 underline">Práctica automática</a>
+                <a href="{{ route('apuestas.ajustes') }}" class="text-gray-600 underline">Ajustes</a>
+            </div>
         </div>
 
         @if (session('aviso'))

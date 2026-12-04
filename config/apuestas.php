@@ -36,4 +36,13 @@ return [
     // Folds de más de esto llevan aviso (en práctica al elegir el máximo; en real, la apuesta queda marcada)
     'fold_sin_aviso' => 3,
 
+    // Práctica automática (paso 6, el "apostador fantasma"): 1 unidad a cada opción de 1X2 y de más/menos 2.5 con
+    // estos niveles, del último pronóstico guardado antes del inicio. Solo pronósticos en vivo desde 'desde'.
+    'practica_automatica' => [
+        'desde' => '2026-07-01',
+        'niveles' => ['alta', 'media_alta', 'media'],
+        // Con menos apuestas que esto, "todavía pocos datos para concluir" (como la regla dinero_real)
+        'minimo' => 200,
+    ],
+
 ];

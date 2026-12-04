@@ -35,7 +35,8 @@ beforeEach(function () {
     };
 });
 
-const TODAS = ['csv:importar', 'datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar'];
+const TODAS = ['csv:importar', 'datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar', 'practica:automatica'];
+const DIARIAS = ['datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar'];
 
 it('corre en orden lo que falta y no lo repite en el mismo día', function () {
     // Miércoles 9 de diciembre, 10:00 en El Salvador
@@ -77,11 +78,11 @@ it('un día nuevo repite las diarias y csv:importar solo desde el martes', funct
 
     // Jueves a las 00:30 en El Salvador (06:30 UTC): las diarias otra vez; la semanal ya está
     $this->travelTo('2026-12-10 06:30');
-    expect(($this->correr)())->toBe(array_slice(TODAS, 1));
+    expect(($this->correr)())->toBe(DIARIAS);
 
     // Lunes 23:30 en El Salvador (martes 05:30 UTC): todavía es la semana anterior
     $this->travelTo('2026-12-15 05:30');
-    expect(($this->correr)())->toBe(array_slice(TODAS, 1));
+    expect(($this->correr)())->toBe(DIARIAS);
 
     // Martes 00:30 en El Salvador: día y semana nuevos
     $this->travelTo('2026-12-15 06:30');
@@ -98,7 +99,7 @@ it('si csv:importar falla el martes, lo reintenta cada hora y al lograrlo rehace
 
     $this->sinInternet = [];
     $this->travelTo('2026-12-16 13:00');
-    expect(($this->correr)())->toBe(['csv:importar', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar']);
+    expect(($this->correr)())->toBe(['csv:importar', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar', 'practica:automatica']);
 });
 
 it('calcula el inicio del día y de la semana en hora de El Salvador', function () {

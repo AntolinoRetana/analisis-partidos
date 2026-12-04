@@ -29,9 +29,10 @@ it('solo deja tocar las cuotas al importador y a su modelo', function () {
         ->sort()->values()->all();
 
     // CuotasDeReferencia: para mostrarlas al final del reporte. ComparacionConBet365 y SimulacionDeGanancia: vara de
-    // medir de la Fase 4 (pasos 5 y 10), fuera de app/Futbol (agregadas a propósito)
+    // medir de la Fase 4 (pasos 5 y 10). PracticaAutomatica: el "apostador fantasma" de la Fase 5 (paso 6). Todas fuera
+    // de app/Futbol (agregadas a propósito)
     expect($conCuotas)->toBe(['ComparacionConBet365.php', 'CuotasDeReferencia.php', 'ImportadorDeTemporada.php', 'OddsReference.php',
-        'SimulacionDeGanancia.php']);
+        'PracticaAutomatica.php', 'SimulacionDeGanancia.php']);
 });
 
 it('la comparación con Bet365 solo lee y el motor no la usa', function () {
@@ -106,4 +107,34 @@ it('solo una lista cerrada de clases toca las apuestas, y ninguna junta la cuota
                 ->toBe(0, $archivo->getFilename().':'.($n + 1));
         }
     }
+});
+
+// Fase 5, paso 6: la práctica automática elige solo con el sistema y la cuota solo mide la ganancia
+it('la práctica automática no la usa el motor, solo escribe en su tabla y no junta la cuota con la probabilidad', function () {
+    $clases = ['PracticaAutomatica', 'ResumenDePracticaAutomatica'];
+
+    foreach (File::allFiles(app_path('Futbol')) as $archivo) {
+        expect($archivo->getContents())->not->toMatch('/PracticaAutomatica|practica_automatica/');
+    }
+
+    // Quién la usa (agregados a propósito)
+    $usan = fn (string $clase) => collect(File::allFiles(app_path()))
+        ->filter(fn ($archivo) => ! in_array($archivo->getFilename(), ["{$clase}.php", 'ResumenDePracticaAutomatica.php'], true)
+            && preg_match("/\\b{$clase}\\b/", $archivo->getContents()))
+        ->map(fn ($archivo) => $archivo->getFilename())->sort()->values()->all();
+    expect($usan('PracticaAutomatica'))->toBe(['PracticaAutomaticaCommand.php'])
+        ->and($usan('ResumenDePracticaAutomatica'))->toBe(['PracticaAutomaticaCommand.php', 'PracticaAutomaticaController.php']);
+
+    // No toca las apuestas de los usuarios ni las tablas del examen; el resumen solo lee
+    foreach ($clases as $clase) {
+        $codigo = File::get(app_path("Evaluacion/{$clase}.php"));
+        expect($codigo)->not->toMatch('/\\bbets\\b|bet_selections|\\bBet\\b|BetSelection|examen_/');
+
+        foreach (explode("\n", $codigo) as $n => $linea) {
+            expect(preg_match('/\\bodds?\\b.*probab|probab.*\\bodds?\\b|cuota.*probab|probab.*cuota/i', $linea))->toBe(0, "{$clase}:".($n + 1));
+        }
+    }
+
+    expect(File::get(app_path('Evaluacion/ResumenDePracticaAutomatica.php')))
+        ->not->toMatch('/\\b(INSERT|UPDATE|DELETE)\\b|->(insert|update|upsert|delete|save|create)\\(|odds_reference|OddsReference/i');
 });
