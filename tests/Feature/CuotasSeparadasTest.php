@@ -28,9 +28,10 @@ it('solo deja tocar las cuotas al importador y a su modelo', function () {
         ->map(fn ($archivo) => $archivo->getFilename())
         ->sort()->values()->all();
 
-    // CuotasDeReferencia: para mostrarlas al final del reporte. ComparacionConBet365: vara de medir de la Fase 4,
-    // fuera de app/Futbol (agregada a propósito)
-    expect($conCuotas)->toBe(['ComparacionConBet365.php', 'CuotasDeReferencia.php', 'ImportadorDeTemporada.php', 'OddsReference.php']);
+    // CuotasDeReferencia: para mostrarlas al final del reporte. ComparacionConBet365 y SimulacionDeGanancia: vara de
+    // medir de la Fase 4 (pasos 5 y 10), fuera de app/Futbol (agregadas a propósito)
+    expect($conCuotas)->toBe(['ComparacionConBet365.php', 'CuotasDeReferencia.php', 'ImportadorDeTemporada.php', 'OddsReference.php',
+        'SimulacionDeGanancia.php']);
 });
 
 it('la comparación con Bet365 solo lee y el motor no la usa', function () {
@@ -46,6 +47,20 @@ it('la comparación con Bet365 solo lee y el motor no la usa', function () {
         ->filter(fn ($archivo) => $archivo->getFilename() !== 'ComparacionConBet365.php' && str_contains($archivo->getContents(), 'ComparacionConBet365'))
         ->map(fn ($archivo) => $archivo->getFilename())->values()->all();
     expect($usan)->toBe(['ExamenContraBet365.php']);
+});
+
+it('la simulación de ganancia solo lee y solo la usa su comando', function () {
+    $simulacion = File::get(app_path('Evaluacion/SimulacionDeGanancia.php'));
+    expect($simulacion)->not->toMatch('/\b(INSERT|UPDATE|DELETE)\b|->(insert|update|delete|save|create)\(/i');
+
+    foreach (File::allFiles(app_path('Futbol')) as $archivo) {
+        expect($archivo->getContents())->not->toMatch('/SimulacionDeGanancia/');
+    }
+
+    $usan = collect(File::allFiles(app_path()))
+        ->filter(fn ($archivo) => $archivo->getFilename() !== 'SimulacionDeGanancia.php' && str_contains($archivo->getContents(), 'SimulacionDeGanancia'))
+        ->map(fn ($archivo) => $archivo->getFilename())->values()->all();
+    expect($usan)->toBe(['ExamenGanancia.php']);
 });
 
 it('solo el reporte usa la lectura de cuotas', function () {

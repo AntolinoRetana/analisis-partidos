@@ -298,7 +298,7 @@ class ExamenCornersTarjetas extends Command
         }
 
         $this->line(sprintf('Pronósticos guardados desde el %s.', Carbon::parse($pronosticos->min('updated_at'), 'UTC')
-            ->setTimezone(config('app.timezone'))->format('d/m/Y')));
+            ->setTimezone(config('app.display_timezone'))->format('d/m/Y')));
         $this->table(['Liga', 'Estado', 'Partidos', 'Con tarjetas', 'Árbitro conocido', 'Con historial del árbitro'], $tabla);
         $this->line('"Por jugar": el árbitro aún puede llegar (fixtures.csv lo trae en la Premier unos días antes; '
             .'en LaLiga solo football-data.org, a veces).');

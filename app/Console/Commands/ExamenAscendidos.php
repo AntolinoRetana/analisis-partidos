@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Futbol\Cruzado\FactoresDelEstudio;
 use App\Futbol\Examen\AscendidosDelExamen;
+use App\Futbol\Examen\MedidasDelExamen;
 use App\Futbol\Examen\ModeloCongelado;
 use App\Futbol\Goles\MatrizDeMarcadores;
 use App\Futbol\Goles\MercadosDeGoles;
@@ -190,7 +191,7 @@ class ExamenAscendidos extends Command
                     $fila[] = sprintf("%.4f → %.4f\n%s", $o[0], $v[0], $this->mejora($mejora));
                 }
 
-                $favorito = fn ($cual) => self::media(array_map(fn ($x) => [self::favoritoAcierta($x, $cual), 1], $grupo));
+                $favorito = fn ($cual) => MedidasDelExamen::mediaAgrupada(array_map(fn ($x) => [self::favoritoAcierta($x, $cual), 1], $grupo));
                 [$fo, $fv] = [$favorito('oficial'), $favorito('variante')];
                 $fila[] = sprintf('%.1f → %.1f %%', 100 * $fo[0], 100 * $fv[0]);
                 $tabla[] = $fila;
@@ -228,10 +229,10 @@ class ExamenAscendidos extends Command
                         'a favor' => fn ($x, $i) => (float) $x['goles'][$i],
                         'en contra' => fn ($x, $i) => (float) $x['goles'][1 - $i],
                     };
-                    $suma = fn ($f) => self::media(array_map(fn ($x) => [array_sum(array_map(fn ($i) => $f($x, $i), $x['ascendidos'])), count($x['ascendidos'])], $grupo));
+                    $suma = fn ($f) => MedidasDelExamen::mediaAgrupada(array_map(fn ($x) => [array_sum(array_map(fn ($i) => $f($x, $i), $x['ascendidos'])), count($x['ascendidos'])], $grupo));
                     [$o, $v, $p] = [$suma(fn ($x, $i) => $dijo($x, $i, 'oficial')), $suma(fn ($x, $i) => $dijo($x, $i, 'variante')), $suma($paso)];
                     // Pasó − dijo la variante, con su margen
-                    $dif = self::media(array_map(fn ($x) => [array_sum(array_map(fn ($i) => $paso($x, $i) - $dijo($x, $i, 'variante'), $x['ascendidos'])),
+                    $dif = MedidasDelExamen::mediaAgrupada(array_map(fn ($x) => [array_sum(array_map(fn ($i) => $paso($x, $i) - $dijo($x, $i, 'variante'), $x['ascendidos'])),
                         count($x['ascendidos'])], $grupo));
                     $fila[] = in_array($que, ['gana', 'pierde'], true)
                         ? sprintf("%.1f / %.1f / %.1f\n(%+.1f ± %.1f)", 100 * $o[0], 100 * $v[0], 100 * $p[0], 100 * $dif[0], 100 * $this->z * $dif[1])
@@ -327,9 +328,9 @@ class ExamenAscendidos extends Command
     // [[Brier oficial, se], [Brier variante, se], [mejora, se]] con $medida(partido, 'oficial' | 'variante')
     private function comparar(array $grupo, callable $medida): array
     {
-        $uno = fn ($cual) => self::media(array_map(fn ($x) => [$medida($x, $cual), 1], $grupo));
+        $uno = fn ($cual) => MedidasDelExamen::mediaAgrupada(array_map(fn ($x) => [$medida($x, $cual), 1], $grupo));
 
-        return [$uno('oficial'), $uno('variante'), self::media(array_map(fn ($x) => [$medida($x, 'oficial') - $medida($x, 'variante'), 1], $grupo))];
+        return [$uno('oficial'), $uno('variante'), MedidasDelExamen::mediaAgrupada(array_map(fn ($x) => [$medida($x, 'oficial') - $medida($x, 'variante'), 1], $grupo))];
     }
 
     private function mejora(array $m): string
@@ -368,22 +369,5 @@ class ExamenAscendidos extends Command
         $resultado = $x['goles'][0] <=> $x['goles'][1];
 
         return (float) ($favorito === [1 => 0, 0 => 1, -1 => 2][$resultado]);
-    }
-
-    // Media agrupada por partido: $filas = [[suma del partido, cuántos], ...] → [media, error estándar]
-    public static function media(array $filas): array
-    {
-        $filas = array_values($filas);
-        $n = count($filas);
-        $cuantos = array_sum(array_column($filas, 1));
-
-        if ($n === 0 || $cuantos == 0) {
-            return [NAN, NAN];
-        }
-
-        $media = array_sum(array_column($filas, 0)) / $cuantos;
-        $varianza = array_sum(array_map(fn ($f) => ($f[0] - $media * $f[1]) ** 2, $filas));
-
-        return [$media, $n > 1 ? sqrt($n / ($n - 1) * $varianza) / $cuantos : INF];
     }
 }

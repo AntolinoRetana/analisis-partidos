@@ -201,6 +201,24 @@ final class MedidasDelExamen
         }, $filas);
     }
 
+    // Media agrupada por partido: $filas = [[suma del partido, cuántos], ...] → [media, error estándar].
+    // Para medidas que se calculan fuera de SQL (pasos 9 y 10).
+    public static function mediaAgrupada(array $filas): array
+    {
+        $filas = array_values($filas);
+        $n = count($filas);
+        $cuantos = array_sum(array_column($filas, 1));
+
+        if ($n === 0 || $cuantos == 0) {
+            return [NAN, NAN];
+        }
+
+        $media = array_sum(array_column($filas, 0)) / $cuantos;
+        $varianza = array_sum(array_map(fn ($f) => ($f[0] - $media * $f[1]) ** 2, $filas));
+
+        return [$media, $n > 1 ? sqrt($n / ($n - 1) * $varianza) / $cuantos : INF];
+    }
+
     // Un nombre igual a una columna de examen_opciones con otra expresión: PostgreSQL agruparía por la columna real
     private const COLUMNAS = ['id', 'fixture_id', 'competition_id', 'periodo', 'grupo', 'modelo', 'variante', 'mercado', 'opcion',
         'probabilidad', 'nivel', 'nivel_senales', 'lo_normal', 'paso'];

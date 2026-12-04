@@ -3,6 +3,7 @@
 use App\Console\Commands\ExamenAscendidos;
 use App\Futbol\Cruzado\FactoresDelEstudio;
 use App\Futbol\Examen\AscendidosDelExamen;
+use App\Futbol\Examen\MedidasDelExamen;
 use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Team;
@@ -86,11 +87,11 @@ it('arranca al ascendido con su fuerza de abajo convertida y deja igual el méto
 
 it('mide con margen agrupado por partido y el Brier de cada partido', function () {
     // Dos partidos con 2 y 1 opciones: 2.5 de 3. Con la misma media en los dos, el margen es 0
-    [$media, $se] = ExamenAscendidos::media([[2.0, 2], [0.5, 1]]);
+    [$media, $se] = MedidasDelExamen::mediaAgrupada([[2.0, 2], [0.5, 1]]);
     expect($media)->toEqualWithDelta(2.5 / 3, 1e-12)
-        ->and(ExamenAscendidos::media([[1.0, 2], [0.5, 1]])[1])->toEqualWithDelta(0.0, 1e-12)
+        ->and(MedidasDelExamen::mediaAgrupada([[1.0, 2], [0.5, 1]])[1])->toEqualWithDelta(0.0, 1e-12)
         ->and($se)->toBeGreaterThan(0)
-        ->and(ExamenAscendidos::media([])[0])->toBeNan();
+        ->and(MedidasDelExamen::mediaAgrupada([])[0])->toBeNan();
 
     // Ganó el local 2-1: 1X2 (0.5, 0.3, 0.2) → 0.25 + 0.09 + 0.04; goles: 3 > 1.5 y 2.5, no > 3.5
     $x = ['goles' => [2, 1], 'oficial' => ['1x2' => [0.5, 0.3, 0.2], 'mas' => [0.8, 0.5, 0.2]]];

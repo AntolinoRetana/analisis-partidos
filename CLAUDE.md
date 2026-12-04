@@ -569,7 +569,31 @@ Pasos:
      aparte.
    - Límite: los factores del cruzado se ajustaron con copas de 2022-2024, que se solapan con el estudio.
 10. Simulación de ganancia: 1 unidad a cada Alta y Media-alta con la cuota Bet365 guardada (solo Ganador y Goles
-    totales 2.5 tienen cuota), por nivel y tipo, contra "apostar siempre al favorito de Bet365".
+    totales 2.5 tienen cuota), por nivel y tipo, contra "apostar siempre al favorito de Bet365". Hecho (2026-12-04):
+    `php artisan examen:ganancia` (~6 s; `--repeticiones` para las combinadas, 1000 por defecto). Las cuotas solo las
+    lee `app/Evaluacion/SimulacionDeGanancia` (solo lectura, permitida a propósito en `CuotasSeparadasTest`).
+    - **Regla `dinero_real`: NO SIRVE para apostar con dinero real en ningún mercado.** En 2026/27, solo de práctica.
+      Ganador: le gana a lo normal, pero pierde dinero en los dos exámenes (−29.3 u, ROI −4.8 % ± 4.7 en 604 apuestas;
+      −8.1 u, −1.4 % ± 4.9 en 577) y en el examen 2 no está calibrado (dijo 71.7 %, pasó 75.7 %: se queda corto).
+      Goles totales: le gana a lo normal por poco y está calibrado, pero pierde (−46.3 u, −5.5 % ± 4.9 en 835; −55.8 u,
+      −9.4 % ± 6.0 en 592).
+    - Sencillas, todo junto (Alta + Media-alta): ROI −2.3 % ± 2.5 (estudio), −5.3 % ± 3.6 (examen 1), −5.5 % ± 4.0
+      (examen 2). Ningún mercado y nivel gana en los dos exámenes con 200 apuestas: Ganador Alta +0.9 / −2.2 % (174 y
+      146 apuestas; acierta 85 / 82 %, cuota media 1.19), Más de 2.5 Alta −3.2 / +12.8 % (53 y 44). El peor es "Menos
+      de 2.5" Media-alta: −9.8 / −14.5 % (dice 68 %, pasa 59 / 55 %), el sesgo de pocos goles del paso 3. Por grupo,
+      ningún grupo gana en los dos exámenes.
+    - Contra los favoritos más claros de Bet365, con la misma cantidad de apuestas: 1X2 Bet365 −0.5 / −1.7 % contra el
+      modelo −4.8 / −1.4 %; 2.5 Bet365 −4.0 / −6.3 % contra −5.5 / −9.4 %. Apostar a todos los favoritos de Bet365
+      pierde ~4-6 % (el margen de la casa). El modelo no le saca ventaja a la cuota.
+    - Rachas en sencillas (exámenes): racha perdedora más larga 6 y 9 (Ganador 3 y 4; más/menos 2.5 7 y 12); peor
+      caída 78.6 y 68.1 u (78 % y 67 % de una banca de 100 u).
+    - Combinadas al azar, una por fin de semana (viernes a lunes, ~40 por examen), percentiles 5 / 50 / 95 de 1000
+      repeticiones. De 3: ganadas ~28-29 % (el modelo dice 34 %), ROI −23 / −19 % de mediana (rango −52 a +13 %).
+      De 5: ganadas ~13 % (dice 16.5 %), ROI −31 % de mediana. De 10: la mediana no gana ninguna (dice 2.7 %),
+      ROI −100 % de mediana, racha perdedora de toda la temporada. Las combinadas aciertan menos de lo que dice el
+      producto de probabilidades.
+    - Limitaciones: la cuota es la de antes del cierre (ligas grandes) o la de cierre (new/), que saben más que el modelo
+      al inicio del día; no hay cuotas de copas ni de otros mercados (córners, tarjetas, doble oportunidad...).
 11. Lo que no se puede examinar (goleador, bajas, xG): lectura del historial de 2026/27.
 12. Resultados, decisiones y cierre.
 
