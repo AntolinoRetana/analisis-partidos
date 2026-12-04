@@ -423,7 +423,20 @@ Pasos:
      10,129 + 844; examen 2 10,039 (sin copas). 1.78 millones de opciones (331 MB). Segunda comprobación: 60 partidos
      al azar de todos los grupos, diferencia máxima 0.00001, mismos niveles.
    - `LoNormal` guarda en memoria todo lo que lee: el motor usa uno nuevo cada vez (si no, pasa de 1 GB).
-3. Acierto, Brier y calibración por nivel y tipo de mercado, estudio contra exámenes.
+3. Acierto, Brier y calibración por nivel y tipo de mercado, estudio contra exámenes. Hecho (2026-12-03):
+   `php artisan examen:resultados` (~12 s, solo lee `examen_opciones`). Resultado (estudio → examen 1 → examen 2):
+   - Acierto del favorito 1X2: LaLiga + Premier 54.1 → 52.5 → 50.5 % (± 2.6 a 3.6); Serie A + Bundesliga + Ligue 1
+     51.8 → 52.4 → 53.5 %; otras europeas 48.5 → 48.5 → 48.1 %; América 46.2 → 46.4 → 47.6 %; copas 50.8 → 54.1 %.
+     LaLiga + Premier baja en el examen 2 (Brier 1X2 0.578 → 0.600), dentro del margen; el grupo de control no baja.
+   - Por nivel, todo junto: dijo y pasó a 0.2 puntos o menos en los tres periodos (Alta 82.9/82.9, 82.9/82.9,
+     82.6/82.4; Media-alta 70.7/70.8, 70.6/70.5, 70.7/70.6; Media 66.3/66.4, 66.4/66.5, 66.0/66.0).
+   - Alertas de la regla: 5, ninguna de memorización. Tarjetas (examen 1) y remates (examen 2) con Brier peor que el
+     estudio: en tarjetas "lo normal" empeoró igual (temporada más difícil); en remates el modelo perdió algo de
+     ventaja sobre lo normal (0.0183 → 0.0154) pero sigue muy por delante. "Ambos marcan" 55-65 y 65-75 y Ganador 65-75
+     se alejan más de 3 puntos, pero el estudio ya se alejaba igual: son sesgos del modelo, no memoria.
+   - Sesgo encontrado: "No marcan los dos" dice ~58 % y pasa ~52-53 % en los tres periodos (en 65-75: dice 67 %, pasa
+     54-61 %); el control de calibración de la Fase 2 no lo vio porque juntaba los dos lados. Ganador 65-75 % se queda
+     corto (dice 69 %, pasa 72-73 %), como ya se vio en la Fase 2.
 4. Modelo contra "lo normal".
 5. Modelo contra Bet365 (vara de medir).
 6. Modelo cruzado con las copas 2024/25.
@@ -553,6 +566,17 @@ Todo lo de abajo se decide con el historial de aciertos de 2026/27 (`/historial`
   otra vez antes de la siguiente, queda "sin datos".
 
 ### Pendientes para la Fase 4
+
+Para el cierre de la Fase 4 (pedido por el usuario el 2026-12-03):
+- Activar Serie A, Bundesliga y Ligue 1 para mostrar pronósticos. Antes, separar "activa" (se pronostica y se
+  muestra) de "liga de calibración": hoy `competitions.active` sirve para las dos cosas (`CalibrarModelo`,
+  `modelo:control-calibracion` y `confianza:control` toman las activas como ligas de ajuste y las demás como control).
+  Agregar sus goleadores de football-data.org y sus zonas de tabla en `config/ligas.php`.
+- Decidir qué hacer con "Ambos marcan": el "no" sale inflado unos 6 puntos en estudio y exámenes (paso 3). Posible
+  causa: la corrección Dixon-Coles o suponer goles independientes. Hasta corregirlo, sus opciones de 55-65 % pasan
+  menos de lo que dicen.
+- Decidir, según los exámenes, si se recalibra con las 5 ligas como versión 2.7 (sería un modelo nuevo: los exámenes
+  ya no lo protegerían y su prueba sería el historial de 2026/27).
 
 Revisar con los exámenes si las señales de patrones (`confianza.senales_bajan`, apagadas desde la versión 2.3) ayudan
 en 2024/25 y 2025/26; si no, dejarlas solo como información.

@@ -1,0 +1,162 @@
+<?php
+
+namespace App\Futbol\Examen;
+
+use Illuminate\Support\Facades\DB;
+
+// Fase 4, paso 3: acierto, Brier y "dijo contra pasó" de lo guardado en examen_opciones (modelo oficial).
+// El margen de error es de 2 errores estándar agrupando por partido: las opciones de un mismo partido se mueven
+// juntas (si hay muchos goles, pasan a la vez "más de 1.5" y "ambos marcan").
+// No lee cuotas.
+final class MedidasDelExamen
+{
+    // Tipos de mercado, igual que TiposDeMercado de la presentación (lo revisa una prueba)
+    public const TIPO = "CASE
+        WHEN mercado = '1x2' THEN 'ganador'
+        WHEN mercado = 'doble_oportunidad' THEN 'doble'
+        WHEN mercado = 'goles' THEN 'goles'
+        WHEN mercado = 'ambos_marcan' THEN 'ambos'
+        WHEN mercado IN ('goles_local', 'goles_visita') THEN 'por_equipo'
+        WHEN mercado LIKE 'remates%' THEN 'remates'
+        WHEN mercado LIKE 'corners_%' THEN 'corners'
+        WHEN mercado LIKE 'tarjetas_%' THEN 'tarjetas'
+        ELSE 'otro' END";
+
+    // Franjas de probabilidad de las opciones con nivel (55 % o más)
+    public const FRANJA = "CASE
+        WHEN probabilidad < 0.55 THEN 'menos de 55'
+        WHEN probabilidad < 0.65 THEN '55-65'
+        WHEN probabilidad < 0.75 THEN '65-75'
+        WHEN probabilidad < 0.85 THEN '75-85'
+        ELSE '85 o más' END";
+
+    private const PASO = 'CASE WHEN paso THEN 1.0 ELSE 0.0 END';
+
+    // Medidas de un conjunto de opciones, separadas por $columnas (expresiones SQL con su nombre).
+    // $condicion: SQL extra (por ejemplo, solo 55 % o más).
+    // Devuelve filas con las columnas pedidas más: partidos, opciones, brier, brier_se, dijo, paso, diferencia
+    // (pasó − dijo), diferencia_se.
+    public function medir(array $columnas, string $condicion = '1 = 1', string $variante = 'oficial'): array
+    {
+        $claves = array_keys($columnas);
+        $seleccion = implode(', ', array_map(fn ($nombre, $sql) => "{$sql} AS {$nombre}", $claves, $columnas));
+        $porClave = implode(', ', $claves);
+        $unir = implode(' AND ', array_map(fn ($c) => "m.{$c} = t.{$c}", $claves));
+        $paso = self::PASO;
+
+        $filas = DB::select("
+            WITH m AS (
+                SELECT {$seleccion}, fixture_id, COUNT(*) AS n,
+                    SUM((probabilidad - {$paso}) * (probabilidad - {$paso})) AS s,
+                    SUM({$paso} - probabilidad) AS d,
+                    SUM(probabilidad) AS p,
+                    SUM({$paso}) AS k
+                FROM examen_opciones
+                WHERE variante = ? AND paso IS NOT NULL AND ({$condicion})
+                GROUP BY {$porClave}, fixture_id
+            ),
+            t AS (
+                SELECT {$porClave}, SUM(s) / SUM(n) AS b, SUM(d) / SUM(n) AS e
+                FROM m GROUP BY {$porClave}
+            )
+            SELECT ".implode(', ', array_map(fn ($c) => "m.{$c}", $claves)).",
+                COUNT(*) AS partidos, SUM(m.n) AS opciones,
+                SUM(m.s) / SUM(m.n) AS brier, SUM(m.p) / SUM(m.n) AS dijo, SUM(m.k) / SUM(m.n) AS paso,
+                SUM((m.s - t.b * m.n) * (m.s - t.b * m.n)) AS vb,
+                SUM((m.d - t.e * m.n) * (m.d - t.e * m.n)) AS vd
+            FROM m JOIN t ON {$unir}
+            GROUP BY ".implode(', ', array_map(fn ($c) => "m.{$c}", $claves)).'
+            ORDER BY '.implode(', ', array_map(fn ($c) => "m.{$c}", $claves)), [$variante]);
+
+        return array_map(function ($f) {
+            $f = (array) $f;
+            $ajuste = $f['partidos'] > 1 ? $f['partidos'] / ($f['partidos'] - 1) : 0.0;
+
+            return $f + [
+                'brier_se' => sqrt($ajuste * $f['vb']) / $f['opciones'],
+                'diferencia' => $f['paso'] - $f['dijo'],
+                'diferencia_se' => sqrt($ajuste * $f['vd']) / $f['opciones'],
+            ];
+        }, $filas);
+    }
+
+    // Acierto del favorito 1X2: la opción más probable de cada partido pasó. [clave => [partidos, acierto, se]]
+    public function aciertoDelFavorito(string $columna = 'grupo'): array
+    {
+        $filas = DB::select("
+            SELECT {$columna} AS clave, periodo, COUNT(*) AS partidos, AVG(acierto) AS acierto
+            FROM (
+                SELECT {$columna}, periodo, ".self::PASO.' AS acierto,
+                    ROW_NUMBER() OVER (PARTITION BY fixture_id ORDER BY probabilidad DESC) AS orden
+                FROM examen_opciones
+                WHERE variante = ? AND mercado = ? AND paso IS NOT NULL
+            ) x
+            WHERE orden = 1
+            GROUP BY clave, periodo', ['oficial', '1x2']);
+
+        $salida = [];
+
+        foreach ($filas as $f) {
+            $salida["{$f->clave}|{$f->periodo}"] = [(int) $f->partidos, (float) $f->acierto,
+                sqrt($f->acierto * (1 - $f->acierto) / max(1, $f->partidos))];
+        }
+
+        return $salida;
+    }
+
+    // Brier de "lo normal" de la liga en las opciones de un tipo que lo tienen: [periodo => brier]
+    public function brierDeLoNormal(string $tipo): array
+    {
+        $paso = self::PASO;
+
+        return collect(DB::select("
+            SELECT periodo, AVG((lo_normal - {$paso}) * (lo_normal - {$paso})) AS brier
+            FROM examen_opciones
+            WHERE variante = 'oficial' AND paso IS NOT NULL AND lo_normal IS NOT NULL AND ".self::TIPO.' = ?
+            GROUP BY periodo', [$tipo]))->pluck('brier', 'periodo')->map(fn ($b) => (float) $b)->all();
+    }
+
+    // Alertas de memorización (config/examenes.php, 'memoriza'), con todos los grupos juntos:
+    //  - Brier de un tipo de mercado en un examen peor que en el estudio por más del margen de la diferencia;
+    //  - "dijo contra pasó" a más de 3 puntos en una franja (tipo de mercado y franja) con 200 opciones o más.
+    // Cada alerta: [examen, tipo, franja o null, texto]
+    public function alertas(): array
+    {
+        $regla = config('examenes.reglas.memoriza');
+        $z = config('examenes.errores_estandar');
+        $alertas = [];
+
+        $porTipo = collect($this->medir(['periodo' => 'periodo', 'tipo' => self::TIPO]))->keyBy(fn ($f) => "{$f['periodo']}|{$f['tipo']}");
+
+        foreach ($porTipo as $f) {
+            $estudio = $porTipo["estudio|{$f['tipo']}"] ?? null;
+
+            if ($f['periodo'] === 'estudio' || ! $estudio) {
+                continue;
+            }
+
+            $margen = $z * sqrt($f['brier_se'] ** 2 + $estudio['brier_se'] ** 2);
+
+            if ($margen < $f['brier'] - $estudio['brier']) {
+                // Para leerla: si "lo normal" empeoró lo mismo, la temporada fue más difícil para todos
+                $normal = $this->brierDeLoNormal($f['tipo']);
+                $alertas[] = [$f['periodo'], $f['tipo'], null, sprintf('Brier %.4f contra %.4f del estudio (margen %.4f). Lo normal, en las mismas opciones: %.4f contra %.4f',
+                    $f['brier'], $estudio['brier'], $margen, $normal[$f['periodo']] ?? NAN, $normal['estudio'] ?? NAN)];
+            }
+        }
+
+        $franjas = collect($this->medir(['periodo' => 'periodo', 'tipo' => self::TIPO, 'franja' => self::FRANJA], 'probabilidad >= 0.55'))
+            ->keyBy(fn ($f) => "{$f['periodo']}|{$f['tipo']}|{$f['franja']}");
+
+        foreach ($franjas as $f) {
+            if ($f['periodo'] !== 'estudio' && $f['opciones'] >= $regla['opciones_minimas'] && abs($f['diferencia']) > $regla['puntos']) {
+                // Para leerla: si el estudio ya se alejaba igual, es un sesgo del modelo, no memoria
+                $e = $franjas["estudio|{$f['tipo']}|{$f['franja']}"] ?? null;
+                $alertas[] = [$f['periodo'], $f['tipo'], $f['franja'], sprintf('dijo %.1f %%, pasó %.1f %% (%d opciones). Estudio: dijo %.1f %%, pasó %.1f %%',
+                    100 * $f['dijo'], 100 * $f['paso'], $f['opciones'], 100 * ($e['dijo'] ?? NAN), 100 * ($e['paso'] ?? NAN))];
+            }
+        }
+
+        return $alertas;
+    }
+}

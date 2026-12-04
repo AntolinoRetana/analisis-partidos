@@ -1,8 +1,10 @@
 <?php
 
+use App\Futbol\Examen\MedidasDelExamen;
 use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Team;
+use App\Services\Presentacion\TiposDeMercado;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -101,4 +103,54 @@ it('no corre con un modelo distinto del congelado', function () {
 
     $this->artisan('examen:correr')->expectsOutputToContain('no es el congelado')->assertFailed();
     expect(DB::table('examen_opciones')->count())->toBe(0);
+});
+
+it('mide Brier y "dijo contra pasó" con el margen agrupado por partido', function () {
+    $this->artisan('examen:correr', ['--periodo' => ['examen_1']])->assertSuccessful();
+    $medidas = app(MedidasDelExamen::class);
+
+    // A mano: Brier por opción y su error estándar agrupando por partido
+    $filas = DB::table('examen_opciones')->where(['periodo' => 'examen_1', 'variante' => 'oficial'])->get();
+    $porPartido = $filas->groupBy('fixture_id')->map(fn ($g) => [
+        'n' => $g->count(),
+        's' => $g->sum(fn ($o) => ($o->probabilidad - (int) $o->paso) ** 2),
+        'd' => $g->sum(fn ($o) => (int) $o->paso - $o->probabilidad),
+    ]);
+    $n = $porPartido->sum('n');
+    $brier = $porPartido->sum('s') / $n;
+    $k = $porPartido->count();
+    $se = sqrt($k / ($k - 1) * $porPartido->sum(fn ($m) => ($m['s'] - $brier * $m['n']) ** 2)) / $n;
+
+    $f = $medidas->medir(['periodo' => 'periodo'])[0];
+    expect($f['partidos'])->toBe(30)
+        ->and($f['opciones'])->toBe($n)
+        ->and($f['brier'])->toEqualWithDelta($brier, 1e-9)
+        ->and($f['brier_se'])->toEqualWithDelta($se, 1e-9)
+        ->and($f['diferencia'])->toEqualWithDelta($porPartido->sum('d') / $n, 1e-9);
+
+    // El favorito 1X2 de cada partido
+    $favoritos = $filas->where('mercado', '1x2')->groupBy('fixture_id')->map(fn ($g) => (int) $g->sortByDesc('probabilidad')->first()->paso);
+    expect($medidas->aciertoDelFavorito()['ajuste|examen_1'][1])->toEqualWithDelta($favoritos->avg(), 1e-9);
+});
+
+it('agrupa los mercados igual que la lista', function () {
+    $this->artisan('examen:correr', ['--periodo' => ['examen_1']])->assertSuccessful();
+    DB::table('examen_opciones')->insert(collect(['remates_total', 'remates_a_puerta_local', 'tarjetas_ambos', 'corners_quien_mas'])
+        ->map(fn ($m) => ['fixture_id' => Fixture::first()->id, 'competition_id' => $this->liga->id, 'periodo' => 'x', 'grupo' => 'x',
+            'modelo' => 'liga', 'mercado' => $m, 'opcion' => 'x', 'probabilidad' => 0.6, 'nivel' => 'media'])->all());
+
+    foreach (DB::select('SELECT mercado, '.MedidasDelExamen::TIPO.' AS tipo FROM examen_opciones GROUP BY mercado') as $f) {
+        expect($f->tipo)->toBe(TiposDeMercado::de($f->mercado), $f->mercado);
+    }
+});
+
+it('muestra los resultados por grupo, nivel y tipo, con las alertas de memorización', function () {
+    $this->artisan('examen:correr')->assertSuccessful();
+
+    expect(Artisan::call('examen:resultados'))->toBe(0);
+    expect(Artisan::output())->toContain('=== LaLiga + Premier ===')
+        ->toContain('Examen 2 (2025/26)')
+        ->toContain('=== Por nivel')
+        ->toContain('=== Por tipo de mercado')
+        ->toContain('Memorización:');
 });
