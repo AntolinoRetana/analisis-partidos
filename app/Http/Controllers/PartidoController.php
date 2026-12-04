@@ -9,6 +9,7 @@ use App\Jobs\CalcularPronostico;
 use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Prediction;
+use App\Services\Presentacion\CabeceraDelPartido;
 use App\Services\Presentacion\ConfianzaDelPartido;
 use App\Services\Presentacion\CuotasDeReferencia;
 use App\Services\Presentacion\FormaDelEquipo;
@@ -48,7 +49,9 @@ class PartidoController extends Controller
         $competiciones = $partidos->pluck('season.competition')->unique('id')->sortBy('name')->values();
         $partidos = $partidos->when($competicion, fn ($c) => $c->filter(fn (Fixture $f) => $f->season->competition_id === $competicion));
         $pronosticos = $partidos->mapWithKeys(fn (Fixture $f) => [$f->id => $this->ultimoPronostico($f->predictions)]);
-        $mejores = $pronosticos->map(fn (?Prediction $p) => $p ? MejoresOpciones::de($p, $nivel, $tipo, $ocultar) : []);
+        // Con "Todos", sin los tipos ocultos por defecto (remates): se ven con su propio filtro
+        $ocultos = array_flip($tipo ? [] : config('presentacion.ocultos_por_defecto'));
+        $mejores = $pronosticos->map(fn (?Prediction $p) => $p ? array_diff_key(MejoresOpciones::de($p, $nivel, $tipo, $ocultar), $ocultos) : []);
 
         // Dentro de cada día, primero los partidos con la mejor opción
         $orden = function (Fixture $f) use ($mejores) {
@@ -78,6 +81,10 @@ class PartidoController extends Controller
                 ->groupBy(fn (Fixture $f) => $f->kickoff_at->local()->toDateString())
                 ->map(fn ($dia) => $dia->sort(fn ($a, $b) => $orden($b) <=> $orden($a))->values()),
             'pronosticos' => $pronosticos,
+            // Favorito, barra 1 / X / 2 y goles esperados de cada tarjeta
+            'cabeceras' => $partidos->mapWithKeys(fn (Fixture $f) => [$f->id => $pronosticos[$f->id]
+                ? CabeceraDelPartido::de($pronosticos[$f->id], $f->homeTeam->name, $f->awayTeam->name)
+                : null]),
             'mejores' => $mejores,
             'opciones' => $opciones,
         ]);

@@ -5,6 +5,8 @@ use App\Models\Fixture;
 use App\Models\Prediction;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Presentacion\CabeceraDelPartido;
+use App\Services\Presentacion\NombreDeOpcion;
 
 // Dos partidos por jugar con pronósticos armados a mano: [mercado, opción, probabilidad, nivel, lo normal]
 beforeEach(function () {
@@ -28,7 +30,11 @@ beforeEach(function () {
 
     ($this->partido)('Barcelona', 'Celta', '2026-12-02 20:00', [
         ['1x2', 'local', 0.78, 'alta', 0.45],
+        ['1x2', 'empate', 0.14, 'baja', 0.27],
+        ['1x2', 'visita', 0.08, 'baja', 0.28],
         ['doble_oportunidad', '1x', 0.92, 'alta', 0.72],
+        // Remates: ocultos con "Todos", se ven con su filtro
+        ['remates_total', 'mas_20.5', 0.90, 'alta', 0.60],
         ['goles', 'mas_1.5', 0.80, 'alta', 0.75],
         // Casi segura: en la liga pasa casi siempre
         ['goles_visita', 'menos_2.5', 0.95, 'alta', 0.93],
@@ -39,6 +45,8 @@ beforeEach(function () {
     ($this->partido)('Getafe', 'Alaves', '2026-12-02 18:00', [
         ['goles', 'menos_3.5', 0.82, 'alta', 0.78],
         ['1x2', 'local', 0.45, 'baja', 0.45],
+        ['1x2', 'empate', 0.30, 'baja', 0.27],
+        ['1x2', 'visita', 0.25, 'baja', 0.28],
     ]);
 
     $this->usuario = User::factory()->create();
@@ -49,7 +57,7 @@ it('muestra por partido la mejor opción de cada tipo, ordenando por nivel y des
         ->assertOk()
         // Barcelona va primero: su mejor opción (Alta, +33) supera a la de Getafe (Alta, +4), aunque juegue más tarde
         ->assertSeeInOrder(['Barcelona – Celta', 'Ganador', 'Gana Barcelona', '+33 sobre lo normal', 'Doble oportunidad',
-            'Barcelona o empate (1X)', '+20 sobre lo normal', 'Goles totales', 'Más de 1.5 goles', 'Goles por equipo',
+            'Barcelona gana o empata', '+20 sobre lo normal', 'Goles totales', 'Más de 1.5 goles', 'Goles por equipo',
             'Celta: marca', 'Getafe – Alaves', 'Menos de 3.5 goles', '+4 sobre lo normal'])
         // Casi segura oculta por defecto; nivel mínimo Media-alta por defecto (córners es Media)
         ->assertDontSee('Celta: menos de 2.5 goles')
@@ -77,11 +85,47 @@ it('filtra por tipo de mercado, por nivel y muestra las casi seguras si se pide'
 it('la vista de opciones junta todos los partidos en un solo orden', function () {
     $this->actingAs($this->usuario)->get('/dashboard?vista=opciones')
         ->assertOk()
-        ->assertSeeInOrder(['Gana Barcelona', 'Barcelona o empate (1X)', 'Más de 1.5 goles', 'Menos de 3.5 goles', 'Celta: marca']);
+        ->assertSeeInOrder(['Gana Barcelona', 'Barcelona gana o empata', 'Más de 1.5 goles', 'Menos de 3.5 goles', 'Celta: marca']);
 
     // Un partido ya empezado no entra en la vista de opciones
     $this->travelTo('2026-12-02 19:00');
     $this->actingAs($this->usuario)->get('/dashboard?vista=opciones')
         ->assertDontSee('Menos de 3.5 goles')
         ->assertSee('Gana Barcelona');
+});
+
+it('dice arriba de cada tarjeta quién es el favorito, la barra 1 / X / 2 y los goles esperados', function () {
+    $this->actingAs($this->usuario)->get('/dashboard')
+        ->assertOk()
+        ->assertSeeInOrder(['Barcelona – Celta', 'Favorito: Barcelona (78 %)', '1 · ', '78 %', 'X · ', '14 %', '2 · ', '8 %',
+            'Goles esperados:', '1.5 – 1.0', 'goles en lo normal', 'Gana Barcelona'])
+        // Nadie pasa del 45 %
+        ->assertSeeInOrder(['Getafe – Alaves', 'Partido parejo']);
+
+    // La barra se ve aunque el filtro deje fuera al Ganador
+    $this->actingAs($this->usuario)->get('/dashboard?tipo=por_equipo')
+        ->assertSee('Favorito: Barcelona (78 %)')
+        ->assertSee('X · ', false)
+        ->assertDontSee('Gana Barcelona');
+});
+
+it('oculta los remates con "Todos" y los muestra con su filtro', function () {
+    $this->actingAs($this->usuario)->get('/dashboard')->assertDontSee('Más de 20.5 remates');
+    $this->actingAs($this->usuario)->get('/dashboard?vista=opciones')->assertDontSee('Más de 20.5 remates');
+    $this->actingAs($this->usuario)->get('/dashboard?tipo=remates')->assertSee('Más de 20.5 remates');
+});
+
+it('escribe los goles esperados con una frase corta', function () {
+    expect(CabeceraDelPartido::goles(2.1, 1.2)['frase'])->toBe('partido de muchos goles')
+        ->and(CabeceraDelPartido::goles(1.2, 0.9)['frase'])->toBe('partido de pocos goles')
+        ->and(CabeceraDelPartido::goles(1.5, 1.0)['frase'])->toBe('goles en lo normal')
+        ->and(CabeceraDelPartido::favorito(['local' => 0.40, 'empate' => 0.20, 'visita' => 0.40], 'A', 'B'))->toBeNull()
+        ->and(CabeceraDelPartido::favorito(['local' => 0.30, 'empate' => 0.20, 'visita' => 0.50], 'A', 'B'))
+        ->toBe(['equipo' => 'B', 'probabilidad' => 0.50]);
+});
+
+it('escribe la doble oportunidad en palabras', function () {
+    expect(NombreDeOpcion::texto('doble_oportunidad', '1x', 'Barcelona', 'Celta'))->toBe('Barcelona gana o empata')
+        ->and(NombreDeOpcion::texto('doble_oportunidad', 'x2', 'Barcelona', 'Celta'))->toBe('Celta gana o empata')
+        ->and(NombreDeOpcion::texto('doble_oportunidad', '12', 'Barcelona', 'Celta'))->toBe('Gana cualquiera (no hay empate)');
 });

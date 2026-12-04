@@ -1,6 +1,7 @@
 @php
     use App\Futbol\Confianza\Nivel;
     use App\Services\Presentacion\ConfianzaDelPartido;
+    use App\Services\Presentacion\Porcentaje;
     use App\Services\Presentacion\TiposDeMercado;
 
     // Enlace con los filtros actuales y algún cambio
@@ -36,7 +37,7 @@
         @endif
 
         <div class="flex gap-2 overflow-x-auto pb-1 text-sm">
-            <a href="{{ $url(['tipo' => null]) }}" class="{{ $chip($tipo === null) }}">Todos los mercados</a>
+            <a href="{{ $url(['tipo' => null]) }}" class="{{ $chip($tipo === null) }}">Todos</a>
             @foreach (TiposDeMercado::TIPOS as $clave => $nombre)
                 <a href="{{ $url(['tipo' => $clave]) }}" class="{{ $chip($tipo === $clave) }}">{{ $nombre }}</a>
             @endforeach
@@ -84,6 +85,24 @@
                                     <div class="font-bold text-gray-900 tabular-nums whitespace-nowrap">{{ $f->home_goals }} - {{ $f->away_goals }}</div>
                                 @endif
                             </div>
+                            @if ($c = $cabeceras[$f->id])
+                                <div class="mt-2 rounded-lg bg-gray-50 px-2.5 py-2 space-y-1.5">
+                                    <p class="text-sm font-semibold text-gray-900">
+                                        @if ($c['favorito'])
+                                            Favorito: {{ $c['favorito']['equipo'] }} ({{ Porcentaje::texto($c['favorito']['probabilidad']) }})
+                                        @else
+                                            Partido parejo
+                                        @endif
+                                    </p>
+                                    @if ($c['unox2'])
+                                        <x-barra-1x2 :local="$c['unox2']['local']" :empate="$c['unox2']['empate']" :visita="$c['unox2']['visita']" />
+                                    @endif
+                                    <p class="text-xs text-gray-600">
+                                        Goles esperados: <b class="text-gray-900 tabular-nums">{{ number_format($c['goles']['local'], 1) }} – {{ number_format($c['goles']['visita'], 1) }}</b>
+                                        · {{ $c['goles']['frase'] }}
+                                    </p>
+                                </div>
+                            @endif
                             @if (! $p)
                                 <p class="mt-2 text-xs text-gray-400">Sin pronóstico</p>
                             @elseif ($mejores[$f->id] === [])
@@ -111,7 +130,7 @@
         @endif
 
         <p class="text-xs text-gray-500">
-            Horas de El Salvador. Orden: nivel de confianza y después cuánto pasa "sobre lo normal" (la probabilidad del
+            Horas de El Salvador. "Todos" no muestra los remates: se ven con su filtro. Orden: nivel de confianza y después cuánto pasa "sobre lo normal" (la probabilidad del
             modelo menos lo que pasa en un partido cualquiera de la liga). Casi seguras: pasan en el
             {{ round(config('presentacion.casi_segura') * 100) }} % o más de los partidos de la liga.
         </p>

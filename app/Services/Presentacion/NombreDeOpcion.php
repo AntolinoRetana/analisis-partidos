@@ -24,7 +24,7 @@ class NombreDeOpcion
 
         return match (true) {
             $mercado === '1x2' => ['local' => "Gana {$local}", 'empate' => 'Empate', 'visita' => "Gana {$visita}"][$opcion],
-            $mercado === 'doble_oportunidad' => ['1x' => "{$local} o empate (1X)", 'x2' => "{$visita} o empate (X2)", '12' => 'No hay empate (12)'][$opcion],
+            $mercado === 'doble_oportunidad' => ['1x' => "{$local} gana o empata", 'x2' => "{$visita} gana o empata", '12' => 'Gana cualquiera (no hay empate)'][$opcion],
             $mercado === 'goles' => "{$linea($opcion)} goles",
             $mercado === 'ambos_marcan' => $opcion === 'si' ? 'Ambos marcan' : 'No marcan los dos',
             in_array($mercado, ['goles_local', 'goles_visita'], true) => $equipo(substr($mercado, 6)).': '.match ($opcion) {
