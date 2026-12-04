@@ -47,7 +47,7 @@ class DescargarCopas extends Command
         }
 
         $nuevas = count(array_filter($pendientes, fn ($p) => ! $p[2]));
-        $this->info("Copas y temporadas: ".count($pendientes).". Consultas a API-Football: {$nuevas} (el resto ya está guardado).");
+        $this->info('Copas y temporadas: '.count($pendientes).". Consultas a API-Football: {$nuevas} (el resto ya está guardado).");
 
         if (! $this->option('confirmar')) {
             $this->line('No se gastó nada. Para descargar: php artisan copas:descargar --confirmar');

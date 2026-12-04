@@ -55,8 +55,8 @@ final class Eventos
 
         // En "más de", la línea más alta es la más exigente; en "menos de", la más baja
         foreach (self::LINEAS_DE_GOLES as $l) {
-            $agregar("total_mas_{$l}", "hubo más de {$l} goles", 'partido', 'total_mas', $l, fn ($p, $r) => $p['goles'] + $r['goles'] > $l);
-            $agregar("total_menos_{$l}", "hubo menos de {$l} goles", 'partido', 'total_menos', -$l, fn ($p, $r) => $p['goles'] + $r['goles'] < $l);
+            $agregar("total_mas_{$l}", "hubo más de {$l} goles", 'partido', 'total_mas', $l, fn ($p, $r) => $l < $p['goles'] + $r['goles']);
+            $agregar("total_menos_{$l}", "hubo menos de {$l} goles", 'partido', 'total_menos', -$l, fn ($p, $r) => $l > $p['goles'] + $r['goles']);
         }
 
         foreach (self::CONTEOS as $d => [$nombre, $verbo]) {
