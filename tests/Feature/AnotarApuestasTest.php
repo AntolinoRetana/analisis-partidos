@@ -53,10 +53,11 @@ it('anota una sencilla de práctica con la foto del momento, que no cambia si se
     $p = $this->partido->predictions()->sole();
     $p->markets()->delete();
     $p->markets()->create(['market' => '1x2', 'selection' => 'local', 'probability' => 0.70, 'confidence' => 'media_alta']);
+    $p->markets()->create(['market' => 'goles', 'selection' => 'mas_1.5', 'probability' => 0.80, 'confidence' => 'alta']);
     expect($s->fresh()->probability)->toBe(0.62)->and($s->fresh()->confidence)->toBe('media');
 
     // Media unidad
-    ($this->anotar)(['unidades' => '0.5']);
+    ($this->anotar)(['unidades' => '0.5', 'opcion' => 'goles|mas_1.5']);
     expect(Bet::de($this->yo)->latest('id')->first()->stake)->toBe(2.5);
 });
 
@@ -72,20 +73,53 @@ it('en práctica bloquea nivel Baja, partidos empezados, más de 1 unidad y opci
 });
 
 it('en práctica bloquea al pasar el límite del día y de la semana, contando las pendientes', function () {
-    foreach (range(1, 3) as $i) {
-        ($this->anotar)([])->assertSessionHasNoErrors();
-    }
+    $pendiente = fn () => Bet::create(['user_id' => $this->yo->id, 'mode' => 'practica', 'units' => 1, 'unit_value' => 5, 'stake' => 5,
+        'odd' => 2, 'placed_at' => now()]);
+    $pendiente();
+    $pendiente();
+    ($this->anotar)([])->assertSessionHasNoErrors();
 
-    ($this->anotar)(['unidades' => '0.5'])->assertSessionHasErrors(['apuesta' => 'Llegaste a tu límite del día (−3 u; llevas 3 u entre lo perdido y lo que está en juego). Vuelve mañana.']);
+    ($this->anotar)(['unidades' => '0.5', 'opcion' => 'goles|mas_1.5'])
+        ->assertSessionHasErrors(['apuesta' => 'Llegaste a tu límite del día (−3 u; llevas 3 u entre lo perdido y lo que está en juego). Vuelve mañana.']);
 
     // Al día siguiente (sábado), el del día empieza de cero, pero la semana ya lleva 3 de 6
     $this->travelTo(Carbon::parse('2026-12-05 18:00', 'UTC'));
-    foreach (range(1, 3) as $i) {
-        ($this->anotar)([])->assertSessionHasNoErrors();
-    }
+    $pendiente();
+    $pendiente();
+    ($this->anotar)(['opcion' => 'goles|mas_1.5'])->assertSessionHasNoErrors();
+    // La del viernes se perdió: sigue contando 1 u y ya se puede volver a anotar esa opción
     $this->travelTo(Carbon::parse('2026-12-06 12:00', 'UTC'));
-    ($this->anotar)([])->assertSessionHasErrors(['apuesta' => 'Llegaste a tu límite de la semana (−6 u; llevas 6 u entre lo perdido y lo que está en juego). Vuelve el lunes.']);
+    Bet::whereHas('selections')->where('placed_at', '<', '2026-12-05')->update(['status' => 'perdida', 'profit' => -5, 'settled_at' => now()]);
+    ($this->anotar)(['unidades' => '0.5'])
+        ->assertSessionHasErrors(['apuesta' => 'Llegaste a tu límite de la semana (−6 u; llevas 6 u entre lo perdido y lo que está en juego). Vuelve el lunes.']);
     expect(Bet::count())->toBe(6);
+});
+
+it('en práctica no deja anotar dos veces la misma opción mientras siga pendiente; en real sí', function () {
+    ($this->anotar)([])->assertSessionHasNoErrors();
+    ($this->anotar)(['unidades' => '0.5'])->assertSessionHasErrors(['apuesta' => 'Ya anotaste esta opción en práctica.']);
+
+    // Tampoco dentro de un fold
+    $otro = Fixture::create(['season_id' => $this->partido->season_id, 'home_team_id' => $this->empezado->home_team_id,
+        'away_team_id' => $this->empezado->away_team_id, 'kickoff_at' => Carbon::parse('2026-12-07 15:00', 'UTC'), 'status' => 'NS']);
+    $p2 = Prediction::create(['fixture_id' => $otro->id, 'model_version' => '2.6.1', 'fingerprint' => 'x', 'model' => 'liga',
+        'data_until' => '2026-12-04', 'expected_home' => 1, 'expected_away' => 1, 'missing' => [], 'details' => []]);
+    $p2->markets()->create(['market' => '1x2', 'selection' => 'local', 'probability' => 0.6, 'confidence' => 'media']);
+    $anotador = app(AnotadorDeApuestas::class);
+    $fold = fn (string $modo) => $anotador->anotar($this->yo, $modo, [
+        ['pronostico' => $this->partido->predictions()->sole(), 'mercado' => '1x2', 'opcion' => 'local', 'cuota' => 1.7],
+        ['pronostico' => $p2, 'mercado' => '1x2', 'opcion' => 'local', 'cuota' => 1.8]], $modo === 'real' ? 10 : 1);
+    expect(fn () => $fold('practica'))->toThrow(ValidationException::class, 'Ya anotaste esta opción en práctica.');
+
+    // En real sí (registro de la verdad), dos veces
+    ($this->anotar)(['modo' => 'real', 'monto' => '10'])->assertSessionHasNoErrors();
+    ($this->anotar)(['modo' => 'real', 'monto' => '10'])->assertSessionHasNoErrors();
+    expect($fold('real')->selections)->toHaveCount(2);
+
+    // Liquidada la primera, en práctica se puede volver a anotar
+    Bet::where('mode', 'practica')->update(['status' => 'ganada', 'profit' => 3.5, 'settled_at' => now()]);
+    ($this->anotar)([])->assertSessionHasNoErrors();
+    expect(Bet::where('mode', 'practica')->count())->toBe(2);
 });
 
 it('las ganancias compensan lo perdido pero no dan margen extra', function () {

@@ -780,14 +780,24 @@ Pasos (commit por paso, push en los pasos 4 y 8):
    filtro práctica o real, totales (apostado, te pagaron, saldo; en real, también dentro y fuera del sistema),
    pendientes arriba y liquidadas después, avisos de cada apuesta real. Una pendiente se puede borrar solo antes del
    inicio de todos sus partidos.
-5. Armador de folds.
+5. Armador de folds. Hecho (2026-12-04): botón "Agregar al fold" en el reporte (`/partidos/{id}/fold`) y "Mi fold"
+   (`/apuestas/fold`, menú). El fold en armado vive en la sesión (`App\Apuestas\FoldEnArmado`), no en la base: quitar,
+   vaciar, cuota de cada selección y anotar en práctica o real con `AnotadorDeApuestas` (sus reglas, sin duplicarlas).
+   En el armado entran opciones de cualquier nivel y selecciones sin pronóstico (marcadas "solo para real"); al anotar
+   en práctica, el anotador las rechaza. Muestra en líneas separadas la cuota total (producto de las cuotas, calculado
+   en la pantalla) y la probabilidad del sistema de acertar todas (producto de las probabilidades, aproximada), con
+   "Cada selección que agregas baja la probabilidad de acertar todas." Un partido que ya empezó se quita solo, con aviso.
+   `OpcionesParaAnotar` junta lo que comparten anotar y el fold (último pronóstico por jugar y sus opciones).
+   Corrección del usuario (2026-12-04): en práctica no se anota dos veces la misma opción del mismo partido mientras la
+   primera siga pendiente, sola o dentro de un fold ("Ya anotaste esta opción en práctica."); en real sí.
 6. Práctica automática (semanal, después de `csv:importar`).
 7. Estadísticas de práctica, real (registro) y automática; avance hacia `dinero_real`.
 8. Pruebas, CLAUDE.md y lista de fases.
 
-## Dudas para revisar
+## Decisiones aprobadas (Fase 5)
 
-Decisiones tomadas solas, eligiendo la opción más segura, mientras el usuario no estaba (2026-12-04). Revisarlas.
+Tomadas solas, eligiendo la opción más segura, mientras el usuario no estaba; el usuario las aprobó tal cual el
+2026-12-04. Las dudas nuevas van primero en "Dudas para revisar" (debajo) hasta que el usuario las apruebe.
 
 1. **Apuestas reales también solo antes del inicio.** El paso 3 dice "solo antes de que empiece el partido" y se
    aplicó a los dos modos, para que nadie anote una apuesta con el resultado ya a la vista. Una real olvidada se puede
@@ -808,6 +818,14 @@ Decisiones tomadas solas, eligiendo la opción más segura, mientras el usuario 
    liquidadas; lo pendiente sale aparte como "en juego".
 9. **`apuestas:liquidar` corre una vez al día** (como `historial:marcar`, del que depende): una apuesta ganada se ve
    liquidada al día siguiente del partido. Marcar a mano liquida al momento.
+
+## Dudas para revisar
+
+Del paso 5 (2026-12-04):
+1. **Un fold necesita al menos 2 selecciones**; para una sola se usa "Anotar apuesta".
+2. **La foto del pronóstico se toma al anotar el fold**, no al agregar cada selección (si se recalculó en medio, se
+   guarda lo último).
+3. **El fold en armado se pierde al cerrar la sesión** (vive en la sesión, como se pidió).
 
 ## Fuentes de datos por competición
 

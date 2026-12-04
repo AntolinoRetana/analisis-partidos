@@ -6,13 +6,10 @@ use App\Apuestas\AjustesDeApuestas;
 use App\Apuestas\AnotadorDeApuestas;
 use App\Apuestas\LimitesDePerdida;
 use App\Apuestas\LiquidadorDeApuestas;
-use App\Futbol\Confianza\Nivel;
+use App\Apuestas\OpcionesParaAnotar;
 use App\Models\Bet;
 use App\Models\BetSelection;
 use App\Models\Fixture;
-use App\Models\Prediction;
-use App\Services\Presentacion\NombreDeOpcion;
-use App\Services\Presentacion\TiposDeMercado;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -91,13 +88,13 @@ class ApuestasController extends Controller
     private static function sePuedeBorrar(Bet $apuesta): bool
     {
         return $apuesta->settled_at === null && $apuesta->selections->every(
-            fn (BetSelection $s) => $s->fixture !== null && $s->fixture->status === 'NS' && $s->fixture->kickoff_at->isFuture());
+            fn (BetSelection $s) => $s->fixture !== null && OpcionesParaAnotar::porJugar($s->fixture));
     }
 
     // Formulario para anotar una opción del último pronóstico guardado de un partido por jugar
     public function crear(Request $request, Fixture $partido, AjustesDeApuestas $ajustes, LimitesDePerdida $limites): View|RedirectResponse
     {
-        $p = $this->pronostico($partido);
+        $p = OpcionesParaAnotar::pronostico($partido);
 
         if (! $p) {
             return redirect()->route('partidos.show', $partido)->withErrors(['apuesta' => 'Solo se anota antes del inicio y con pronóstico guardado.']);
@@ -112,7 +109,7 @@ class ApuestasController extends Controller
 
         return view('apuestas.anotar', [
             'partido' => $partido,
-            'opciones' => $this->opciones($partido, $p),
+            'opciones' => OpcionesParaAnotar::de($partido, $p),
             'elegida' => $request->query('opcion'),
             'unidad' => AjustesDeApuestas::unidad($vigentes),
             'unidadReal' => AjustesDeApuestas::unidad($vigentes, true),
@@ -133,13 +130,13 @@ class ApuestasController extends Controller
             'monto' => ['required_if:modo,real', 'nullable', 'numeric', 'gt:0'],
         ], [], ['cuota' => 'cuota', 'monto' => 'monto', 'unidades' => 'unidades']);
 
-        $p = $this->pronostico($partido);
+        $p = OpcionesParaAnotar::pronostico($partido);
 
         if (! $p) {
             return back()->withErrors(['apuesta' => 'El partido ya empezó: no se puede anotar.']);
         }
 
-        [$mercado, $opcion] = array_pad(explode('|', $datos['opcion'], 2), 2, '');
+        [$mercado, $opcion] = OpcionesParaAnotar::separar($datos['opcion']);
         $real = $datos['modo'] === Bet::REAL;
         $apuesta = $anotador->anotar($request->user(), $datos['modo'],
             [['pronostico' => $p, 'mercado' => $mercado, 'opcion' => $opcion, 'cuota' => $datos['cuota']]],
@@ -177,39 +174,5 @@ class ApuestasController extends Controller
         }
 
         return $texto;
-    }
-
-    // El mismo pronóstico que muestra el reporte (el último guardado), solo si el partido no ha empezado
-    private function pronostico(Fixture $partido): ?Prediction
-    {
-        if ($partido->status !== 'NS' || ! $partido->kickoff_at->isFuture()) {
-            return null;
-        }
-
-        return $partido->predictions()->orderByDesc('updated_at')->orderByDesc('id')->first();
-    }
-
-    // [tipo => ['nombre' => , 'opciones' => [['valor' => 'mercado|opción', 'texto' => , 'p' => , 'nivel' => Nivel]]]]
-    private function opciones(Fixture $partido, Prediction $p): array
-    {
-        $local = $partido->homeTeam->name;
-        $visita = $partido->awayTeam->name;
-        $grupos = [];
-
-        foreach ($p->markets()->whereNotNull('confidence')->orderByDesc('probability')->get() as $m) {
-            $tipo = TiposDeMercado::de($m->market);
-
-            if ($tipo !== null) {
-                $grupos[$tipo][] = [
-                    'valor' => "{$m->market}|{$m->selection}",
-                    'texto' => NombreDeOpcion::texto($m->market, $m->selection, $local, $visita),
-                    'p' => $m->probability,
-                    'nivel' => Nivel::from($m->confidence),
-                ];
-            }
-        }
-
-        return collect(TiposDeMercado::TIPOS)->filter(fn ($n, $tipo) => isset($grupos[$tipo]))
-            ->map(fn ($nombre, $tipo) => ['nombre' => $nombre, 'opciones' => $grupos[$tipo]])->all();
     }
 }

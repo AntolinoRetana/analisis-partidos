@@ -33,7 +33,10 @@
         </section>
 
         @if ($p && $porJugar)
-            <a href="{{ route('apuestas.anotar', $partido) }}" class="block text-center rounded-xl bg-emerald-700 text-white font-semibold py-3 shadow-sm">Anotar apuesta</a>
+            <div class="grid grid-cols-2 gap-2">
+                <a href="{{ route('apuestas.anotar', $partido) }}" class="block text-center rounded-xl bg-emerald-700 text-white font-semibold py-3 shadow-sm">Anotar apuesta</a>
+                <a href="{{ route('apuestas.fold.elegir', $partido) }}" class="block text-center rounded-xl bg-white text-emerald-800 ring-1 ring-emerald-700 font-semibold py-3 shadow-sm">Agregar al fold</a>
+            </div>
         @endif
 
         @if (! $p)

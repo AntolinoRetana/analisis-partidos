@@ -1,3 +1,6 @@
+{{-- Selecciones del fold en armado (vive en la sesión) --}}
+@php($enFold = app(\App\Apuestas\FoldEnArmado::class)->cuantas())
+
 <nav x-data="{ open: false }" class="bg-white border-b border-gray-100">
     <!-- Primary Navigation Menu -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -18,8 +21,11 @@
                     <x-nav-link :href="route('historial')" :active="request()->routeIs('historial')">
                         Historial
                     </x-nav-link>
-                    <x-nav-link :href="route('apuestas.index')" :active="request()->routeIs('apuestas.*')">
+                    <x-nav-link :href="route('apuestas.index')" :active="request()->routeIs('apuestas.*') && ! request()->routeIs('apuestas.fold*')">
                         Apuestas
+                    </x-nav-link>
+                    <x-nav-link :href="route('apuestas.fold')" :active="request()->routeIs('apuestas.fold*')">
+                        Mi fold{{ $enFold ? " ({$enFold})" : '' }}
                     </x-nav-link>
                     @if (Auth::user()->esAdmin())
                         <x-nav-link :href="route('admin.index')" :active="request()->routeIs('admin.index')">
@@ -84,8 +90,11 @@
             <x-responsive-nav-link :href="route('historial')" :active="request()->routeIs('historial')">
                 Historial
             </x-responsive-nav-link>
-            <x-responsive-nav-link :href="route('apuestas.index')" :active="request()->routeIs('apuestas.*')">
+            <x-responsive-nav-link :href="route('apuestas.index')" :active="request()->routeIs('apuestas.*') && ! request()->routeIs('apuestas.fold*')">
                 Apuestas
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('apuestas.fold')" :active="request()->routeIs('apuestas.fold*')">
+                Mi fold{{ $enFold ? " ({$enFold})" : '' }}
             </x-responsive-nav-link>
             @if (Auth::user()->esAdmin())
                 <x-responsive-nav-link :href="route('admin.index')" :active="request()->routeIs('admin.index')">

@@ -4,6 +4,7 @@ namespace App\Apuestas;
 
 use App\Futbol\Confianza\Nivel;
 use App\Models\Bet;
+use App\Models\BetSelection;
 use App\Models\Prediction;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -37,7 +38,7 @@ final class AnotadorDeApuestas
             $filas = [];
 
             foreach ($selecciones as $s) {
-                $filas[] = $this->copia($s, $real, $avisos);
+                $filas[] = $this->copia($usuario, $s, $real, $avisos);
             }
 
             $this->revisarFold($filas, $real, $ajustes->fold_max, $avisos);
@@ -74,7 +75,7 @@ final class AnotadorDeApuestas
     }
 
     // Copia de una selección: lo que decía el pronóstico guardado al anotarla
-    private function copia(array $s, bool $real, array &$avisos): array
+    private function copia(User $usuario, array $s, bool $real, array &$avisos): array
     {
         $cuota = self::cuota($s['cuota']);
 
@@ -92,7 +93,7 @@ final class AnotadorDeApuestas
         $p = $s['pronostico'];
         $partido = $p->fixture;
 
-        if ($partido->status !== 'NS' || ! $partido->kickoff_at->isFuture()) {
+        if (! OpcionesParaAnotar::porJugar($partido)) {
             throw self::error('El partido ya empezó: no se puede anotar.');
         }
 
@@ -102,6 +103,12 @@ final class AnotadorDeApuestas
         if ($m->confidence === null) {
             throw self::error('Esta opción no lleva nivel (marcador exacto o doblete).'
                 .($real ? ' Anótala como selección sin pronóstico.' : ''));
+        }
+
+        // En práctica, la misma opción del mismo partido no se anota dos veces mientras siga pendiente (inflaría las
+        // estadísticas). En real sí: es el registro de lo que se apostó.
+        if (! $real && $this->yaAnotada($usuario, $partido->id, $m->market, $m->selection)) {
+            throw self::error('Ya anotaste esta opción en práctica.');
         }
 
         if (Nivel::from($m->confidence) === Nivel::Baja) {
@@ -123,6 +130,14 @@ final class AnotadorDeApuestas
             'model_version' => $p->model_version,
             'odd' => $cuota,
         ];
+    }
+
+    // ¿Hay una apuesta de práctica pendiente del usuario con esta opción (sola o dentro de un fold)?
+    private function yaAnotada(User $usuario, int $partido, string $mercado, string $opcion): bool
+    {
+        return BetSelection::where(['fixture_id' => $partido, 'market' => $mercado, 'selection' => $opcion])
+            ->whereHas('bet', fn ($q) => $q->where('user_id', $usuario->id)->where('mode', Bet::PRACTICA)->whereNull('settled_at'))
+            ->exists();
     }
 
     // Un fold: partidos distintos y, en práctica, no más que el máximo de los ajustes
