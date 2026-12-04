@@ -542,7 +542,32 @@ Pasos:
      conoce; `fixtures.csv` trae el árbitro de la Premier cuando publica la jornada (10 de 10 en la del 01-03/12, unos
      días antes) y nunca el de LaLiga. Volver a mirarlo con el comando cuando haya más jornadas.
    - Lo que se decide con esto (subir niveles, quitar el árbitro) es del cierre de la fase (paso 12): no se cambió nada.
-9. Ascendidos con tipo de cambio.
+9. Ascendidos con tipo de cambio. Medido (2026-12-04): `php artisan examen:ascendidos` (~3 min la primera vez, sin
+   consultas; `--rehacer` recalcula). Variante: el ascendido arranca con su fuerza en la división de abajo
+   × 0.78 + (factor de abajo − factor de la liga), con los factores congelados del estudio, en vez de −0.2. Solo goles.
+   `AjusteDeFuerzas` recibió un parámetro opcional `$centros` para medirla; el modelo oficial no lo usa (el oficial
+   recalculado da lo mismo que el examen guardado: diferencia máxima 0.000005 en 11,498 partidos). Tablas
+   `examen_ascendidos` y `examen_ascendidos_equipos`.
+   - Ligas con la división de abajo: LaLiga, Premier, Serie A, Bundesliga, Ligue 1, Championship y League One. Ascendidos
+     de abajo por temporada (2022 a 2025): 3 en LaLiga, Premier, Serie A y Championship; 2 en la Bundesliga (el de la
+     promoción siempre lo ganó el de la Bundesliga); Ligue 1 3, 2, 3, 3 (pasó a 18 equipos en 2023/24); 4 en League One.
+   - Punto de partida medio de la variante (ataque / defensa; el oficial es −0.20): LaLiga −0.4 a −0.5 (más duro),
+     Premier y Bundesliga −0.1 a −0.35, Ligue 1 −0.2 a −0.4, Serie A −0.05 a −0.17, Championship −0.03 a −0.16,
+     League One −0.05 a +0.07.
+   - Partidos con ascendido (1,562 / 790 / 790), mejora del Brier (oficial − variante): 1X2 −0.0009 ± 0.0035 /
+     +0.0040 ± 0.0048 / −0.0007 ± 0.0041; goles +0.0001 ± 0.0007 / +0.0001 ± 0.0008 / −0.0005 ± 0.0009. Todo igual.
+     Por tramos (jornadas 1-5, 6-10, 11-19, 20+) también igual, salvo examen 1 jornadas 1-5 en 1X2 (+0.025 ± 0.023) y
+     6-10 en goles: sueltos, sin repetirse en el otro examen. Los demás partidos no cambian (±0.0001).
+   - ¿Rinden como dice la variante? Ganan algo menos de lo que dice: estudio 28.6 % dice, 26.9 % pasa (−1.8 ± 2.0;
+     jornadas 1-5: −4.9 ± 5.5), examen 1 −1.0 ± 2.8, examen 2 −0.3 ± 2.9. Va en la misma dirección que el paso 6 (el
+     tipo de cambio entre divisiones se queda corto: el de arriba rinde más), pero aquí es pequeño y dentro del margen.
+     El oficial acierta mejor cuánto ganan (dice 27.5 / 27.0 / 28.0 %).
+   - **Regla: NO SE ADOPTA.** En el estudio la variante no mejora el Brier 1X2 (−0.0009); en goles mejora 0.0001 y
+     ningún examen empeora más allá del margen. En la práctica las dos son iguales.
+   - Hallazgo: los descendidos que llegan a la Championship y a League One (3 por temporada) el modelo también los
+     trata como ascendidos (arrancan en −0.20, más débiles que el promedio). Ni el oficial ni la variante los mide
+     aparte.
+   - Límite: los factores del cruzado se ajustaron con copas de 2022-2024, que se solapan con el estudio.
 10. Simulación de ganancia: 1 unidad a cada Alta y Media-alta con la cuota Bet365 guardada (solo Ganador y Goles
     totales 2.5 tienen cuota), por nivel y tipo, contra "apostar siempre al favorito de Bet365".
 11. Lo que no se puede examinar (goleador, bajas, xG): lectura del historial de 2026/27.
@@ -680,6 +705,13 @@ Para el cierre de la Fase 4 (pedido por el usuario el 2026-12-03):
   del dinero real: Goles totales apenas supera a lo normal.
 - Modelo cruzado (paso 6): entre divisiones del mismo país el tipo de cambio se queda algo corto (el de la división de
   arriba gana ~6-8 puntos más de lo que dice; solo pasa el margen en el examen 1). Revisarlo con la versión 2.7.
+- Árbitro (paso 8): mejora las tarjetas en Championship, League One y League Two en los dos exámenes, pero la regla
+  solo hablaba de la Premier (donde no mejora). Queda como candidato para la versión 2.7, a confirmar con el historial
+  de 2026/27; no se adopta ahora.
+- Descendidos (paso 9): `HistorialDeLiga::ascendidos` marca a todo equipo nuevo en la liga, también a los que bajan
+  de la división de arriba (Championship y League One, 3 por temporada), y arrancan en −0.20. No toca LaLiga ni
+  Premier (solo reciben ascendidos), pero sí la fuerza en su liga del modelo cruzado y las segundas divisiones si se
+  activan. Revisarlo con la 2.7.
 - Decidir, según los exámenes, si se recalibra con las 5 ligas como versión 2.7 (sería un modelo nuevo: los exámenes
   ya no lo protegerían y su prueba sería el historial de 2026/27).
 

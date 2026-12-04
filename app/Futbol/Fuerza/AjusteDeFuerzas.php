@@ -22,7 +22,9 @@ final class AjusteDeFuerzas
     // $ascendidos: ids de equipos recién ascendidos en la temporada que se pronostica.
     // $dato: qué se cuenta ('goles', 'xg' para la segunda lectura, 'corners', 'tarjetas'...).
     // Solo entran los partidos que tienen ese dato.
-    public function ajustar(array $partidos, int $corte, Parametros $p, array $ascendidos = [], ?Fuerzas $inicio = null, string $dato = 'goles'): Fuerzas
+    // $centros: solo para medir variantes (el modelo oficial no lo usa): [equipo => [ataque, defensa]] hacia los que se
+    // acerca ese equipo en vez del de ascendido. El equipo queda con fuerza aunque aún no haya jugado.
+    public function ajustar(array $partidos, int $corte, Parametros $p, array $ascendidos = [], ?Fuerzas $inicio = null, string $dato = 'goles', array $centros = []): Fuerzas
     {
         $previos = array_values(array_filter($partidos,
             fn (PartidoJugado $x) => $x->fecha < $corte && $x->valor($dato) !== null));
@@ -61,14 +63,20 @@ final class AjusteDeFuerzas
         $base = $inicio?->base ?? 0.3;
         $localia = $inicio?->localia ?? 0.2;
         $ataque = $defensa = [];
+        $centroAtaque = $centroDefensa = $previas;
 
-        foreach (array_keys($jugados) as $equipo) {
-            $ataque[$equipo] = $inicio?->ataque[$equipo] ?? $previas[$equipo] ?? 0.0;
-            $defensa[$equipo] = $inicio?->defensa[$equipo] ?? $previas[$equipo] ?? 0.0;
+        foreach ($centros as $equipo => [$a, $d]) {
+            [$centroAtaque[$equipo], $centroDefensa[$equipo]] = [$a, $d];
+        }
+
+        $equipos = array_keys($centros === [] ? $jugados : $jugados + $centros);
+
+        foreach ($equipos as $equipo) {
+            $ataque[$equipo] = $inicio?->ataque[$equipo] ?? $centroAtaque[$equipo] ?? 0.0;
+            $defensa[$equipo] = $inicio?->defensa[$equipo] ?? $centroDefensa[$equipo] ?? 0.0;
         }
 
         $n = count($peso);
-        $equipos = array_keys($jugados);
         $this->vueltas = 0;
 
         for ($vuelta = 0; $vuelta < self::ITERACIONES && $n > 0; $vuelta++) {
@@ -105,7 +113,7 @@ final class AjusteDeFuerzas
                 }
 
                 foreach ($equipos as $equipo) {
-                    $centro = $previas[$equipo] ?? 0.0;
+                    $centro = $esAtaque ? $centroAtaque[$equipo] ?? 0.0 : $centroDefensa[$equipo] ?? 0.0;
 
                     if ($esAtaque) {
                         $paso = ($g[$equipo] - $p->acercar * ($ataque[$equipo] - $centro)) / ($h[$equipo] + $p->acercar);

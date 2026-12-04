@@ -118,6 +118,26 @@ it('supone más débil a un recién ascendido sin partidos', function () {
     expect($conAscendido)->toBeLessThan($conNuevoNormal);
 });
 
+it('con centros propios (solo para variantes) arranca a cada equipo en su punto, ataque y defensa por separado', function () {
+    $p = parametros(['ascendido' => 0.3, 'acercar' => 5.0]);
+    $partidos = [...ligaBase(), jugado(100, 9, 2, 2, 0), jugado(101, 3, 9, 1, 1)];
+    $ajuste = new AjusteDeFuerzas;
+
+    // Sin centros, igual que siempre; con el mismo punto del ascendido, también
+    $oficial = $ajuste->ajustar($partidos, 1000 * DIA, $p, [9]);
+    $igual = $ajuste->ajustar($partidos, 1000 * DIA, $p, [9], centros: [9 => [-0.3, -0.3]]);
+    expect($igual->ataque)->toEqualWithDelta($oficial->ataque, 1e-9)
+        ->and($igual->defensa)->toEqualWithDelta($oficial->defensa, 1e-9);
+
+    // Un equipo sin partidos queda justo en su punto; con partidos, el punto lo mueve
+    $sinJugar = $ajuste->ajustar(ligaBase(), 1000 * DIA, $p, [9], centros: [9 => [0.4, -0.5]]);
+    $conPunto = $ajuste->ajustar($partidos, 1000 * DIA, $p, [9], centros: [9 => [0.4, -0.5]]);
+    expect($sinJugar->ataque(9))->toEqualWithDelta(0.4, 1e-6)
+        ->and($sinJugar->defensa(9))->toEqualWithDelta(-0.5, 1e-6)
+        ->and($conPunto->ataque(9))->toBeGreaterThan($oficial->ataque(9))
+        ->and($conPunto->defensa(9))->toBeLessThan($oficial->defensa(9));
+});
+
 it('no usa partidos jugados después del corte', function () {
     $antes = fuerzas(ligaBase(), parametros(), 500);
     $despues = fuerzas([...ligaBase(), jugado(600, 2, 3, 7, 0)], parametros(), 500);
