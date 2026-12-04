@@ -28,8 +28,24 @@ it('solo deja tocar las cuotas al importador y a su modelo', function () {
         ->map(fn ($archivo) => $archivo->getFilename())
         ->sort()->values()->all();
 
-    // CuotasDeReferencia es la única lectura, para mostrarlas al final del reporte
-    expect($conCuotas)->toBe(['CuotasDeReferencia.php', 'ImportadorDeTemporada.php', 'OddsReference.php']);
+    // CuotasDeReferencia: para mostrarlas al final del reporte. ComparacionConBet365: vara de medir de la Fase 4,
+    // fuera de app/Futbol (agregada a propósito)
+    expect($conCuotas)->toBe(['ComparacionConBet365.php', 'CuotasDeReferencia.php', 'ImportadorDeTemporada.php', 'OddsReference.php']);
+});
+
+it('la comparación con Bet365 solo lee y el motor no la usa', function () {
+    $comparacion = File::get(app_path('Evaluacion/ComparacionConBet365.php'));
+    expect($comparacion)->not->toMatch('/\b(INSERT|UPDATE|DELETE)\b|->(insert|update|delete|save|create)\(/i');
+
+    foreach (File::allFiles(app_path('Futbol')) as $archivo) {
+        expect($archivo->getContents())->not->toMatch('/Evaluacion|ComparacionConBet365/');
+    }
+
+    // Solo la usa su comando de la Fase 4
+    $usan = collect(File::allFiles(app_path()))
+        ->filter(fn ($archivo) => $archivo->getFilename() !== 'ComparacionConBet365.php' && str_contains($archivo->getContents(), 'ComparacionConBet365'))
+        ->map(fn ($archivo) => $archivo->getFilename())->values()->all();
+    expect($usan)->toBe(['ExamenContraBet365.php']);
 });
 
 it('solo el reporte usa la lectura de cuotas', function () {

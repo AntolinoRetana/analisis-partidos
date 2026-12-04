@@ -467,7 +467,22 @@ Pasos:
    - Goles totales por línea: "Más de 1.5" se queda corto en Media (dice 62-68 %, pasa 67-70 %). "Menos de 2.5" sale
      inflado: Media-alta dice 68 % y pasa 62-65 %; Media dice 59 % y pasa 55-56 %. "Menos de 3.5" Alta dice 80 % y
      pasa 78-79 %. Más de 0.5 no es un mercado del modelo.
-5. Modelo contra Bet365 (vara de medir).
+5. Modelo contra Bet365 (vara de medir). Hecho (2026-12-03): `php artisan examen:bet365` (~5 s). Las cuotas solo
+   las lee `app/Evaluacion/ComparacionConBet365` (fuera de `app/Futbol`, solo lectura, permitida a propósito en
+   `CuotasSeparadasTest`). 1 / cuota repartido para que sume 1. Solo partidos con pronóstico y cuota del mercado.
+   Cuotas: ligas de CSV completas; otras europeas ~75 %; América solo 860 partidos del examen 2; copas, ninguna.
+   En las ligas grandes la cuota es la de antes del cierre; en las `new/`, la de cierre (las dos saben más que el
+   corte del modelo al inicio del día). Resultado (todas las ligas; estudio → examen 1 → examen 2):
+   - Ganador 1X2: Bet365 mejor en todos los grupos salvo América (igual). Acierto del favorito: modelo 49.8 / 49.5 /
+     48.8 %, Bet365 51.5 / 51.1 / 50.4 % (−1.5 a −1.7 puntos). Brier 1X2: modelo 0.606 / 0.608 / 0.614, Bet365 0.592 /
+     0.594 / 0.601 (−0.013 a −0.014, ~2 %). Mismo favorito en el 86-87 % de los partidos.
+   - Más/menos 2.5: Bet365 mejor (Brier −0.004 a −0.005, ~2 %); en LaLiga + Premier, igual en los dos exámenes.
+     Acierto del lado favorito: modelo 56.4 / 55.6 / 55.2 %, Bet365 58.0 / 57.4 / 55.8 %.
+   - Opciones Alta y Media-alta del Ganador: el modelo y Bet365 dicen casi lo mismo (80 % y 70 %) y pasa más (82-85 %
+     y 69-74 %); Bet365 algo mejor en el estudio, igual en los exámenes salvo Media-alta del examen 1.
+   - Más/menos 2.5 Media-alta: el modelo dice 68 %, Bet365 62-63 %, pasa 59-64 %. Bet365 mejor en los tres periodos:
+     es el mismo sesgo del paso 4 ("menos de 2.5" inflado), y Bet365 no lo tiene.
+   - Solo informa: no cambia el modelo ni los niveles.
 6. Modelo cruzado con las copas 2024/25.
 7. Señales de patrones (`senales_bajan`).
 8. Córners y tarjetas (tope Media) y árbitro.
