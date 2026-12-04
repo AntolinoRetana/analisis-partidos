@@ -4,6 +4,7 @@ namespace App\Services\Historial;
 
 use App\Services\Presentacion\TiposDeMercado;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 // Lee de la base las opciones corregidas para las tablas del historial. No lee las cuotas.
@@ -12,9 +13,28 @@ final class LectorDelHistorial
     // Filas para TablasDelHistorial. $version null: el total, con solo la última versión de cada partido.
     public function filas(?string $version = null, ?int $competicion = null, ?string $tipo = null): array
     {
-        $filas = $this->base($competicion)
-            ->whereIn('pm.outcome', ['acierto', 'fallo'])
-            ->when($version, fn ($q) => $q->where('p.model_version', $version))
+        $filas = $this->corregidas($this->base($competicion)->when($version, fn ($q) => $q->where('p.model_version', $version)))
+            ->filter(fn ($f) => $tipo === null || TiposDeMercado::de($f['mercado']) === $tipo)
+            ->values()->all();
+
+        return $version === null ? self::ultimaDeCadaPartido($filas) : $filas;
+    }
+
+    // Las opciones corregidas de estos pronósticos (por ejemplo, los en vivo de PronosticosEnVivo), mismo formato
+    public function filasDe(array $pronosticos): array
+    {
+        $filas = [];
+
+        foreach (array_chunk($pronosticos, 500) as $grupo) {
+            array_push($filas, ...$this->corregidas($this->base(null)->whereIn('p.id', $grupo))->all());
+        }
+
+        return $filas;
+    }
+
+    private function corregidas(Builder $consulta): Collection
+    {
+        return $consulta->whereIn('pm.outcome', ['acierto', 'fallo'])
             ->get(['pm.market', 'pm.selection', 'pm.probability', 'pm.usual', 'pm.confidence', 'pm.outcome', 'pm.probability_base',
                 'p.id as prediccion', 'p.model_version', 'p.absences', 'p.created_at', 'p.fixture_id', 'c.name as liga',
                 'f.kickoff_at', 'h.name as local', 'a.name as visita'])
@@ -25,11 +45,7 @@ final class LectorDelHistorial
                 'usual' => $r->usual === null ? null : (float) $r->usual, 'nivel' => $r->confidence,
                 'sin_bajas' => $r->probability_base === null ? null : (float) $r->probability_base, 'bajas' => $r->absences,
                 'inicio' => $r->kickoff_at, 'local' => $r->local, 'visita' => $r->visita,
-            ])
-            ->filter(fn ($f) => $tipo === null || TiposDeMercado::de($f['mercado']) === $tipo)
-            ->values()->all();
-
-        return $version === null ? self::ultimaDeCadaPartido($filas) : $filas;
+            ]);
     }
 
     // Opciones de los partidos ya empezados por estado: ['acierto' => , 'fallo' => , 'pendiente' => , ...]

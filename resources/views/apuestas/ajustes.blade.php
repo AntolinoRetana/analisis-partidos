@@ -18,6 +18,7 @@
 
 <x-app-layout>
     <div class="max-w-2xl mx-auto px-3 py-4 space-y-3">
+        @include('apuestas._menu')
         <h1 class="text-xl font-semibold text-gray-900">Ajustes de apuestas</h1>
 
         @if (session('aviso'))

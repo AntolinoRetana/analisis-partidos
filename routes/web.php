@@ -5,6 +5,7 @@ use App\Http\Controllers\AjustesDeApuestasController;
 use App\Http\Controllers\ApuestasController;
 use App\Http\Controllers\BajasController;
 use App\Http\Controllers\EquivalenciaController;
+use App\Http\Controllers\EstadisticasController;
 use App\Http\Controllers\FoldController;
 use App\Http\Controllers\HistorialController;
 use App\Http\Controllers\IngresoManualController;
@@ -25,6 +26,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('/apuestas/ajustes', [AjustesDeApuestasController::class, 'update'])->name('apuestas.ajustes.update');
     Route::get('/apuestas', [ApuestasController::class, 'index'])->name('apuestas.index');
     Route::get('/apuestas/practica-automatica', PracticaAutomaticaController::class)->name('apuestas.automatica');
+    Route::get('/apuestas/estadisticas', EstadisticasController::class)->name('apuestas.estadisticas');
     Route::patch('/apuestas/selecciones/{seleccion}', [ApuestasController::class, 'marcar'])->name('apuestas.marcar')->whereNumber('seleccion');
     Route::delete('/apuestas/{apuesta}', [ApuestasController::class, 'borrar'])->name('apuestas.borrar')->whereNumber('apuesta');
     Route::get('/partidos/{partido}/anotar', [ApuestasController::class, 'crear'])->name('apuestas.anotar')->whereNumber('partido');

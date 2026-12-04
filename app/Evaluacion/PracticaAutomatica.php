@@ -3,6 +3,7 @@
 namespace App\Evaluacion;
 
 use App\Models\OddsReference;
+use App\Services\Historial\PronosticosEnVivo;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -74,20 +75,15 @@ final class PracticaAutomatica
         });
     }
 
+    public function __construct(private PronosticosEnVivo $enVivo) {}
+
     // Paso 1, solo con el sistema. Partidos ya jugados y marcados por el historial; de cada uno, el último pronóstico
-    // guardado antes del inicio (sin mirar el futuro). Las opciones "sin datos" o pendientes no entran.
+    // guardado antes del inicio, de la versión mínima en adelante (PronosticosEnVivo). Las opciones "sin datos" o
+    // pendientes no entran.
     public function elegir(Carbon $ahora): array
     {
         $niveles = config('apuestas.practica_automatica.niveles');
-
-        $ultimos = DB::table('predictions as p')
-            ->join('fixtures as f', 'f.id', '=', 'p.fixture_id')
-            ->whereColumn('p.updated_at', '<', 'f.kickoff_at')
-            ->where('f.kickoff_at', '>=', Carbon::parse(config('apuestas.practica_automatica.desde'), 'UTC'))
-            ->where('f.kickoff_at', '<', $ahora)
-            ->orderBy('p.fixture_id')->orderByDesc('p.updated_at')->orderByDesc('p.id')
-            ->get(['p.id', 'p.fixture_id', 'p.model_version'])
-            ->unique('fixture_id');
+        $ultimos = $this->enVivo->ultimos($ahora);
 
         $elegidas = [];
 

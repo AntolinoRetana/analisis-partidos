@@ -33,8 +33,8 @@ class ApuestasController extends Controller
         $grupos = ['todas' => $todas];
 
         if ($modo === Bet::REAL) {
-            $grupos['dentro'] = $todas->filter(fn (Bet $b) => self::dentroDelSistema($b));
-            $grupos['fuera'] = $todas->reject(fn (Bet $b) => self::dentroDelSistema($b));
+            $grupos['dentro'] = $todas->filter(fn (Bet $b) => $b->dentroDelSistema());
+            $grupos['fuera'] = $todas->reject(fn (Bet $b) => $b->dentroDelSistema());
         }
 
         return view('apuestas.index', [
@@ -76,12 +76,6 @@ class ApuestasController extends Controller
         $apuesta->delete();
 
         return redirect()->route('apuestas.index', ['modo' => $apuesta->mode])->with('aviso', 'Apuesta borrada.');
-    }
-
-    // Todas sus selecciones con pronóstico de nivel Media o más
-    public static function dentroDelSistema(Bet $apuesta): bool
-    {
-        return $apuesta->selections->every(fn (BetSelection $s) => $s->prediction_id !== null && in_array($s->confidence, ['media', 'media_alta', 'alta'], true));
     }
 
     // Pendiente y con todos sus partidos por empezar (las selecciones sin pronóstico no tienen hora: no se borran)

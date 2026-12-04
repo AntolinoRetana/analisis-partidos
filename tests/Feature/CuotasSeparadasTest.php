@@ -97,8 +97,8 @@ it('solo una lista cerrada de clases toca las apuestas, y ninguna junta la cuota
 
     // Se agrega a propósito cada clase nueva de la Fase 5 que lea o guarde apuestas
     expect($tocan->map(fn ($archivo) => $archivo->getFilename())->sort()->values()->all())
-        ->toBe(['AjustesDeApuestas.php', 'AnotadorDeApuestas.php', 'ApuestasController.php', 'Bet.php', 'BetSelection.php', 'FoldController.php',
-            'LimitesDePerdida.php', 'LiquidadorDeApuestas.php', 'User.php']);
+        ->toBe(['AjustesDeApuestas.php', 'AnotadorDeApuestas.php', 'ApuestasController.php', 'Bet.php', 'BetSelection.php',
+            'EstadisticasDeApuestas.php', 'FoldController.php', 'LimitesDePerdida.php', 'LiquidadorDeApuestas.php', 'User.php']);
 
     // Nada de "valor" ni "ventaja" por la cuota: ninguna línea usa la cuota y la probabilidad juntas
     foreach ($tocan as $archivo) {
@@ -111,7 +111,7 @@ it('solo una lista cerrada de clases toca las apuestas, y ninguna junta la cuota
 
 // Fase 5, paso 6: la práctica automática elige solo con el sistema y la cuota solo mide la ganancia
 it('la práctica automática no la usa el motor, solo escribe en su tabla y no junta la cuota con la probabilidad', function () {
-    $clases = ['PracticaAutomatica', 'ResumenDePracticaAutomatica'];
+    $clases = ['PracticaAutomatica', 'ResumenDePracticaAutomatica', 'AvanceHaciaDineroReal'];
 
     foreach (File::allFiles(app_path('Futbol')) as $archivo) {
         expect($archivo->getContents())->not->toMatch('/PracticaAutomatica|practica_automatica/');
@@ -123,7 +123,9 @@ it('la práctica automática no la usa el motor, solo escribe en su tabla y no j
             && preg_match("/\\b{$clase}\\b/", $archivo->getContents()))
         ->map(fn ($archivo) => $archivo->getFilename())->sort()->values()->all();
     expect($usan('PracticaAutomatica'))->toBe(['PracticaAutomaticaCommand.php'])
-        ->and($usan('ResumenDePracticaAutomatica'))->toBe(['PracticaAutomaticaCommand.php', 'PracticaAutomaticaController.php']);
+        // Paso 7: el avance hacia dinero_real y las estadísticas leen el resumen del fantasma (agregados a propósito)
+        ->and($usan('ResumenDePracticaAutomatica'))->toBe(['AvanceHaciaDineroReal.php', 'EstadisticasController.php', 'EstadisticasDeApuestas.php',
+            'PracticaAutomaticaCommand.php', 'PracticaAutomaticaController.php']);
 
     // No toca las apuestas de los usuarios ni las tablas del examen; el resumen solo lee
     foreach ($clases as $clase) {
@@ -135,6 +137,11 @@ it('la práctica automática no la usa el motor, solo escribe en su tabla y no j
         }
     }
 
-    expect(File::get(app_path('Evaluacion/ResumenDePracticaAutomatica.php')))
-        ->not->toMatch('/\\b(INSERT|UPDATE|DELETE)\\b|->(insert|update|upsert|delete|save|create)\\(|odds_reference|OddsReference/i');
+    // El resumen y el avance solo leen, y no leen cuotas: solo la ganancia ya calculada
+    foreach (['ResumenDePracticaAutomatica', 'AvanceHaciaDineroReal'] as $clase) {
+        expect(File::get(app_path("Evaluacion/{$clase}.php")))->not->toMatch('/\\b(INSERT|UPDATE|DELETE)\\b|->(insert|update|upsert|delete|save|create)\\(|odds_reference|OddsReference/i');
+    }
+
+    // Lo que elige el fantasma y lo que mide el avance sale de los pronósticos en vivo, que no leen cuotas
+    expect(File::get(app_path('Services/Historial/PronosticosEnVivo.php')))->not->toMatch('/\bodds?\b|odds_reference|OddsReference|cuota/i');
 });

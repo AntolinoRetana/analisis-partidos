@@ -37,9 +37,12 @@ return [
     'fold_sin_aviso' => 3,
 
     // Práctica automática (paso 6, el "apostador fantasma"): 1 unidad a cada opción de 1X2 y de más/menos 2.5 con
-    // estos niveles, del último pronóstico guardado antes del inicio. Solo pronósticos en vivo desde 'desde'.
+    // estos niveles, del último pronóstico guardado antes del inicio. Solo pronósticos en vivo desde 'desde' y de
+    // 'version_minima' en adelante (las anteriores son versiones de desarrollo). El avance hacia dinero_real usa solo
+    // Alta y Media-alta (config/examenes.php); el fantasma guarda también Media para leerla aparte.
     'practica_automatica' => [
         'desde' => '2026-07-01',
+        'version_minima' => '2.6.1',
         'niveles' => ['alta', 'media_alta', 'media'],
         // Con menos apuestas que esto, "todavía pocos datos para concluir" (como la regla dinero_real)
         'minimo' => 200,

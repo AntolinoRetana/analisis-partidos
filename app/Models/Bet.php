@@ -36,6 +36,12 @@ class Bet extends Model
         $q->where('user_id', $usuario->id);
     }
 
+    // Dentro del sistema: todas sus selecciones tienen pronóstico de nivel Media o más
+    public function dentroDelSistema(): bool
+    {
+        return $this->selections->every(fn (BetSelection $s) => $s->prediction_id !== null && in_array($s->confidence, ['media', 'media_alta', 'alta'], true));
+    }
+
     public function esFold(): bool
     {
         return $this->selections()->count() > 1;

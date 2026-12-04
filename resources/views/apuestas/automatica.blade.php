@@ -19,10 +19,8 @@
 
 <x-app-layout>
     <div class="max-w-2xl mx-auto px-3 py-4 space-y-3">
-        <div class="flex items-baseline justify-between gap-2">
-            <h1 class="text-xl font-semibold text-gray-900">Práctica automática</h1>
-            <a href="{{ route('apuestas.index') }}" class="text-sm text-gray-600 underline">Mis apuestas</a>
-        </div>
+        @include('apuestas._menu')
+        <h1 class="text-xl font-semibold text-gray-900">Práctica automática</h1>
 
         <p class="text-xs text-gray-500">
             Sin dinero. Cada semana el sistema "apuesta" 1 unidad a cada opción de Ganador (1X2) y de más/menos 2.5 goles con

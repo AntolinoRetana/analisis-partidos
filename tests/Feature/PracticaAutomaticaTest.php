@@ -41,9 +41,11 @@ beforeEach(function () {
     $cuota = fn (Fixture $f, string $m, string $o, float $c, string $momento = 'antes') => OddsReference::create(
         ['fixture_id' => $f->id, 'bookmaker' => 'Bet365', 'market' => $m, 'selection' => $o, 'odd' => $c, 'source' => 'csv', 'moment' => $momento]);
 
-    // 1. Dos versiones guardadas antes del inicio: vale la última (2.6.1)
+    // 1. Varias versiones guardadas antes del inicio: vale la última de la 2.6.1 en adelante. La 2.6 es anterior y la
+    // 2.3 es de desarrollo (aunque se guardó después)
     $this->uno = ($this->partido)('2026-12-06 15:00', [
         ['2.6', '2026-12-03 10:00', [['1x2', 'visita', 0.70, 'media_alta', 'fallo']]],
+        ['2.3', '2026-12-05 12:00', [['1x2', 'visita', 0.71, 'media_alta', 'fallo']]],
         ['2.6.1', '2026-12-05 10:00', [
             ['1x2', 'local', 0.62, 'media', 'acierto'],
             ['1x2', 'empate', 0.22, 'baja', 'fallo'],
@@ -59,10 +61,10 @@ beforeEach(function () {
     // Una cuota enorme en una opción Baja no hace que se apueste
     $cuota($this->uno, '1x2', 'empate', 50.0);
 
-    // 2. La 2.6.1 se tocó después del inicio: no se mira; vale la 2.6. Sin cuota.
+    // 2. La 2.10 se tocó después del inicio: no se mira; vale la 2.6.1. Sin cuota.
     $this->dos = ($this->partido)('2026-12-06 18:00', [
-        ['2.6', '2026-12-05 09:00', [['1x2', 'local', 0.78, 'alta', 'acierto']]],
-        ['2.6.1', '2026-12-06 19:00', [['1x2', 'visita', 0.80, 'alta', 'fallo']]],
+        ['2.6.1', '2026-12-05 09:00', [['1x2', 'local', 0.78, 'alta', 'acierto']]],
+        ['2.10', '2026-12-06 19:00', [['1x2', 'visita', 0.80, 'alta', 'fallo']]],
     ]);
 
     // 3. Anulado: devuelve la unidad
@@ -85,7 +87,7 @@ it('apuesta 1 unidad a cada opción Media o más del último pronóstico antes d
             // La de antes del partido; si falta, la de cierre (anotada)
             [$this->uno->id, '1x2', 'local', '2.6.1', 'acierto', 1.8, 'antes', 0.8],
             [$this->uno->id, 'goles', 'mas_2.5', '2.6.1', 'fallo', 1.95, 'cierre', -1.0],
-            [$this->dos->id, '1x2', 'local', '2.6', 'acierto', null, null, null],
+            [$this->dos->id, '1x2', 'local', '2.6.1', 'acierto', null, null, null],
             [$this->tres->id, '1x2', 'local', '2.6.1', 'anulada', 2.0, 'antes', 0.0],
         ]);
 });

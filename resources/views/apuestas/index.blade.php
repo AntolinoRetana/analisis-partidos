@@ -19,13 +19,8 @@
 
 <x-app-layout>
     <div class="max-w-2xl mx-auto px-3 py-4 space-y-3">
-        <div class="flex items-baseline justify-between gap-2">
-            <h1 class="text-xl font-semibold text-gray-900">Mis apuestas</h1>
-            <div class="flex gap-3 text-sm">
-                <a href="{{ route('apuestas.automatica') }}" class="text-gray-600 underline">Práctica automática</a>
-                <a href="{{ route('apuestas.ajustes') }}" class="text-gray-600 underline">Ajustes</a>
-            </div>
-        </div>
+        @include('apuestas._menu')
+        <h1 class="text-xl font-semibold text-gray-900">Mis apuestas</h1>
 
         @if (session('aviso'))
             <p class="p-3 rounded-md bg-green-100 text-green-800 text-sm">{{ session('aviso') }}</p>

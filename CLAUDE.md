@@ -731,10 +731,12 @@ Decisiones (del usuario, 2026-12-04):
 - **Folds:** máximo 3 (en ajustes hasta 5, con aviso), partidos distintos, 1 unidad. Cuota = producto de las cuotas
   anotadas; una selección anulada cuenta con cuota 1. Aviso fijo: en los exámenes, de 3 ganaron ~28 % (decía 34 %), de
   5 ~13 % (decía 16.5 %); con 10 casi nunca se gana.
-- **Práctica automática:** cada semana, después de `csv:importar` (en `ponerse-al-dia`), se simulan solas todas las
-  opciones Media o más (cambio del usuario en el paso 6; antes, Alta y Media-alta) de 2026/27 de 1X2 y más/menos 2.5,
-  con cuota Bet365 de los CSV, como el paso 10 de la Fase 4, en `app/Evaluacion`. Cuenta para el avance hacia `dinero_real`, separada del
-  cuaderno del usuario (que mide solo sus elecciones).
+- **Práctica automática:** cada semana, después de `csv:importar` (en `ponerse-al-dia`), se simulan solas las opciones
+  de 2026/27 de 1X2 y más/menos 2.5 con cuota Bet365 de los CSV, como el paso 10 de la Fase 4, en `app/Evaluacion`. Se
+  guardan las de nivel Media o más, pero **el avance hacia `dinero_real` usa solo Alta y Media-alta**, como la regla
+  registrada en la Fase 4, que no se cambia (corrección del usuario, paso 7). Solo pronósticos de la versión 2.6.1 en
+  adelante (`apuestas.practica_automatica.version_minima`). Separada del cuaderno del usuario (que mide solo sus
+  elecciones).
 - **Registro de apuestas reales:** el usuario puede anotar también lo que apuesta de verdad en Bet365, marcado "real
   (registro)", aparte de la práctica. No cuenta para `dinero_real` ni desbloquea nada; muestra su ganancia o pérdida
   real con las mismas rachas y caídas. **Cambio del usuario (2026-12-04): el registro muestra la verdad.** Esas apuestas
@@ -751,9 +753,9 @@ Decisiones (del usuario, 2026-12-04):
     real se separa "dentro del sistema" (todas las selecciones con pronóstico de nivel Media o más) de "fuera del
     sistema" (alguna Baja o sin pronóstico).
 - **Estadísticas:** acierto, ganancia y ROI (margen agrupado por partido) por tipo de mercado y nivel; sencillas y folds
-  aparte (folds por tamaño, dijo contra pasó frente al producto); por mes; racha perdedora más larga y peor caída.
-  Avance hacia `dinero_real` por tipo (solo sencillas de práctica y la práctica automática): N de 200 apuestas, le gana
-  a lo normal, calibrado a ±3 puntos, ganancia de 0 o más.
+  aparte (folds por tamaño, dijo contra pasó frente al producto). Avance hacia `dinero_real` por tipo (Ganador y Goles
+  totales, Alta + Media-alta, en vivo desde la 2.6.1): le gana a lo normal y calibrado a ±3 puntos con el historial;
+  ganancia de 0 o más y 200 apuestas con el fantasma (paso 7).
 
 Pasos (commit por paso, push en los pasos 4 y 8):
 1. Tablas (`bet_settings`, `bets`, `bet_selections`) y `CuotasSeparadasTest` ampliada. Hecho (2026-12-04).
@@ -809,8 +811,26 @@ Pasos (commit por paso, push en los pasos 4 y 8):
    - Resumen (`ResumenDePracticaAutomatica`): apuestas, aciertos, ganancia en unidades y ROI ± 2 errores estándar
      agrupando por partido, en total, por mercado y por nivel. Con menos de 200 apuestas
      (`apuestas.practica_automatica.minimo`): "Todavía pocos datos para concluir".
-   - Al 2026-12-04: 1 apuesta fantasma (un solo partido terminado con pronóstico).
-7. Estadísticas de práctica, real (registro) y automática; avance hacia `dinero_real`.
+   - Corrección del usuario (paso 7): solo pronósticos de la 2.6.1 en adelante (`version_minima`; las anteriores son de
+     desarrollo). `App\Services\Historial\PronosticosEnVivo` elige el pronóstico de cada partido para el fantasma y
+     para el avance (compara versiones con `version_compare`). Al 2026-12-04: 0 apuestas fantasma (la única era de la 2.3).
+7. Estadísticas y avance hacia `dinero_real`. Hecho (2026-12-04): página `/apuestas/estadisticas` (solo lectura; el menú
+   de la sección Apuestas es `apuestas/_menu`: Mis apuestas, Estadísticas, Práctica automática, Ajustes). Texto fijo:
+   "La decisión se toma en junio de 2027. Revisión de mitad de temporada: fines de enero de 2027." Nunca sugiere subir
+   montos ni pasar a dinero real.
+   - Avance hacia `dinero_real` (`App\Evaluacion\AvanceHaciaDineroReal`): la regla de `config/examenes.php` por tipo, con
+     Alta + Media-alta. Le gana a lo normal (Brier más bajo) y calibrado (±3 puntos) con las opciones del historial de
+     los pronósticos en vivo (`LectorDelHistorial::filasDe` y `TablasDelHistorial`; en goles, todas las líneas); ganancia
+     de 0 o más y 200 apuestas con el fantasma (`ResumenDePracticaAutomatica::mercado`). Cada condición: ✓, ✗ o "faltan
+     datos", y la barra "X de 200". Hasta las 200 apuestas, todas dicen "faltan datos" con su lectura de ahora.
+   - Apostador fantasma: total, por mercado y por nivel, con "el sistema decía contra pasó", ganancia y ROI ± margen.
+   - Mi práctica (`App\Apuestas\EstadisticasDeApuestas`, en unidades): total, sencillas contra folds, folds por tamaño,
+     sencillas por mercado y nivel. En un fold, "decía" es el producto. "Tus elecciones contra el fantasma": ROI tuyo
+     contra el del fantasma en los partidos de las mismas semanas, con la diferencia ± margen.
+   - Mi registro real (en dinero): total, dentro y fuera del sistema, sencillas contra folds, folds por tamaño. Aviso:
+     no cuenta para decidir si el sistema sirve.
+   - Margen: fantasma agrupando por partido; apuestas del usuario, por apuesta. Con menos de 200 apuestas, "Todavía
+     pocos datos para concluir" en cada fila. `Bet::dentroDelSistema()` pasó del controlador al modelo.
 8. Pruebas, CLAUDE.md y lista de fases.
 
 ## Decisiones aprobadas (Fase 5)
@@ -842,18 +862,32 @@ Tomadas solas, eligiendo la opción más segura, mientras el usuario no estaba; 
     guarda lo último).
 12. **El fold en armado se pierde al cerrar la sesión** (vive en la sesión, como se pidió).
 
+Del paso 6, aprobadas el 2026-12-04:
+
+13. **Anuladas del fantasma:** devuelven la unidad; no cuentan como apuesta ni en el ROI (se guardan con ganancia 0).
+14. **"Esta temporada"** = partidos desde el 2026-07-01, de todas las competiciones con pronóstico. Las copas no tienen
+    cuota Bet365: salen como "sin cuota".
+15. **Cuota de antes o de cierre por opción** (no por mercado): si a una opción le falta la de antes, se usa su cierre.
+16. **Una opción sin marcar todavía** (o "sin datos") no entra; entra en la siguiente corrida cuando el historial la marque.
+17. **El fantasma corre cada semana** (después de `apuestas:liquidar`), y otra vez si `csv:importar` se repite. Un
+    partido del lunes entra la semana siguiente.
+18. **Página del fantasma para todos los usuarios**, aparte de "Mis apuestas" (es del sistema, no de un usuario).
+19. **Cuotas de cierre guardadas para toda la tabla**, no solo para el fantasma; el reporte sigue mostrando la de antes.
+
 ## Dudas para revisar
 
-Del paso 6 (2026-12-04):
-1. **Anuladas:** devuelven la unidad; no cuentan como apuesta ni en el ROI (se guardan con ganancia 0).
-2. **"Esta temporada"** = partidos desde el 2026-07-01, de todas las competiciones con pronóstico. Las copas no tienen
-   cuota Bet365: salen como "sin cuota".
-3. **Cuota de antes o de cierre por opción** (no por mercado): si a una opción le falta la de antes, se usa su cierre.
-4. **Una opción sin marcar todavía** (o "sin datos") no entra; entra en la siguiente corrida cuando el historial la marque.
-5. **Corre cada semana** (después de `apuestas:liquidar`), y otra vez si `csv:importar` se repite. Un partido del lunes
-   entra la semana siguiente.
-6. **Página para todos los usuarios**, aparte de "Mis apuestas" (es del sistema, no de un usuario).
-7. **Cuotas de cierre guardadas para toda la tabla**, no solo para el fantasma; el reporte sigue mostrando la de antes.
+Del paso 7 (2026-12-04):
+1. **"Faltan datos" hasta las 200 apuestas** en las cuatro condiciones del avance (con su lectura de ahora), para no
+   mostrar un ✓ o ✗ con 10 partidos. Con 200 o más, cada una da ✓ o ✗ como en la Fase 4 (le gana a lo normal: Brier
+   más bajo, sin pedir margen).
+2. **Las mismas semanas:** cada apuesta tuya cuenta en la semana (lunes a domingo, hora de El Salvador) de su primer
+   partido; el fantasma, en la de su partido. Se comparan todas tus apuestas de práctica (sencillas y folds) con todas
+   las del fantasma de esas semanas (Media o más, como lo que tú puedes anotar). El margen de la diferencia suma los dos
+   márgenes como si fueran independientes (es aproximado: son los mismos partidos).
+3. **Pocos datos = menos de 200 apuestas** en todas las secciones (la misma cifra de la regla), también en tu práctica
+   y tu registro real.
+4. **Sin "por mes", rachas ni caídas** todavía: estaban en el plan de la Fase 5 pero no en el pedido del paso 7. ¿Se
+   agregan en el paso 8?
 
 ## Fuentes de datos por competición
 

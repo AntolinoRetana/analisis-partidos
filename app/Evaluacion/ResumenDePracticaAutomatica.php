@@ -3,10 +3,12 @@
 namespace App\Evaluacion;
 
 use App\Futbol\Examen\MedidasDelExamen;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-// Resumen de la práctica automática: apuestas, aciertos, ganancia en unidades y ROI, en total, por mercado y por
-// nivel. Margen = 2 errores estándar agrupando por partido, como en la Fase 4. Solo lee su tabla.
+// Resumen de la práctica automática: apuestas, aciertos (dijo contra pasó), ganancia en unidades y ROI, en total, por
+// mercado y por nivel. Margen = 2 errores estándar agrupando por partido, como en la Fase 4. Solo lee su tabla.
 final class ResumenDePracticaAutomatica
 {
     public const MERCADOS = ['1x2' => 'Ganador (1X2)', 'goles' => 'Goles: más/menos 2.5'];
@@ -14,21 +16,39 @@ final class ResumenDePracticaAutomatica
     public const NIVELES = ['alta' => 'Alta', 'media_alta' => 'Media-alta', 'media' => 'Media'];
 
     // ['total' => fila, 'mercados' => [clave => fila], 'niveles' => [clave => fila], 'sin_cuota' => n, 'cierre' => n,
-    //  'versiones' => [...], 'minimo' => n]. Cada fila: apuestas, aciertos, anuladas, ganancia, roi, margen, pocos.
+    //  'versiones' => [...], 'minimo' => n]. Cada fila: ver medir().
     public function resumen(): array
     {
-        $filas = DB::table('practica_automatica')->get(['fixture_id', 'market', 'confidence', 'outcome', 'odd_moment', 'profit']);
+        $filas = $this->filas();
         $conCuota = $filas->whereNotNull('odd_moment');
 
         return [
-            'total' => $this->fila($conCuota),
-            'mercados' => array_map(fn ($m) => $this->fila($conCuota->where('market', $m)), array_combine(array_keys(self::MERCADOS), array_keys(self::MERCADOS))),
-            'niveles' => array_map(fn ($n) => $this->fila($conCuota->where('confidence', $n)), array_combine(array_keys(self::NIVELES), array_keys(self::NIVELES))),
+            'total' => $this->medir($conCuota),
+            'mercados' => array_map(fn ($m) => $this->medir($conCuota->where('market', $m)), array_combine(array_keys(self::MERCADOS), array_keys(self::MERCADOS))),
+            'niveles' => array_map(fn ($n) => $this->medir($conCuota->where('confidence', $n)), array_combine(array_keys(self::NIVELES), array_keys(self::NIVELES))),
             'sin_cuota' => $filas->whereNull('odd_moment')->count(),
             'cierre' => $conCuota->where('odd_moment', 'cierre')->count(),
-            'versiones' => DB::table('practica_automatica')->distinct()->orderBy('model_version')->pluck('model_version')->all(),
+            'versiones' => $filas->pluck('model_version')->unique()->sort()->values()->all(),
             'minimo' => (int) config('apuestas.practica_automatica.minimo'),
         ];
+    }
+
+    // Un mercado ('1x2' o 'goles') con esos niveles (para la regla dinero_real: Alta y Media-alta)
+    public function mercado(string $mercado, array $niveles): array
+    {
+        return $this->medir($this->filas()->whereNotNull('odd_moment')->where('market', $mercado)->whereIn('confidence', $niveles));
+    }
+
+    // Solo los partidos de esas semanas (lunes en hora de El Salvador, 'AAAA-MM-DD')
+    public function enSemanas(array $semanas): array
+    {
+        return $this->medir($this->filas()->whereNotNull('odd_moment')->filter(fn ($f) => in_array(self::semana($f->kickoff_at), $semanas, true)));
+    }
+
+    // Lunes de la semana de un momento, en hora de El Salvador ('AAAA-MM-DD')
+    public static function semana(Carbon|string $momento): string
+    {
+        return Carbon::parse($momento, 'UTC')->setTimezone(config('app.display_timezone'))->startOfWeek(Carbon::MONDAY)->toDateString();
     }
 
     // Con pocas apuestas no se concluye nada; con suficientes, si el margen cruza cero tampoco
@@ -49,8 +69,17 @@ final class ResumenDePracticaAutomatica
         return $f['roi'] + $f['margen'] < 0 ? 'Pierde, con margen' : 'No se distingue de cero';
     }
 
-    // Las anuladas devuelven la unidad: no cuentan como apuesta ni en el ROI
-    private function fila($filas): array
+    private function filas(): Collection
+    {
+        return DB::table('practica_automatica as x')
+            ->join('fixtures as f', 'f.id', '=', 'x.fixture_id')
+            ->get(['x.fixture_id', 'x.model_version', 'x.market', 'x.confidence', 'x.outcome', 'x.odd_moment', 'x.profit',
+                'x.probability', 'f.kickoff_at']);
+    }
+
+    // apuestas, aciertos, dijo (probabilidad media del sistema), paso (aciertos / apuestas), anuladas, ganancia (u),
+    // roi, margen y pocos. Las anuladas devuelven la unidad: no cuentan como apuesta ni en el ROI.
+    private function medir(Collection $filas): array
     {
         $jugadas = $filas->where('outcome', '!=', 'anulada');
         $n = $jugadas->count();
@@ -62,10 +91,13 @@ final class ResumenDePracticaAutomatica
         }
 
         [$roi, $error] = MedidasDelExamen::mediaAgrupada($porPartido);
+        $aciertos = $jugadas->where('outcome', 'acierto')->count();
 
         return [
             'apuestas' => $n,
-            'aciertos' => $jugadas->where('outcome', 'acierto')->count(),
+            'aciertos' => $aciertos,
+            'dijo' => $n ? $jugadas->avg(fn ($f) => (float) $f->probability) : null,
+            'paso' => $n ? $aciertos / $n : null,
             'anuladas' => $filas->count() - $n,
             'ganancia' => round($jugadas->sum(fn ($f) => (float) $f->profit), 2),
             'roi' => $n ? $roi : null,
