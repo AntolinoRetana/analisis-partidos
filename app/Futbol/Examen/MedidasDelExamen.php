@@ -158,9 +158,9 @@ final class MedidasDelExamen
     public function aciertoDelFavorito(string $columna = 'grupo'): array
     {
         $filas = DB::select("
-            SELECT {$columna} AS clave, periodo, COUNT(*) AS partidos, AVG(acierto) AS acierto
+            SELECT clave, periodo, COUNT(*) AS partidos, AVG(acierto) AS acierto
             FROM (
-                SELECT {$columna}, periodo, ".self::PASO.' AS acierto,
+                SELECT {$columna} AS clave, periodo, ".self::PASO.' AS acierto,
                     ROW_NUMBER() OVER (PARTITION BY fixture_id ORDER BY probabilidad DESC) AS orden
                 FROM examen_opciones
                 WHERE variante = ? AND mercado = ? AND paso IS NOT NULL

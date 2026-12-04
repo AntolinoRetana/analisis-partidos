@@ -483,7 +483,27 @@ Pasos:
    - Más/menos 2.5 Media-alta: el modelo dice 68 %, Bet365 62-63 %, pasa 59-64 %. Bet365 mejor en los tres periodos:
      es el mismo sesgo del paso 4 ("menos de 2.5" inflado), y Bet365 no lo tiene.
    - Solo informa: no cambia el modelo ni los niveles.
-6. Modelo cruzado con las copas 2024/25.
+6. Modelo cruzado con las copas 2024/25. Hecho (2026-12-03): `php artisan examen:copas` (~1.5 min, sin consultas).
+   Clasifica cada partido con las reglas del modelo (`CopasDelExamen`, tabla temporal): liga de cada equipo
+   (`FuerzaEnSuLiga::ligaDe`), división por el código del CSV (E0 = 1ª, E1 = 2ª, E2 = 3ª...), tamaño del tipo de cambio
+   y campo neutral. El examen 1 de copas es todo desde el 2024-07-01: 773 partidos de 2024/25 y 71 de la Champions
+   2026/27. Resultado (estudio 2023/24 → examen 1):
+   - Por tipo: copas nacionales de Europa: favorito 50.6 → 56.8 %, Brier 1X2 0.593 → 0.549. Copas UEFA: 52.0 → 53.3 %,
+     0.593 → 0.582. Copas de América (con Copa do Brasil y Copa Argentina): 48.4 → 49.4 %, 0.631 → 0.630. "Dijo contra
+     pasó" en Media (55 %+) a 2 puntos o menos en todas. Le gana a lo normal en todas, salvo América en el examen 1
+     (igual, 81 partidos). El examen queda dentro del margen del estudio: **el modelo cruzado se mantiene** (regla).
+   - **El tipo de cambio funciona.** En el examen 1, con ligas distintas, quitarlo empeora el Brier 1X2 de 0.554 a 0.625
+     (+0.070 ± 0.024 a favor) y el favorito de 56.9 a 46.5 %; con cambio chico no cambia nada, con medio y grande ayuda
+     mucho. La victoria del equipo de la liga más fuerte: dijo 51.1 / 52.3 %, pasó 53.2 / 52.8 % (bien medido). Los
+     cruces no se equivocan más que los partidos de la misma liga (Brier 0.584 / 0.554 contra 0.635 / 0.637: son más
+     fáciles porque hay más diferencia).
+   - Entre divisiones del mismo país (por ejemplo, 1ª contra 2ª) el cambio se queda algo corto: el equipo de la
+     división de arriba gana más de lo que dice el modelo (estudio 54.4 → 60.1 %, ±7.4; examen 60.2 → 68.1 %, ±7.1).
+   - Campo neutral (73 partidos, la mitad de la Copa Argentina): calibrado (dijo 72 %, pasó 70-71 %), Brier 0.624 /
+     0.650, dentro del margen de los partidos con localía. Muestra chica.
+   - 90 minutos: 1,552 de 1,623 comparados con la respuesta original de API-Football: todos iguales al marcador de 90
+     (188 con prórroga), salvo la final de la Carabao 2024, ya corregida a mano porque la API se equivoca. Los 31 con
+     prórroga sin empate a 90 son vueltas de eliminatorias. Los 71 de 2026/27 vienen de football-data.org (`regularTime`).
 7. Señales de patrones (`senales_bajan`).
 8. Córners y tarjetas (tope Media) y árbitro.
 9. Ascendidos con tipo de cambio.
@@ -622,6 +642,8 @@ Para el cierre de la Fase 4 (pedido por el usuario el 2026-12-03):
 - El paso 4 confirma el sesgo hacia pocos goles: "Ambos marcan" no le gana a lo normal y "Menos de 2.5" sale inflado
   3 a 6 puntos (Media y Media-alta), en estudio y exámenes. Revisar juntos con la posible versión 2.7. Para la regla
   del dinero real: Goles totales apenas supera a lo normal.
+- Modelo cruzado (paso 6): entre divisiones del mismo país el tipo de cambio se queda algo corto (el de la división de
+  arriba gana ~6-8 puntos más de lo que dice; solo pasa el margen en el examen 1). Revisarlo con la versión 2.7.
 - Decidir, según los exámenes, si se recalibra con las 5 ligas como versión 2.7 (sería un modelo nuevo: los exámenes
   ya no lo protegerían y su prueba sería el historial de 2026/27).
 

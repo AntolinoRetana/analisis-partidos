@@ -29,16 +29,29 @@ final class FuerzaEnSuLiga
     // [liga, ataque, defensa] del equipo, o null si no jugó liga en los últimos días configurados
     public function de(int $equipo, int $corte): ?array
     {
+        $liga = $this->ligaDe($equipo, $corte);
+
+        if (! $liga) {
+            return null;
+        }
+
+        [$liga, $temporada] = $liga;
+        $fuerzas = $this->fuerzas($liga, $temporada, $corte);
+
+        return [$liga, $fuerzas->ataque($equipo), $fuerzas->defensa($equipo)];
+    }
+
+    // [liga, temporada] en la que se mide al equipo en esa fecha, o null si no jugó liga en los últimos días
+    // configurados. No calcula fuerzas (la usa también la medición de copas de la Fase 4).
+    public function ligaDe(int $equipo, int $corte): ?array
+    {
         $ultimo = $this->ultimoDeLiga($equipo, $corte);
 
         if (! $ultimo || $corte - $ultimo[0] > config('modelo.cruzado.dias_sin_liga') * self::SEGUNDOS_POR_DIA) {
             return null;
         }
 
-        [, $liga, $temporada] = $ultimo;
-        $fuerzas = $this->fuerzas($liga, $temporada, $corte);
-
-        return [$liga, $fuerzas->ataque($equipo), $fuerzas->defensa($equipo)];
+        return [$ultimo[1], $ultimo[2]];
     }
 
     private function fuerzas(int $liga, int $temporada, int $corte): Fuerzas
