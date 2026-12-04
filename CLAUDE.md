@@ -519,7 +519,29 @@ Pasos:
      B contra A +0.00002 ± 0.00003 / +0.00003 ± 0.00004 / +0.00003 ± 0.00004 (igual). Un aviso real pero de ~1 punto
      no cambia el pronóstico.
    - **Regla: las señales NO se encienden.** Quedan solo como información (`confianza.senales_bajan` = false).
-8. Córners y tarjetas (tope Media) y árbitro.
+8. Córners y tarjetas (tope Media) y árbitro. Medido (2026-12-04): `php artisan examen:corners-tarjetas` (~1.5 min, sin
+   consultas, no cambia nada). Regla `tope_media` por tipo y por lado, opciones de 65 % o más, todas las ligas juntas:
+   - **Pueden subir de Media** (calibradas a ±3 y le ganan a lo normal en los dos exámenes): córners local más, visita
+     más, visita menos y "quién más" local; tarjetas local más, local menos, visita más, visita menos y total menos.
+     Los dos tipos completos también cumplen (córners: dijo 73 %, pasó 72-73 %, +5 a +7 % sobre lo normal; tarjetas:
+     dijo 79 %, pasó 79 %, solo +1.4 a +2.0 %).
+   - **No suben:** córners total menos (igual a lo normal en el examen 2) y total más (igual en el examen 1); córners
+     local menos (examen 2: dijo 72.1 %, pasó 67.7 %); córners "quién más" visita (188 opciones en el examen 2);
+     tarjetas total más (igual a lo normal en los dos exámenes y examen 2 descalibrado: dijo 73.3 %, pasó 70.0 %);
+     "ambos reciben tarjeta: sí" (igual a lo normal en el examen 2); tarjetas "quién más" visita (12 a 39 opciones).
+   - En tarjetas le gana a lo normal por muy poco (1-4 % del Brier); en LaLiga + Premier, igual en el examen 2.
+     "Local/visita más" de tarjetas es sobre todo "recibe al menos una" (~83 %): casi todas quedan ocultas como casi
+     seguras.
+   - **Árbitro (regla `arbitro`): en la Premier NO se queda.** En los partidos donde cambió algo (362 y 363 de 366),
+     Brier de tarjetas sin árbitro − con árbitro: estudio +0.00035 ± 0.00084, examen 1 −0.00142 ± 0.00114 (empeora),
+     examen 2 +0.00013 ± 0.00105 (igual). Solo para leer: en Championship, League One y League Two mejora en los dos
+     exámenes (+0.0008 a +0.0020); en Escocia, no. En LaLiga no se pudo examinar (los CSV no traen árbitro), aunque
+     en el día a día se usa el de football-data.org.
+   - Árbitro en el día a día (pronósticos desde el 2026-12-03): de 22 partidos de liga, solo 1 jugado (Premier, con
+     árbitro). Por jugar: Premier 0 de 10, LaLiga 1 de 11. Muestra demasiado chica para decir que "casi nunca" se
+     conoce; `fixtures.csv` trae el árbitro de la Premier cuando publica la jornada (10 de 10 en la del 01-03/12, unos
+     días antes) y nunca el de LaLiga. Volver a mirarlo con el comando cuando haya más jornadas.
+   - Lo que se decide con esto (subir niveles, quitar el árbitro) es del cierre de la fase (paso 12): no se cambió nada.
 9. Ascendidos con tipo de cambio.
 10. Simulación de ganancia: 1 unidad a cada Alta y Media-alta con la cuota Bet365 guardada (solo Ganador y Goles
     totales 2.5 tienen cuota), por nivel y tipo, contra "apostar siempre al favorito de Bet365".
@@ -709,3 +731,6 @@ Descargar los datos de API-Football que falten gasta consultas: avisar antes.
 - Probar las imágenes Docker en ARM64 (solo se probaron en amd64).
 - Configurar un servicio SMTP real (en desarrollo se usa Mailpit).
 - Crear el administrador en la Pi con `php artisan admin:crear`.
+- Tras un corte de luz (2026-12-04), `ponerse-al-dia --al-arrancar` falló porque PostgreSQL aún arrancaba: el
+  `depends_on` con `service_healthy` solo vale con `docker compose up`, no cuando Docker reinicia los contenedores
+  solo. Nada se perdió (la corrida de cada hora se pone al día), pero en la Pi conviene que espere a la base.

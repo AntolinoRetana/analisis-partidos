@@ -142,6 +142,65 @@ final class MedidasDelExamen
         }, $filas);
     }
 
+    // Fase 4, paso 8: tarjetas con árbitro (oficial) contra las mismas tarjetas sin árbitro, en los partidos donde el
+    // árbitro cambió algo (solo esos tienen la variante sin_arbitro). Se compara línea por línea: de cada línea se
+    // guardó el lado de 50 % o más, que puede ser "más" en una variante y "menos" en la otra, pero el Brier de los
+    // dos lados es el mismo. "Quién recibe más" queda fuera: es de tres opciones y solo se guardó la de 50 % o más.
+    // mejora = Brier sin árbitro − Brier con árbitro (positivo: el árbitro ayuda). Margen agrupado por partido.
+    // Devuelve filas con las columnas pedidas más: partidos, opciones, brier, sin_brier, mejora, mejora_se.
+    public function contraSinArbitro(array $columnas): array
+    {
+        self::revisarNombres($columnas);
+        $claves = array_keys($columnas);
+        $seleccion = implode(', ', array_map(fn ($nombre, $sql) => "{$sql} AS {$nombre}", $claves, $columnas));
+        $porClave = implode(', ', $claves);
+        $deM = implode(', ', array_map(fn ($c) => "m.{$c}", $claves));
+        $unir = implode(' AND ', array_map(fn ($c) => "m.{$c} = t.{$c}", $claves));
+        $paso = self::PASO;
+
+        $filas = DB::select("
+            WITH lineas AS (
+                SELECT examen_opciones.*,
+                    mercado || '|' || CASE WHEN opcion LIKE 'mas%' THEN substr(opcion, 5)
+                        WHEN opcion LIKE 'menos%' THEN substr(opcion, 7) ELSE '' END AS linea,
+                    (probabilidad - {$paso}) * (probabilidad - {$paso}) AS b,
+                    -- Una línea de 50 % justo guarda los dos lados: se toma uno
+                    ROW_NUMBER() OVER (PARTITION BY variante, fixture_id, mercado,
+                        CASE WHEN opcion LIKE 'mas%' THEN substr(opcion, 5)
+                            WHEN opcion LIKE 'menos%' THEN substr(opcion, 7) ELSE '' END
+                        ORDER BY opcion) AS orden
+                FROM examen_opciones
+                WHERE mercado LIKE 'tarjetas%' AND mercado <> 'tarjetas_quien_mas' AND paso IS NOT NULL
+                    AND fixture_id IN (SELECT fixture_id FROM examen_opciones WHERE variante = 'sin_arbitro')
+            ),
+            pares AS (
+                SELECT o.*, s.b AS bs
+                FROM lineas o
+                JOIN lineas s ON s.fixture_id = o.fixture_id AND s.linea = o.linea AND s.variante = 'sin_arbitro' AND s.orden = 1
+                WHERE o.variante = 'oficial' AND o.orden = 1
+            ),
+            m AS (
+                SELECT {$seleccion}, fixture_id, COUNT(*) AS n, SUM(b) AS so, SUM(bs) AS ss
+                FROM pares GROUP BY {$porClave}, fixture_id
+            ),
+            t AS (
+                SELECT {$porClave}, SUM(ss - so) / SUM(n) AS mg FROM m GROUP BY {$porClave}
+            )
+            SELECT {$deM}, COUNT(*) AS partidos, SUM(m.n) AS opciones,
+                SUM(m.so) / SUM(m.n) AS brier, SUM(m.ss) / SUM(m.n) AS sin_brier, SUM(m.ss - m.so) / SUM(m.n) AS mejora,
+                SUM((m.ss - m.so - t.mg * m.n) * (m.ss - m.so - t.mg * m.n)) AS vg
+            FROM m JOIN t ON {$unir}
+            GROUP BY {$deM}
+            ORDER BY {$deM}");
+
+        return array_map(function ($f) {
+            $f = (array) $f;
+            $ajuste = $f['partidos'] > 1 ? $f['partidos'] / ($f['partidos'] - 1) : INF;
+
+            return $f + ['mejora_se' => sqrt($ajuste * $f['vg']) / $f['opciones']];
+        }, $filas);
+    }
+
     // Un nombre igual a una columna de examen_opciones con otra expresión: PostgreSQL agruparía por la columna real
     private const COLUMNAS = ['id', 'fixture_id', 'competition_id', 'periodo', 'grupo', 'modelo', 'variante', 'mercado', 'opcion',
         'probabilidad', 'nivel', 'nivel_senales', 'lo_normal', 'paso'];
