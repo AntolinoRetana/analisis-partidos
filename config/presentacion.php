@@ -54,4 +54,17 @@ return [
     // menos estos partidos (con 5 es casi pura suerte). La lista guardada en el pronóstico no se filtra.
     'rachas' => ['sobre_minimo' => 0.15, 'partidos_minimo' => 10, 'mostrar' => 8],
 
+    // Página /historial (solo presentación: no cambia cómo se cuentan los aciertos)
+    'historial' => [
+        // Color de la diferencia "% real − % esperado": turquesa si es 0 o más, ámbar hasta estos puntos abajo, rojo
+        // si está más abajo. Con menos opciones que 'pocas_opciones', "pocos datos" en gris.
+        'abajo' => 0.05,
+        'pocas_opciones' => 30,
+        // Periodos del filtro (días hacia atrás); 'temporada' = desde el 1 de julio
+        'periodos' => ['7' => 7, '30' => 30],
+        // Partidos en "Últimos partidos" y opciones que se ven en cada tarjeta antes de "Ver N más"
+        'ultimos_partidos' => 24,
+        'opciones_por_tarjeta' => 6,
+    ],
+
 ];

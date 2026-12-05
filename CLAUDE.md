@@ -129,6 +129,20 @@ de las cuotas. No copiar colores ni logos de Bet365.
   partido") y alternativos con líneas enteras y "Exactamente" aparte. "Más de 9.5" → "(10 o más)" y en ámbar, corto, "Bet365:
   9.5 · alternativos: Más de 9"; "Menos de X.5" → "(X o menos)" y "Bet365: X.5 · alternativos: Menos de X+1". En las tablas del reporte (celdas estrechas): "En alternativos: Más de 9" y una nota debajo. Goles, remates y
   todo lo de un solo equipo no se traducen (Bet365 usa .5).
+- **`/historial` (2026-12-05, solo presentación):** responde, en orden, ¿le atina el modelo?, ¿en qué más y en qué
+  menos? y ¿qué pasó en los últimos partidos? Arriba, 4 cuadros (2 por fila en el celular): opciones marcadas, acierto
+  en Alta y en Media-alta ("% real" grande y "el modelo esperaba X %") y avance hacia dinero real (una barra por tipo,
+  Ganador y Goles totales, con las apuestas del fantasma de `AvanceHaciaDineroReal`, "Se decide en junio de 2027"; no
+  cambia con los filtros). Filtros en una fila: Periodo (7 días / 30 días / Temporada = desde el 1 de julio), Liga,
+  Mercado (nombres de Bet365) y Nivel mínimo (por defecto Media o más; "Todos" suma Baja). Tablas "Por nivel" y "Por
+  mercado" (`historial/_aciertos`, `ResumenDelHistorial`): Opciones, Acertó, % real, % esperado y Diferencia con color
+  (turquesa igual o arriba, ámbar hasta 5 puntos abajo, `peligro` más abajo; "pocos datos" en gris con menos de 30
+  opciones; `presentacion.historial`); en el celular el nombre va en su propia línea para que la tabla quepa.
+  "Últimos partidos" (`UltimosPartidos`): una tarjeta por partido, por día, con el final y sus opciones (chip, ✓ / ✗ /
+  ⏳ y la nota de espera); toda la tarjeta lleva al reporte. Lo de antes (versión, margen de error, Brier, bajas, ligas,
+  últimas corregidas) va plegado en "Más detalles"; "Fuera de tiempo" queda visible abajo ("Ninguno." si está vacío).
+  Los números salen de `LectorDelHistorial` (`PronosticoVigente` y el candado de fuera de tiempo), sin cambiar cómo se
+  cuenta.
 - Revisión en el navegador: a 390, 1280 y 1600 px, nada se sale de la pantalla y la lista muestra 4 tarjetas por fila a
   1280 y 5 a 1600 (Playwright, base de prueba aparte).
 
@@ -410,8 +424,8 @@ aporta su propio modelo.
 4. ~~Prueba con 3 temporadas pasadas (antes de usar el sistema para apostar).~~ (cerrada el 2026-12-04)
 5. ~~Registro de apuestas, unidades, límite de pérdidas y armador de folds.~~ (cerrada el 2026-12-04; también la
    práctica automática y las estadísticas de apuestas)
-6. Panel de estadísticas y bot de Telegram. Pendiente: bot de Telegram, leer la imagen de Bet365 y rediseño de
-   `/historial` (ver "Pendientes para la Fase 6").
+6. Panel de estadísticas y bot de Telegram. Pendiente: bot de Telegram y leer la imagen de Bet365 (ver
+   "Pendientes para la Fase 6"; el rediseño de `/historial` ya está hecho).
 7. Despliegue en la Raspberry Pi (Tailscale Funnel, copias de seguridad).
 8. Ampliación de ligas, otros deportes e IA local.
 
@@ -1235,7 +1249,7 @@ Quedan abiertos:
 
 - Bot de Telegram: pronósticos de la mañana y avisos de bajas de último momento.
 - Telegram: aviso 1 hora antes del partido para confirmar alineaciones y bajas.
-- Rediseño de `/historial` (pedido por el usuario al cerrar la Fase 5).
+- ~~Rediseño de `/historial`~~: hecho el 2026-12-05 (ver "Guía de estilo").
 - Registrar apuestas desde la imagen que genera Bet365 al compartir una apuesta o fold (pedido por el usuario el
   2026-12-04): subirla a la web o mandarla al bot de Telegram. El sistema lee la imagen (comparar OCR local gratis
   contra IA con visión), empareja los equipos con las equivalencias (`team_aliases`) y los mercados con los del
