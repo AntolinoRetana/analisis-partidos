@@ -130,3 +130,18 @@ it('escribe la doble oportunidad como Bet365, sin "Gana cualquiera"', function (
         ->and(NombreDeOpcion::texto('doble_oportunidad', 'x2', 'Barcelona', 'Celta'))->toBe('Doble oportunidad: Empate o Celta')
         ->and(NombreDeOpcion::texto('doble_oportunidad', '12', 'Barcelona', 'Celta'))->toBe('Doble oportunidad: Barcelona o Celta');
 });
+
+it('un partido terminado lleva la insignia "Final" y cada opción su ✓ o ✗', function () {
+    $barcelona = Fixture::whereHas('homeTeam', fn ($q) => $q->where('name', 'Barcelona'))->sole();
+    $barcelona->update(['status' => 'FT', 'home_goals' => 2, 'away_goals' => 0]);
+    $mercados = $barcelona->predictions()->sole()->markets();
+    (clone $mercados)->where('market', '1x2')->where('selection', 'local')->update(['outcome' => 'acierto']);
+    (clone $mercados)->where('market', 'goles')->update(['outcome' => 'fallo']);
+    $this->travelTo('2026-12-02 23:00');
+
+    $this->actingAs($this->usuario)->get('/dashboard')
+        ->assertOk()
+        ->assertSeeInOrder(['Final: 2-0', 'Barcelona – Celta', '+33 sobre lo normal', '✓', 'acertó', 'Más de 1.5', '✗', 'falló'])
+        // Ya jugado: sin el aviso de bajas
+        ->assertSeeInOrder(['Barcelona – Celta', 'Getafe – Alaves', 'Sin datos de bajas']);
+});

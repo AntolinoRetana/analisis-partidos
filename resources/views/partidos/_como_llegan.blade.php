@@ -1,0 +1,48 @@
+{{-- Cómo llegan: los últimos 5 de cada equipo como cuadritos G/E/P (el más reciente a la derecha) y el detalle --}}
+@php
+    $cuadrito = fn (string $r) => match ($r) {
+        'G' => 'bg-acento text-fondo',
+        'E' => 'bg-barra-empate text-texto',
+        default => 'bg-barra-visita text-fondo',
+    };
+    $palabra = ['G' => 'ganó', 'E' => 'empató', 'P' => 'perdió'];
+@endphp
+
+<x-tarjeta titulo="Cómo llegan" class="min-w-0">
+    @foreach ($lados as $lado => $equipo)
+        <div @class(['mt-4 pt-4 border-t border-borde' => ! $loop->first]) x-data="{ detalle: false }">
+            <div class="flex items-center justify-between gap-2">
+                <p class="min-w-0 font-semibold text-texto truncate">{{ $equipo }}</p>
+                @if ($descanso[$lado])
+                    <p class="text-xs text-secundario whitespace-nowrap">{{ $descanso[$lado]['dias'] }} días de descanso</p>
+                @endif
+            </div>
+            @if ($forma[$lado])
+                <div class="mt-2 flex items-center gap-1.5">
+                    @foreach (array_reverse($forma[$lado]) as $x)
+                        <span title="{{ $x['casa'] ? 'vs' : 'en' }} {{ $x['rival'] }} {{ $x['marcador'] }}"
+                              class="w-8 h-8 rounded-md text-sm font-bold flex items-center justify-center {{ $cuadrito($x['resultado']) }}">{{ $x['resultado'] }}<span class="sr-only">: {{ $palabra[$x['resultado']] ?? '' }}</span></span>
+                    @endforeach
+                    <button type="button" @click="detalle = ! detalle" class="ml-auto min-h-boton px-2 text-xs font-semibold text-acento">
+                        <span x-show="! detalle">Ver partidos</span><span x-show="detalle" style="display: none">Esconder</span>
+                    </button>
+                </div>
+                <div x-show="detalle" style="display: none" class="mt-2 space-y-1.5">
+                    @foreach ($forma[$lado] as $x)
+                        <div class="flex items-center gap-2 rounded-fila bg-fila px-3 py-2 text-sm">
+                            <span class="w-6 h-6 shrink-0 rounded text-xs font-bold flex items-center justify-center {{ $cuadrito($x['resultado']) }}">{{ $x['resultado'] }}</span>
+                            <div class="min-w-0 flex-1">
+                                <div class="truncate text-texto">{{ $x['casa'] ? 'vs' : 'en' }} {{ $x['rival'] }}</div>
+                                <div class="text-xs text-secundario truncate">{{ $x['fecha']->format('d/m') }} · {{ $x['casa'] ? 'casa' : 'fuera' }} · {{ $x['competicion'] }}</div>
+                            </div>
+                            <span class="font-semibold tabular-nums text-texto">{{ $x['marcador'] }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <p class="mt-1 text-sm text-secundario">Sin partidos guardados.</p>
+            @endif
+        </div>
+    @endforeach
+    <p class="mt-3 text-xs text-apagado">G ganó · E empató · P perdió. El más reciente, a la derecha.</p>
+</x-tarjeta>

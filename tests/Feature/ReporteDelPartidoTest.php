@@ -58,9 +58,9 @@ it('lista los próximos partidos con su pronóstico, en hora local y sin cuotas'
 it('muestra el reporte con la cuota Bet365 solo al final, como referencia', function () {
     $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")
         ->assertOk()
-        ->assertSeeInOrder(['Resumen', 'El modelo ve favorito a Arsenal', 'Sin datos de bajas: revisa Sofascore',
+        ->assertSeeInOrder(['En resumen', 'El modelo ve favorito a Arsenal', 'Sin datos de bajas: revisa Sofascore',
             'Confianza por mercado', 'Resultado final', 'Resultado (90 minutos)', 'Goles',
-            'Últimos 5 partidos', 'En la tabla', 'Córners', 'Goleadores', 'Patrones (información)', 'Datos que faltan', 'Alineaciones',
+            'Cómo llegan', 'En la tabla', 'Tiros de esquina', 'Goleadores', 'Patrones (información)', 'Datos que faltan', 'Alineaciones',
             'Cuota Bet365 (referencia)', '1.73'])
         // Solo se muestra: ni comparador ni opinión
         ->assertDontSee('Comparar una cuota')
@@ -68,7 +68,9 @@ it('muestra el reporte con la cuota Bet365 solo al final, como referencia', func
         // Sin córners en estos datos
         ->assertSee('Sin datos.')
         // El formulario del árbitro es solo del administrador
-        ->assertDontSee('Árbitro (administrador)');
+        ->assertDontSee('Árbitro (administrador)')
+        // Las de nivel Baja, escondidas detrás de un botón
+        ->assertSee('Ver también las de nivel Baja (');
 });
 
 it('la cuota no cambia el pronóstico', function () {

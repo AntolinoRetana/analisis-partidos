@@ -23,21 +23,28 @@ class ConfianzaDelPartido
         return $this->p->absences === 'sin_revisar' && in_array('lesionados', $this->p->missing ?? [], true);
     }
 
-    // [tipo => ['nombre' => , 'opciones' => [fila, ...]]] con todas las opciones de 55 % o más, de la mejor a la peor
-    public function porTipo(): array
+    // Para el reporte: todas las opciones con nivel, agrupadas por tipo de mercado (nombres de Bet365), de la mejor a
+    // la peor. Las de nivel Baja van aparte para esconderlas detrás de un botón.
+    // [tipo => ['nombre' => , 'opciones' => [fila, ...], 'bajas' => [fila, ...]]]
+    public function porMercado(): array
     {
         $grupos = [];
 
-        foreach (MejoresOpciones::visibles($this->p, Nivel::Media, null, false) as $m) {
+        foreach (MejoresOpciones::visibles($this->p, Nivel::Baja, null, false) as $m) {
             $grupos[TiposDeMercado::de($m->market)][] = $m;
         }
 
         $salida = [];
 
-        foreach (TiposDeMercado::TIPOS as $tipo => $nombre) {
+        foreach (TiposDeMercado::EN_PANTALLA as $tipo => $nombre) {
             if (isset($grupos[$tipo])) {
                 usort($grupos[$tipo], fn ($a, $b) => MejoresOpciones::puntaje($b) <=> MejoresOpciones::puntaje($a));
-                $salida[$tipo] = ['nombre' => $nombre, 'opciones' => array_map($this->fila(...), $grupos[$tipo])];
+                $filas = array_map($this->fila(...), $grupos[$tipo]);
+                $salida[$tipo] = [
+                    'nombre' => $nombre,
+                    'opciones' => array_values(array_filter($filas, fn ($f) => $f['nivel'] !== Nivel::Baja)),
+                    'bajas' => array_values(array_filter($filas, fn ($f) => $f['nivel'] === Nivel::Baja)),
+                ];
             }
         }
 
