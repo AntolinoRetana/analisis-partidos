@@ -68,15 +68,30 @@ it('usa lo guardado en las líneas del modelo y la misma fórmula, sin nivel, en
         ->and(array_column($r['remates']['total']['filas'], 'linea'))->toBe(range(31.5, 41.5, 1.0))
         ->and(round($r['remates']['total']['esperado'], 1))->toBe(36.1);
 
-    // La fila más pareja (cerca de 50 %) y 5 líneas alrededor para el celular
+    // La fila más pareja (cerca de 50 %) y las líneas alrededor: 5 en el celular y 7 en PC
     $remates = $r['remates']['total'];
     $pareja = $remates['filas'][$remates['cercana']];
     foreach ($remates['filas'] as $f) {
         expect(abs($pareja['mas'] - 0.5))->toBeLessThanOrEqual(abs($f['mas'] - 0.5));
     }
-    [$desde, $hasta] = $remates['en_el_celular'];
-    expect($hasta - $desde + 1)->toBe(5)
-        ->and($remates['cercana'])->toBeGreaterThanOrEqual($desde)->toBeLessThanOrEqual($hasta);
+    foreach (['en_el_celular' => 5, 'en_pc' => 7] as $donde => $cuantas) {
+        [$desde, $hasta] = $remates[$donde];
+        expect($hasta - $desde + 1)->toBe($cuantas)
+            ->and($remates['cercana'])->toBeGreaterThanOrEqual($desde)->toBeLessThanOrEqual($hasta);
+    }
+});
+
+it('en la tabla, el chip de nivel solo va con Media o más', function () {
+    $r = RangoDeLineas::de($this->p->fresh('markets'));
+    $html = view('partidos._rango_de_lineas', ['tabla' => $r['goles']['total'], 'titulo' => 'Total del partido', 'mercado' => 'goles'])->render();
+
+    // Más de 2.5 guardada en Media: lleva chip. Menos de 2.5 guardada en Baja: sin chip. Las nuevas: "sin nivel".
+    expect($html)->toContain('>Media</span>')
+        ->not->toContain('>Baja</span>')
+        ->toContain('sin nivel')
+        // 6 líneas: caben en PC (7), en el celular se ven 5 y el botón solo en el celular
+        ->toContain('Ver todas las líneas (6)')
+        ->toContain('md:hidden');
 });
 
 it('no se guarda, no cambia la huella y no llega a la lista, el fantasma, el historial ni dinero_real', function () {

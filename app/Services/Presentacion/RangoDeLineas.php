@@ -18,7 +18,7 @@ class RangoDeLineas
 
     // [dato => ['total' => tabla, 'local' => tabla, 'visita' => tabla]] solo con los datos que tienen esperados.
     // Tabla: ['esperado' => float, 'filas' => [fila, ...], 'cercana' => índice de la fila más pareja,
-    //         'en_el_celular' => [desde, hasta] (índices de las filas que se ven antes de "Ver todas")]
+    //         'en_el_celular' y 'en_pc' => [desde, hasta] (índices de las filas que se ven antes de "Ver todas")]
     // Fila: ['linea' => 9.5, 'mas' => p, 'menos' => p, 'del_modelo' => bool, 'nivel_mas' => ?Nivel, 'nivel_menos' => ?Nivel]
     public static function de(Prediction $p): array
     {
@@ -109,7 +109,7 @@ class RangoDeLineas
         return ['linea' => $linea, 'mas' => $mas, 'menos' => 1 - $mas, 'del_modelo' => false, 'nivel_mas' => null, 'nivel_menos' => null];
     }
 
-    // La fila más pareja (más cerca de 50 %) y las que se ven en el celular alrededor de ella
+    // La fila más pareja (más cerca de 50 %) y las que se ven alrededor de ella en el celular y en PC
     private static function tabla(float $esperado, array $filas): array
     {
         $cercana = 0;
@@ -120,10 +120,14 @@ class RangoDeLineas
             }
         }
 
-        $ver = (int) config('presentacion.rango_de_lineas.en_el_celular');
-        $desde = max(0, min($cercana - intdiv($ver, 2), count($filas) - $ver));
+        $ventana = function (int $ver) use ($cercana, $filas): array {
+            $desde = max(0, min($cercana - intdiv($ver, 2), count($filas) - $ver));
+
+            return [$desde, min(count($filas), $desde + $ver) - 1];
+        };
 
         return ['esperado' => $esperado, 'filas' => $filas, 'cercana' => $cercana,
-            'en_el_celular' => [$desde, min(count($filas), $desde + $ver) - 1]];
+            'en_el_celular' => $ventana((int) config('presentacion.rango_de_lineas.en_el_celular')),
+            'en_pc' => $ventana((int) config('presentacion.rango_de_lineas.en_pc'))];
     }
 }

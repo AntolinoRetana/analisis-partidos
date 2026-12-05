@@ -107,9 +107,10 @@ de las cuotas. No copiar colores ni logos de Bet365.
     arco ±3 (total y por equipo). Se calcula en pantalla con los esperados guardados y las mismas fórmulas
     (`MercadosDeGoles` con Dixon-Coles, `MercadosDeConteo`); en las 2,112 líneas guardadas de la 2.6.1 da lo mismo que
     lo guardado (diferencia máxima 0.0002, el redondeo). Las líneas que el modelo guarda muestran su probabilidad y su
-    nivel guardados; las demás, "sin nivel". Arriba: "Las líneas sin nivel son solo para ver el rango: el modelo no las
+    nivel guardados (el chip solo si es Media o más; Baja va sin chip); las demás, "sin nivel". Arriba: "Las líneas sin nivel son solo para ver el rango: el modelo no las
     ha probado." Fila más pareja (más cerca de 50 %) resaltada; córners y tarjetas totales con la traducción ámbar de
-    Bet365. En el celular, 5 líneas alrededor de la más pareja y "Ver todas las líneas (N)". **No se guarda** (nada en
+    Bet365. Se ven las líneas alrededor de la más pareja (5 en el celular, 7 en PC: `rango_de_lineas.en_el_celular` y
+    `en_pc`) y "Ver todas las líneas (N)". **No se guarda** (nada en
     `prediction_markets`), no cambia la huella y no llega a la lista, el fantasma, el historial ni `dinero_real`
     (`RangoDeLineasTest` lo comprueba).
 - **Nivel Baja oculto** detrás de "Ver también las de nivel Baja (N)" (reporte, anotar en real y agregar al fold).

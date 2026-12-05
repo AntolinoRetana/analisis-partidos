@@ -1,13 +1,16 @@
 {{-- Una tabla del rango completo de líneas (RangoDeLineas): Más % y Menos % por línea. Las que el modelo guarda llevan
-     su nivel; las demás, "sin nivel" (solo para ver el rango). La fila más pareja va resaltada. En el celular se ven
-     solo las líneas alrededor de ella, con un botón para ver todas.
+     su nivel si es Media o más (Baja va sin chip); las demás, "sin nivel" (solo para ver el rango). La fila más pareja
+     va resaltada. Se ven solo las líneas alrededor de ella (5 en el celular, 7 en PC), con un botón para ver todas.
      $tabla, $titulo (columna de la línea), $mercado (para la línea de Bet365 en córners y tarjetas totales) --}}
 @php
+    use App\Futbol\Confianza\Nivel;
     use App\Services\Presentacion\LineaDeBet365;
     use App\Services\Presentacion\Porcentaje;
 
-    [$desde, $hasta] = $tabla['en_el_celular'];
-    $largas = count($tabla['filas']) > $hasta - $desde + 1;
+    $total = count($tabla['filas']);
+    $dentro = fn (int $i, array $v) => $i >= $v[0] && $i <= $v[1];
+    $largaCelular = $total > $tabla['en_el_celular'][1] - $tabla['en_el_celular'][0] + 1;
+    $largaPc = $total > $tabla['en_pc'][1] - $tabla['en_pc'][0] + 1;
 @endphp
 <div x-data="{ todas: false }" class="mt-3">
     <table class="w-full text-sm text-center tabular-nums">
@@ -20,9 +23,10 @@
         </thead>
         <tbody class="divide-y divide-borde">
             @foreach ($tabla['filas'] as $i => $f)
-                @php($fuera = $i < $desde || $i > $hasta)
-                <tr @class(['bg-acento/[.07]' => $i === $tabla['cercana'], 'hidden md:table-row' => $fuera])
-                    @if ($fuera) :class="todas && '!table-row'" @endif>
+                @php([$celular, $pc] = [$dentro($i, $tabla['en_el_celular']), $dentro($i, $tabla['en_pc'])])
+                <tr @class(['bg-acento/[.07]' => $i === $tabla['cercana'],
+                        'hidden md:table-row' => ! $celular && $pc, 'md:hidden' => $celular && ! $pc, 'hidden' => ! $celular && ! $pc])
+                    @if (! $celular || ! $pc) :class="todas && '!table-row'" @endif>
                     <td class="text-left py-2 pl-2">
                         <span class="text-texto">{{ $f['linea'] }}</span>
                         @unless ($f['del_modelo'])
@@ -33,7 +37,7 @@
                         @php($bet365 = LineaDeBet365::traducir($mercado, "{$lado}_{$f['linea']}"))
                         <td class="py-2 align-top">
                             <span class="font-semibold text-texto">{{ Porcentaje::texto($f[$lado]) }}</span>
-                            @if ($nivel)
+                            @if ($nivel && $nivel !== Nivel::Baja)
                                 <span class="block mt-1"><x-nivel :nivel="$nivel" /></span>
                             @endif
                             @if ($bet365)
@@ -46,9 +50,9 @@
             @endforeach
         </tbody>
     </table>
-    @if ($largas)
+    @if ($largaCelular || $largaPc)
         <button type="button" @click="todas = ! todas" :aria-expanded="todas"
-                class="md:hidden mt-1 inline-flex items-center min-h-boton text-sm font-semibold text-acento"
+                @class(['mt-1 inline-flex items-center min-h-boton text-sm font-semibold text-acento', 'md:hidden' => ! $largaPc, 'max-md:hidden' => ! $largaCelular])
                 x-text="todas ? 'Ver menos líneas' : 'Ver todas las líneas ({{ count($tabla['filas']) }})'">Ver todas las líneas ({{ count($tabla['filas']) }})</button>
     @endif
 </div>

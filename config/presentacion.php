@@ -42,8 +42,9 @@ return [
         'tarjetas' => ['total' => [1.5, 7.5], 'equipo' => [0.5, 3.5]],
         'remates' => ['total' => ['alrededor' => 5], 'equipo' => ['alrededor' => 5]],
         'remates_a_puerta' => ['total' => ['alrededor' => 3], 'equipo' => ['alrededor' => 3]],
-        // En el celular, cuántas líneas se ven alrededor de la más pareja antes de "Ver todas las líneas"
+        // Cuántas líneas se ven alrededor de la más pareja antes de "Ver todas las líneas", en el celular y en PC
         'en_el_celular' => 5,
+        'en_pc' => 7,
     ],
 
     // Mercados que la tarjeta de la lista no muestra (siguen en el reporte)
