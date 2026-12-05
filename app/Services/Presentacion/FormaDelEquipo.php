@@ -30,6 +30,10 @@ class FormaDelEquipo
                     'marcador' => "{$favor}-{$contra}",
                     'resultado' => $favor > $contra ? 'G' : ($favor === $contra ? 'E' : 'P'),
                     'competicion' => $f->season->competition->name,
+                    // Para medir al rival (FuerzaDelRival)
+                    'rival_id' => $casa ? $f->away_team_id : $f->home_team_id,
+                    'inicio' => $f->kickoff_at,
+                    'season' => $f->season,
                 ];
             })->all();
     }

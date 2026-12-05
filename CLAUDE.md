@@ -86,7 +86,10 @@ de las cuotas. No copiar colores ni logos de Bet365.
     el celular la misma tabla va en una tarjeta justo arriba de "Confianza por mercado".
   - En `xl` tres columnas (`320px | flexible | 330px`). Izquierda: "En resumen" (también córners y tarjetas
     esperados), Bajas (el formulario del administrador va plegado en "Marcar una baja") y "Cómo llegan" (últimos 5 en
-    cuadros G/E/P, el más reciente a la derecha). Centro: "Confianza por mercado". Derecha: tabla "Goles · Más/Menos
+    cuadros G/E/P, el más reciente a la derecha; debajo de cada uno F / M / D = puesto del rival en el tercio de arriba,
+    del medio o de abajo de su tabla de liga justo antes de ese partido, `FuerzaDelRival` con `TablaDeLiga::enFechas`;
+    en copa, su propia liga; "—" sin tabla o con menos de 5 partidos jugados; al pasar el mouse o tocar: rival,
+    marcador, local o visita y "puesto 3 de 20"). Centro: "Confianza por mercado". Derecha: tabla "Goles · Más/Menos
     de" (1.5, 2.5, 3.5), "Marcador más probable" (los 3 primeros) y "Cuotas de referencia" (recuadro punteado,
     `partidos/_cuotas`). En el celular, una columna: resumen, opciones, bajas y cómo llegan, y los números (con `order`;
     la columna izquierda es `contents` hasta `xl`).

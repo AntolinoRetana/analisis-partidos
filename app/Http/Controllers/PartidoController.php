@@ -14,6 +14,7 @@ use App\Services\Presentacion\CabeceraDelPartido;
 use App\Services\Presentacion\ConfianzaDelPartido;
 use App\Services\Presentacion\CuotasDeReferencia;
 use App\Services\Presentacion\FormaDelEquipo;
+use App\Services\Presentacion\FuerzaDelRival;
 use App\Services\Presentacion\MejoresOpciones;
 use App\Services\Presentacion\ResumenDelPartido;
 use App\Services\Presentacion\SinPronostico;
@@ -116,13 +117,13 @@ class PartidoController extends Controller
         ]);
     }
 
-    public function show(Fixture $partido, FormaDelEquipo $forma, ResumenDelPartido $resumen, TablaDeLiga $tablas, CuotasDeReferencia $cuotas, ParteDelJugador $partes): View
+    public function show(Fixture $partido, FormaDelEquipo $forma, ResumenDelPartido $resumen, TablaDeLiga $tablas, CuotasDeReferencia $cuotas, ParteDelJugador $partes, FuerzaDelRival $rivales): View
     {
         $partido->load(['homeTeam', 'awayTeam', 'season.competition', 'predictions.markets']);
         $competicion = $partido->season->competition;
         $p = PronosticoVigente::de($partido);
         $equipos = ['local' => $partido->homeTeam, 'visita' => $partido->awayTeam];
-        $ultimos = array_map(fn ($e) => $forma->ultimos($e, $partido->kickoff_at), $equipos);
+        $ultimos = $rivales->agregar(array_map(fn ($e) => $forma->ultimos($e, $partido->kickoff_at), $equipos));
         $local = $partido->homeTeam->name;
         $visita = $partido->awayTeam->name;
 

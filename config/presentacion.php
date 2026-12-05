@@ -55,6 +55,14 @@ return [
     'rachas' => ['sobre_minimo' => 0.15, 'partidos_minimo' => 10, 'mostrar' => 8],
 
     // Página /historial (solo presentación: no cambia cómo se cuentan los aciertos)
+    // "Cómo llegan": fuerza de cada rival (F / M / D) por su puesto en la tabla antes del partido
+    'fuerza_del_rival' => [
+        // Con menos partidos jugados por el rival, "—" (primeras jornadas)
+        'partidos_minimo' => 5,
+        // En copa: si el rival no jugó liga en estos días (pretemporada, liga sin datos), "—"
+        'dias_sin_liga' => 90,
+    ],
+
     'historial' => [
         // Color de la diferencia "% real − % esperado": turquesa si es 0 o más, ámbar hasta estos puntos abajo, rojo
         // si está más abajo. Con menos opciones que 'pocas_opciones', "pocos datos" en gris.

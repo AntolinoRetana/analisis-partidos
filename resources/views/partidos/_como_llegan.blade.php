@@ -18,10 +18,25 @@
                 @endif
             </div>
             @if ($forma[$lado])
-                <div class="mt-2 flex items-center gap-1.5">
+                <div class="relative mt-2 flex items-center gap-1.5">
                     @foreach (array_reverse($forma[$lado]) as $x)
-                        <span title="{{ $x['casa'] ? 'vs' : 'en' }} {{ $x['rival'] }} {{ $x['marcador'] }}"
-                              class="w-8 h-8 rounded-md text-sm font-bold flex items-center justify-center {{ $cuadrito($x['resultado']) }}">{{ $x['resultado'] }}<span class="sr-only">: {{ $palabra[$x['resultado']] ?? '' }}</span></span>
+                        @php($fz = $x['fuerza'] ?? ['letra' => null])
+                        @php($detalle = $x['rival'].' · '.$x['marcador'].' · '.($x['casa'] ? 'local' : 'visita').' · '
+                            .($fz['letra'] ? "puesto {$fz['puesto']} de {$fz['de']}" : 'sin tabla'))
+                        {{-- Cuadrito G/E/P y debajo la fuerza del rival; el detalle sale encima de la fila al pasar el mouse o al tocar --}}
+                        <div x-data="{ ver: false }" @click.outside="ver = false"
+                             @pointerenter="if ($event.pointerType === 'mouse') ver = true" @pointerleave="if ($event.pointerType === 'mouse') ver = false">
+                            <button type="button" @click="if ($event.pointerType !== 'mouse') ver = ! ver" :aria-expanded="ver" title="{{ $detalle }}"
+                                    class="flex flex-col items-center gap-0.5 min-h-boton">
+                                <span class="w-8 h-8 rounded-md text-sm font-bold flex items-center justify-center {{ $cuadrito($x['resultado']) }}">{{ $x['resultado'] }}</span>
+                                <span class="text-[11px] font-semibold leading-none text-secundario">{{ $fz['letra'] ?? '—' }}</span>
+                                <span class="sr-only">: {{ $palabra[$x['resultado']] ?? '' }}. {{ $detalle }}</span>
+                            </button>
+                            <div x-show="ver" x-transition style="display: none" role="tooltip"
+                                 class="absolute bottom-full left-0 z-30 mb-1 w-max max-w-full rounded-fila border border-borde bg-menu px-2.5 py-1.5 text-xs text-texto shadow-xl">
+                                {{ $detalle }}
+                            </div>
+                        </div>
                     @endforeach
                     <button type="button" @click="detalle = ! detalle" class="ml-auto min-h-boton px-2 text-xs font-semibold text-acento">
                         <span x-show="! detalle">Ver partidos</span><span x-show="detalle" style="display: none">Esconder</span>
@@ -33,7 +48,7 @@
                             <span class="w-6 h-6 shrink-0 rounded text-xs font-bold flex items-center justify-center {{ $cuadrito($x['resultado']) }}">{{ $x['resultado'] }}</span>
                             <div class="min-w-0 flex-1">
                                 <div class="truncate text-texto">{{ $x['casa'] ? 'vs' : 'en' }} {{ $x['rival'] }}</div>
-                                <div class="text-xs text-secundario truncate">{{ $x['fecha']->format('d/m') }} · {{ $x['casa'] ? 'casa' : 'fuera' }} · {{ $x['competicion'] }}</div>
+                                <div class="text-xs text-secundario truncate">{{ $x['fecha']->format('d/m') }} · {{ $x['casa'] ? 'casa' : 'fuera' }} · {{ $x['competicion'] }}@if ($x['fuerza']['letra'] ?? null) · rival {{ $x['fuerza']['puesto'] }}.º de {{ $x['fuerza']['de'] }}@endif</div>
                             </div>
                             <span class="font-semibold tabular-nums text-texto">{{ $x['marcador'] }}</span>
                         </div>
@@ -45,4 +60,5 @@
         </div>
     @endforeach
     <p class="mt-3 text-xs text-apagado">G ganó · E empató · P perdió. El más reciente, a la derecha.</p>
+    <p class="mt-1 text-xs text-apagado">F fuerte · M medio · D débil (puesto del rival en la tabla antes de ese partido)</p>
 </x-tarjeta>
