@@ -30,10 +30,13 @@
                             @endforeach
                         </tr>
                     </thead>
-                    <tbody>
-                        @foreach ($forma[$lado] as $x)
-                            @php($fz = $x['fuerza'] ?? ['letra' => null])
-                            <tr class="border-t border-borde align-middle">
+                    {{-- Un tbody por partido: al tocar la fila (o Enter / espacio) se abre debajo el detalle; otra vez lo cierra --}}
+                    @foreach ($forma[$lado] as $x)
+                        @php($fz = $x['fuerza'] ?? ['letra' => null])
+                        <tbody x-data="{ abierto: false }">
+                            <tr class="border-t border-borde align-middle cursor-pointer hover:bg-fila/50" role="button" tabindex="0"
+                                :aria-expanded="abierto" @click="abierto = ! abierto"
+                                @keydown.enter.prevent="abierto = ! abierto" @keydown.space.prevent="abierto = ! abierto">
                                 <td class="py-1.5 pr-1 text-left">
                                     <div class="flex items-center gap-1 min-w-0 text-xs text-texto">
                                         <span class="w-4 h-4 shrink-0 rounded text-[10px] font-bold flex items-center justify-center {{ $cuadrito($x['resultado']) }}">{{ $x['resultado'] }}<span class="sr-only">: {{ $palabra[$x['resultado']] ?? '' }}</span></span>
@@ -62,8 +65,24 @@
                                     </td>
                                 @endforeach
                             </tr>
-                        @endforeach
-                    </tbody>
+                            <tr x-show="abierto" style="display: none">
+                                <td colspan="5" class="pb-2 text-[11px] leading-snug text-secundario">
+                                    <p class="text-texto">
+                                        {{ $x['rival'] }}{{ $fz['letra'] ? " · puesto {$fz['puesto']} de {$fz['de']}" : '' }} ·
+                                        {{ $x['casa'] ? 'local' : 'visita' }} · {{ $x['competicion'] }}
+                                    </p>
+                                    {{-- Del equipo: a favor – en contra --}}
+                                    <p class="flex flex-wrap gap-x-1.5 tabular-nums">
+                                        @forelse ($x['numeros'] ?? [] as $n)
+                                            <span class="whitespace-nowrap">{{ $n['nombre'] }} <b class="text-texto">{{ $n['favor'] }}–{{ $n['contra'] }}</b>{{ $loop->last ? '' : ' ·' }}</span>
+                                        @empty
+                                            <span>—</span>
+                                        @endforelse
+                                    </p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    @endforeach
                 </table>
             @else
                 <p class="mt-1 text-sm text-secundario">Sin partidos guardados.</p>
@@ -84,7 +103,8 @@
     @endif
 
     <p class="mt-3 text-xs text-apagado">
-        El más reciente, arriba. Grande = lo que pasó (total del partido, los dos equipos). Chico = lo que esperaba el
+        El más reciente, arriba. Toca un partido para ver el rival, su puesto y los números del equipo (a favor – en
+        contra). Grande = lo que pasó (total del partido, los dos equipos). Chico = lo que esperaba el
         modelo antes de ese partido (calculado solo con datos de antes). En turquesa, cuando pasó más de lo esperado.
         F fuerte · M medio · D débil (puesto del rival en la tabla antes de ese partido). MT = medio tiempo. Copas o sin
         datos: "—".

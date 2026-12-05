@@ -92,7 +92,9 @@ de las cuotas. No copiar colores ni logos de Bet365.
     propia liga; "—" sin tabla o con menos de 5 partidos jugados), casa o visita y MT (medio tiempo). Córners, Tarj.,
     Rem. y Al arco con el total del partido: grande lo que pasó (`fixture_stats`) y chico lo que esperaba el modelo
     (`EsperadosPasados`); turquesa si pasó más, si no normal; "—" sin datos. Abajo, "Hoy se espera" (del pronóstico
-    vigente). Lo esperado de un partido pasado: su pronóstico guardado antes del inicio (`PronosticoVigente`); si no
+    vigente). Al tocar una fila (o clic, Enter o espacio; Alpine, sin depender del mouse) se abre debajo el detalle:
+    rival, "puesto 6 de 20", local o visita, competición y los números del equipo a favor – en contra ("Córners 7–3 ·
+    Tarjetas 1–2 · …", "—" sin datos); tocar otra vez lo cierra. Lo esperado de un partido pasado: su pronóstico guardado antes del inicio (`PronosticoVigente`); si no
     tiene, el modelo vigente con corte al inicio del día del partido (solo datos de antes, como los exámenes), guardado
     en `esperados_pasados` (aparte de `predictions`; no lo leen el historial, el fantasma, `dinero_real` ni la lista:
     `EsperadosPasadosTest`). `esperados:pasados` lo llena (607 partidos de esta temporada en ~4 min la primera vez;

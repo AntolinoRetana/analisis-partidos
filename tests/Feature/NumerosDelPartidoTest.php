@@ -86,6 +86,10 @@ it('reporte: "Cómo llegan" con el total que pasó (grande) y lo esperado antes 
         '1-2 Getafe', 'visita', '— — — —', '2-1 Betis', 'casa · MT 1-0', '10 esperado 9.4 3 esperado 4.2 23 esperado 24.1 8 esperado 9.7',
         'Hoy se espera 9.4 córn. · 4.2 tarj. · 26.4 rem. · 9.9 arco',
         'Chico = lo que esperaba el modelo antes de ese partido (calculado solo con datos de antes).']))
+        // Detalle de cada fila (se abre al tocarla): rival, local o visita, competición y a favor – en contra
+        ->and(($this->texto)($html))->toMatch(($this->enOrden)(['1-2 Getafe', 'Getafe · visita · La Liga —',
+            '2-1 Betis', 'Betis · local · La Liga Córners 7–3 · Tarjetas 1–2 · Remates 15–8 · Al arco 6–2', 'Hoy se espera']))
+        ->and($html)->toContain('x-data="{ abierto: false }"')->toContain('@click="abierto = ! abierto"')
         // Turquesa solo cuando pasó más de lo esperado
         ->and($html)->toMatch('/text-acento">10<\/span>/')
         ->toMatch('/text-texto">3<\/span>/');
