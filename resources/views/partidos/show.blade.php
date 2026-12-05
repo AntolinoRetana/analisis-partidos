@@ -85,11 +85,12 @@
         </section>
 
         @if (! $p)
-            <x-tarjeta titulo="Sin pronóstico">
+            <x-tarjeta :titulo="$porJugar ? 'Pronóstico en camino' : 'Sin pronóstico'">
                 <p class="text-sm text-secundario">
                     @if ($porJugar)
-                        Se calcula cada mañana para los partidos de los próximos 3 días. Si ya debería estar,
-                        a alguno de los dos equipos le faltan partidos de liga y el modelo no puede calcularlo.
+                        Se calcula cada mañana para los partidos de los próximos 7 días, con la versión vigente del
+                        modelo ({{ config('modelo.version') }}). Si ya debería estar, a alguno de los dos equipos le
+                        faltan partidos de liga y el modelo no puede calcularlo.
                     @else
                         No se guardó un pronóstico antes de que empezara.
                     @endif

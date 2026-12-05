@@ -10,7 +10,7 @@ use Illuminate\Console\Command;
 
 class GenerarPronosticos extends Command
 {
-    protected $signature = 'pronosticos:generar {--dias=3 : Partidos de los próximos días} {--partido=* : Solo estos ids de partido}';
+    protected $signature = 'pronosticos:generar {--dias=7 : Partidos de los próximos días (como la lista)} {--partido=* : Solo estos ids de partido}';
 
     protected $description = 'Calcula y guarda los pronósticos de los próximos partidos (no gasta consultas)';
 

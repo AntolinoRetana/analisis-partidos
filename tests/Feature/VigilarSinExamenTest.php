@@ -9,8 +9,10 @@ use App\Models\Team;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 
-// Un partido de liga ya jugado (con árbitro de historial, xG y goleador) y uno de copa (modelo cruzado)
+// Un partido de liga ya jugado (con árbitro de historial, xG y goleador) y uno de copa (modelo cruzado), con los
+// pronósticos guardados antes del inicio (el historial solo cuenta esos)
 beforeEach(function () {
+    $this->travelTo('2026-11-28 10:00');
     $liga = Competition::create(['name' => 'Premier League', 'country' => 'England', 'type' => 'liga', 'csv_code' => 'E0', 'active' => true]);
     $copa = Competition::create(['name' => 'FA Cup', 'country' => 'England', 'type' => 'copa', 'active' => true]);
     [$a, $b] = [Team::create(['name' => 'A']), Team::create(['name' => 'B'])];
@@ -44,6 +46,7 @@ beforeEach(function () {
         ['ambos_marcan', 'si', 0.5, 'baja', 'acierto', 0.5],
     ]);
     $pronostico($copa, 'cruzado', [], [['1x2', 'local', 0.6, 'media', 'acierto', 0.45], ['1x2', 'visita', 0.2, 'baja', 'fallo', 0.3]]);
+    $this->travelBack();
 });
 
 it('da la probabilidad de cada opción de tarjetas', function () {
@@ -57,8 +60,8 @@ it('da la probabilidad de cada opción de tarjetas', function () {
 it('desde la 2.6.1 mide qué habría pasado con el árbitro, que ya no entra en las tarjetas', function () {
     // Mismo partido, pero guardado sin el árbitro: medias 2.0 y 1.8 (con él serían × 1.1 = 2.2 y 1.98)
     $p = Prediction::where('model', 'liga')->first();
-    $p->update(['details' => ['conteos' => ['tarjetas' => ['local' => 2.0, 'visita' => 1.8, 'arbitro' => 'M Oliver', 'factor_arbitro' => 1.1,
-        'partidos_arbitro' => 40, 'arbitro_aplicado' => false]]]]);
+    Prediction::withoutTimestamps(fn () => $p->update(['details' => ['conteos' => ['tarjetas' => ['local' => 2.0, 'visita' => 1.8,
+        'arbitro' => 'M Oliver', 'factor_arbitro' => 1.1, 'partidos_arbitro' => 40, 'arbitro_aplicado' => false]]]]));
     $sin = (new MercadosDeConteo(2.0, 1.8, null))->todos(config('modelo.lineas.tarjetas'));
     $con = (new MercadosDeConteo(2.2, 1.98, null))->todos(config('modelo.lineas.tarjetas'));
     $p->markets()->where('market', 'tarjetas_local')->update(['probability' => $sin['local_mas']['0.5']]);

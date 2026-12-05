@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Futbol\Patrones\DetectorDePatrones;
 use App\Futbol\Patrones\HistorialDePatrones;
 use App\Models\Fixture;
+use App\Services\Historial\PronosticoVigente;
 use App\Services\Presentacion\TextoDeRachas;
 use Illuminate\Console\Command;
 
@@ -45,7 +46,7 @@ class VerPatrones extends Command
             $this->line('  (ninguna)');
         }
 
-        $pronostico = $partido->predictions->sortByDesc('updated_at')->first();
+        $pronostico = PronosticoVigente::de($partido);
 
         if (! $pronostico) {
             $this->warn('Sin pronóstico guardado: no se muestran las señales.');

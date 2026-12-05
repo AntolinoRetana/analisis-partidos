@@ -136,11 +136,37 @@ it('la cuota no cambia el pronóstico', function () {
     expect(Prediction::sole()->markets()->orderBy('id')->pluck('probability')->all())->toBe($antes);
 });
 
+it('por jugar muestra solo la versión vigente; empezado, la más alta guardada antes del inicio', function () {
+    $vigente = $this->partido->predictions()->with('markets')->sole();
+    // Copia del pronóstico con otra versión, otra hora de guardado y otros goles esperados del local
+    $copia = function (string $version, string $guardado, float $local) use ($vigente) {
+        $p = $vigente->replicate()->fill(['model_version' => $version, 'expected_home' => $local]);
+        $p->forceFill(['created_at' => $guardado, 'updated_at' => $guardado])->save();
+
+        foreach ($vigente->markets as $m) {
+            $p->markets()->create($m->only(['market', 'selection', 'probability', 'confidence', 'usual']));
+        }
+    };
+    $goles = fn (float $x) => sprintf('Goles esperados: Arsenal %.1f', $x);
+
+    // Una versión vieja guardada después: no se muestra
+    $copia('2.0', '2026-12-01 12:30', 4.4);
+    $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")->assertOk()
+        ->assertSee($goles($vigente->expected_home))->assertDontSee($goles(4.4));
+
+    // Ya jugado: una versión más alta guardada después del inicio tampoco cuenta
+    $copia('9.9', '2026-12-02 21:00', 3.3);
+    $this->travelTo('2026-12-03 12:00');
+    $this->partido->update(['status' => 'FT', 'home_goals' => 1, 'away_goals' => 0]);
+    $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")->assertOk()
+        ->assertSee($goles($vigente->expected_home))->assertDontSee($goles(4.4))->assertDontSee($goles(3.3));
+});
+
 it('explica por qué no hay pronóstico', function () {
     Prediction::query()->delete();
 
     $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")
-        ->assertOk()->assertSee('Sin pronóstico')->assertSee('Cuotas de referencia')->assertSee('1.73');
+        ->assertOk()->assertSee('Pronóstico en camino')->assertSee('Cuotas de referencia')->assertSee('1.73');
 });
 
 it('el administrador elige el árbitro de la lista y se recalcula', function () {

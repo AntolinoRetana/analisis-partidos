@@ -6,10 +6,11 @@ use App\Futbol\Confianza\Nivel;
 use App\Models\Fixture;
 use App\Models\Prediction;
 use App\Models\PredictionMarket;
+use App\Services\Historial\PronosticoVigente;
 use App\Services\Presentacion\NombreDeOpcion;
 use App\Services\Presentacion\TiposDeMercado;
 
-// Lo que se puede anotar de un partido: su último pronóstico guardado (el que muestra el reporte), solo antes del
+// Lo que se puede anotar de un partido: su pronóstico de la versión vigente (el que muestra el reporte), solo antes del
 // inicio, y sus opciones con nivel agrupadas por tipo de mercado
 final class OpcionesParaAnotar
 {
@@ -24,7 +25,8 @@ final class OpcionesParaAnotar
             return null;
         }
 
-        return $partido->predictions()->orderByDesc('updated_at')->orderByDesc('id')->first();
+        // El que muestra el reporte: solo el de la versión vigente del modelo
+        return PronosticoVigente::de($partido, $partido->predictions()->get());
     }
 
     // Una opción del pronóstico ('mercado|opción'), o null si ya no está

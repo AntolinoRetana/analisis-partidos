@@ -10,14 +10,15 @@ use Illuminate\Support\Facades\DB;
 // Lee de la base las opciones corregidas para las tablas del historial. No lee las cuotas.
 final class LectorDelHistorial
 {
-    // Filas para TablasDelHistorial. $version null: el total, con solo la última versión de cada partido.
+    // Filas para TablasDelHistorial. $version null: el total, con un solo pronóstico por partido (PronosticoVigente).
     public function filas(?string $version = null, ?int $competicion = null, ?string $tipo = null): array
     {
-        $filas = $this->corregidas($this->base($competicion)->when($version, fn ($q) => $q->where('p.model_version', $version)))
-            ->filter(fn ($f) => $tipo === null || TiposDeMercado::de($f['mercado']) === $tipo)
-            ->values()->all();
+        $vigentes = $version === null ? $this->vigentes() : null;
 
-        return $version === null ? self::ultimaDeCadaPartido($filas) : $filas;
+        return $this->corregidas($this->base($competicion)->when($version, fn ($q) => $q->where('p.model_version', $version)))
+            ->filter(fn ($f) => $tipo === null || TiposDeMercado::de($f['mercado']) === $tipo)
+            ->filter(fn ($f) => $vigentes === null || isset($vigentes[$f['prediccion']]))
+            ->values()->all();
     }
 
     // Las opciones corregidas de estos pronósticos (por ejemplo, los en vivo de PronosticosEnVivo), mismo formato
@@ -81,19 +82,17 @@ final class LectorDelHistorial
             ->when($competicion, fn ($q) => $q->where('c.id', $competicion));
     }
 
-    // Para no contar un partido dos veces: solo el pronóstico más nuevo de cada partido
-    private static function ultimaDeCadaPartido(array $filas): array
+    // Para no contar un partido dos veces: de cada partido empezado, el pronóstico que elige PronosticoVigente (el
+    // último guardado antes del inicio, de la versión más alta). [id del pronóstico => posición]
+    private function vigentes(): array
     {
-        $ultima = [];
-
-        foreach ($filas as $f) {
-            $actual = $ultima[$f['partido']] ?? null;
-
-            if ($actual === null || [$f['creado'], $f['prediccion']] > $actual) {
-                $ultima[$f['partido']] = [$f['creado'], $f['prediccion']];
-            }
-        }
-
-        return array_values(array_filter($filas, fn ($f) => $ultima[$f['partido']][1] === $f['prediccion']));
+        return DB::table('predictions as p')
+            ->join('fixtures as f', 'f.id', '=', 'p.fixture_id')
+            ->where('f.kickoff_at', '<=', now())
+            ->whereColumn('p.updated_at', '<', 'f.kickoff_at')
+            ->get(['p.id', 'p.fixture_id', 'p.model_version', 'p.updated_at'])
+            ->groupBy('fixture_id')
+            ->map(fn (Collection $deUnPartido) => PronosticoVigente::elegir($deUnPartido)->id)
+            ->flip()->all();
     }
 }

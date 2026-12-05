@@ -21,7 +21,7 @@ beforeEach(function () {
     $this->partido = function (string $local, string $visita, string $hora, array $opciones) use ($temporada, $equipo) {
         $f = Fixture::create(['season_id' => $temporada->id, 'home_team_id' => $equipo($local)->id,
             'away_team_id' => $equipo($visita)->id, 'kickoff_at' => $hora, 'status' => 'NS']);
-        $p = Prediction::create(['fixture_id' => $f->id, 'model_version' => '2.3', 'fingerprint' => 'x', 'model' => 'liga',
+        $p = Prediction::create(['fixture_id' => $f->id, 'model_version' => config('modelo.version'), 'fingerprint' => 'x', 'model' => 'liga',
             'data_until' => now(), 'expected_home' => 1.5, 'expected_away' => 1.0, 'missing' => ['lesionados'], 'details' => []]);
 
         foreach ($opciones as [$mercado, $opcion, $prob, $nivel, $normal]) {

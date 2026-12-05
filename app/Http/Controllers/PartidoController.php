@@ -9,6 +9,7 @@ use App\Jobs\CalcularPronostico;
 use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Prediction;
+use App\Services\Historial\PronosticoVigente;
 use App\Services\Presentacion\CabeceraDelPartido;
 use App\Services\Presentacion\ConfianzaDelPartido;
 use App\Services\Presentacion\CuotasDeReferencia;
@@ -49,7 +50,7 @@ class PartidoController extends Controller
 
         $competiciones = $partidos->pluck('season.competition')->unique('id')->sortBy('name')->values();
         $partidos = $partidos->when($competicion, fn ($c) => $c->filter(fn (Fixture $f) => $f->season->competition_id === $competicion));
-        $pronosticos = $partidos->mapWithKeys(fn (Fixture $f) => [$f->id => $this->ultimoPronostico($f->predictions)]);
+        $pronosticos = $partidos->mapWithKeys(fn (Fixture $f) => [$f->id => PronosticoVigente::de($f)]);
         // Con "Todos", sin los tipos ocultos por defecto (remates): se ven con su propio filtro
         $ocultos = array_flip($tipo ? [] : config('presentacion.ocultos_por_defecto'));
         // Primero lo que se apuesta tal cual en Bet365 y después "Otros datos" (lo de un solo equipo). La tarjeta no
@@ -114,7 +115,7 @@ class PartidoController extends Controller
     {
         $partido->load(['homeTeam', 'awayTeam', 'season.competition', 'predictions.markets']);
         $competicion = $partido->season->competition;
-        $p = $this->ultimoPronostico($partido->predictions);
+        $p = PronosticoVigente::de($partido);
         $equipos = ['local' => $partido->homeTeam, 'visita' => $partido->awayTeam];
         $ultimos = array_map(fn ($e) => $forma->ultimos($e, $partido->kickoff_at), $equipos);
         $local = $partido->homeTeam->name;
@@ -177,11 +178,5 @@ class PartidoController extends Controller
     {
         return Fixture::whereHas('season', fn ($q) => $q->where('competition_id', $competicion->id))
             ->whereNotNull('referee')->distinct()->orderBy('referee')->pluck('referee')->all();
-    }
-
-    // El pronóstico más reciente (puede haber uno por versión del modelo)
-    private function ultimoPronostico(Collection $pronosticos): ?Prediction
-    {
-        return $pronosticos->sortByDesc(fn (Prediction $p) => [$p->updated_at, $p->id])->first();
     }
 }

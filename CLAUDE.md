@@ -258,12 +258,17 @@ de las cuotas. No copiar colores ni logos de Bet365.
   pronóstico de copa.
 
 ### Pronósticos guardados
-- `pronosticos:generar` (cada día, con `ponerse-al-dia`) guarda los partidos por jugar de los próximos 3 días: ligas activas con
-  el modelo de liga y copas con el modelo cruzado. Tablas `predictions` (uno por partido y versión) y
+- `pronosticos:generar` (cada día, con `ponerse-al-dia`) guarda los partidos por jugar de los próximos 7 días (como la
+  lista; antes 3): ligas activas con el modelo de liga y copas con el modelo cruzado. Medido el 2026-12-04 en una copia
+  de la base: 64 partidos (3 sin datos suficientes) en ~45 s; ~106 s si hay que recalcular los factores del cruzado. Tablas `predictions` (uno por partido y versión) y
   `prediction_markets` (una fila por mercado y opción).
 - Se recalcula hasta el inicio del partido; desde ahí queda fijo y es el que se compara con el resultado.
 - Cada pronóstico guarda la versión del modelo (`modelo.version`: subirla al cambiar el código del modelo) y una huella
   de los parámetros de `config/modelo.php`. Una versión nueva guarda otro pronóstico sin borrar el anterior.
+- **Cuál se muestra y se mide** (`Services/Historial/PronosticoVigente`, 2026-12-04): partido por jugar (lista, reporte,
+  anotar y fold), solo el de la versión vigente (`modelo.version`); si no hay, "Pronóstico en camino" y nada de una
+  versión vieja. Partido empezado (reporte, total de `/historial`, fantasma y avance hacia `dinero_real` con
+  `PronosticosEnVivo`), el último guardado antes del inicio, de la versión más alta. Las versiones viejas no se borran.
 
 ### Control de calibración (paso 12)
 - `modelo:control-calibracion` (~2 min, sin consultas, no cambia nada): junta las probabilidades del lado más probable
@@ -289,7 +294,7 @@ de las cuotas. No copiar colores ni logos de Bet365.
 - Tipos de mercado (`Services/Presentacion/TiposDeMercado`): Ganador, Doble oportunidad, Goles totales, Ambos marcan,
   Goles por equipo, Remates, Córners, Tarjetas, Goleador. Esos nombres (`TIPOS`) siguen en los comandos, `/historial` y
   la regla `dinero_real`; en la web, los filtros y grupos usan `EN_PANTALLA` (nombres como Bet365, ver "Guía de estilo").
-- `/partidos/{id}`: reporte con el último pronóstico **guardado** (no recalcula). Diseño propio mobile-first;
+- `/partidos/{id}`: reporte con el pronóstico **guardado** que elige `PronosticoVigente` (no recalcula). Diseño propio mobile-first;
   **pendiente ajustarlo cuando el usuario mande las capturas de Previa90**.
 - Las cuotas solo las lee `Services/Presentacion/CuotasDeReferencia`, para el recuadro "Cuotas de referencia" del
   reporte (al final de la columna derecha), que solo muestra la cuota. Una prueba impide que el modelo la use.
@@ -506,8 +511,8 @@ Decisiones:
   las dos descargas. Si hay duda, "sin datos". Se marcan una sola vez.
   `/historial` (todos los usuarios): dijo contra pasó por nivel, tipo de mercado, liga y versión; bandas de "sobre lo
   normal"; Brier del modelo contra "lo normal" (columna `usual`) por tipo y en total, que dice claro "El modelo NO le
-  gana a lo normal" cuando no lo supera; últimas corregidas. Cada versión por separado; en el total, solo la última
-  versión de cada partido. Margen de error = 2 errores estándar agrupando por partido. Sin cuotas.
+  gana a lo normal" cuando no lo supera; últimas corregidas. Cada versión por separado; en el total, un pronóstico por
+  partido (`PronosticoVigente`: el último antes del inicio, de la versión más alta). Margen de error = 2 errores estándar agrupando por partido. Sin cuotas.
 - Rachas en el reporte (paso 4): el filtro se aplica a todas las rachas de la muestra, antes de recortar a 8 (las
   guardadas en `details.rachas` aún no están filtradas). Solo las de 10 partidos o más (las de 5 son casi pura suerte;
   `presentacion.rachas.partidos_minimo`) que superan en 15 puntos o más a la probabilidad del modelo para esa opción,
