@@ -182,6 +182,6 @@ it('todos los usuarios ven el historial', function () {
         ->assertSee('Historial de aciertos')
         ->assertSee('1 aciertos')
         ->assertSee('El modelo NO le gana a lo normal')
-        ->assertSee('Más de 1.5 goles')
+        ->assertSee('Goles · Más/Menos de: Más de 1.5')
         ->assertDontSee('Bet365');
 });

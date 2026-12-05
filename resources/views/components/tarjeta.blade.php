@@ -1,8 +1,8 @@
 @props(['titulo' => null])
 
-<section {{ $attributes->class('bg-white rounded-xl shadow-sm p-4') }}>
+<section {{ $attributes->class('bg-tarjeta border border-borde rounded-tarjeta p-4') }}>
     @if ($titulo)
-        <h3 class="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-3">{{ $titulo }}</h3>
+        <h3 class="font-titulo text-sm font-semibold uppercase tracking-wide text-secundario mb-3">{{ $titulo }}</h3>
     @endif
     {{ $slot }}
 </section>

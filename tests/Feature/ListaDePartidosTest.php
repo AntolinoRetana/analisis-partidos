@@ -56,12 +56,12 @@ it('muestra por partido la mejor opción de cada tipo, ordenando por nivel y des
     $this->actingAs($this->usuario)->get('/dashboard')
         ->assertOk()
         // Barcelona va primero: su mejor opción (Alta, +33) supera a la de Getafe (Alta, +4), aunque juegue más tarde
-        ->assertSeeInOrder(['Barcelona – Celta', 'Ganador', 'Gana Barcelona', '+33 sobre lo normal', 'Doble oportunidad',
-            'Barcelona gana o empata', '+20 sobre lo normal', 'Goles totales', 'Más de 1.5 goles', 'Goles por equipo',
-            'Celta: marca', 'Getafe – Alaves', 'Menos de 3.5 goles', '+4 sobre lo normal'])
+        ->assertSeeInOrder(['Barcelona – Celta', 'Resultado final', 'Barcelona', '+33 sobre lo normal', 'Doble oportunidad',
+            'Barcelona o Empate', 'Pierdes solo si gana Celta', '+20 sobre lo normal', 'Goles · Más/Menos de', 'Más de 1.5',
+            'Celta · Anotará', 'Getafe – Alaves', 'Menos de 3.5', '+4 sobre lo normal'])
         // Casi segura oculta por defecto; nivel mínimo Media-alta por defecto (córners es Media)
-        ->assertDontSee('Celta: menos de 2.5 goles')
-        ->assertDontSee('córners')
+        ->assertDontSee('Celta · Goles Más/Menos de')
+        ->assertDontSee('En Bet365')
         ->assertDontSee('2-0')
         ->assertSee('Sin datos de bajas');
 });
@@ -70,13 +70,14 @@ it('filtra por tipo de mercado, por nivel y muestra las casi seguras si se pide'
     $this->actingAs($this->usuario)->get('/dashboard?tipo=por_equipo&casi=0')
         ->assertOk()
         // Con las casi seguras a la vista, la mejor de "goles por equipo" es la de mayor nivel (Alta), aunque esté casi en lo normal
-        ->assertSee('Celta: menos de 2.5 goles')
+        ->assertSeeInOrder(['Celta · Goles Más/Menos de', 'Menos de 2.5'])
         ->assertSee('(casi segura)')
-        ->assertDontSee('Gana Barcelona');
+        ->assertDontSee('+33 sobre lo normal');
 
+    // Córners totales: con la línea como la escribe Bet365
     $this->actingAs($this->usuario)->get('/dashboard?nivel=media&tipo=corners')
-        ->assertSee('Más de 8.5 córners')
-        ->assertDontSee('Más de 1.5 goles');
+        ->assertSeeInOrder(['Tiros de esquina', 'Más de 8.5 (9 o más)', 'En Bet365: Más de 8'])
+        ->assertDontSee('Más de 1.5');
 
     $this->actingAs($this->usuario)->get('/dashboard?tipo=ambos')
         ->assertSee('Ninguna opción con estos filtros');
@@ -85,34 +86,34 @@ it('filtra por tipo de mercado, por nivel y muestra las casi seguras si se pide'
 it('la vista de opciones junta todos los partidos en un solo orden', function () {
     $this->actingAs($this->usuario)->get('/dashboard?vista=opciones')
         ->assertOk()
-        ->assertSeeInOrder(['Gana Barcelona', 'Barcelona gana o empata', 'Más de 1.5 goles', 'Menos de 3.5 goles', 'Celta: marca']);
+        ->assertSeeInOrder(['+33 sobre lo normal', 'Barcelona o Empate', 'Más de 1.5', 'Menos de 3.5', 'Celta · Anotará']);
 
     // Un partido ya empezado no entra en la vista de opciones
     $this->travelTo('2026-12-02 19:00');
     $this->actingAs($this->usuario)->get('/dashboard?vista=opciones')
-        ->assertDontSee('Menos de 3.5 goles')
-        ->assertSee('Gana Barcelona');
+        ->assertDontSee('Menos de 3.5')
+        ->assertSee('+33 sobre lo normal');
 });
 
 it('dice arriba de cada tarjeta quién es el favorito, la barra 1 / X / 2 y los goles esperados', function () {
     $this->actingAs($this->usuario)->get('/dashboard')
         ->assertOk()
-        ->assertSeeInOrder(['Barcelona – Celta', 'Favorito: Barcelona (78 %)', '1 · ', '78 %', 'X · ', '14 %', '2 · ', '8 %',
-            'Goles esperados:', '1.5 – 1.0', 'goles en lo normal', 'Gana Barcelona'])
+        ->assertSeeInOrder(['Barcelona – Celta', 'Favorito: Barcelona (78 %)', '78 %', '14 %', '8 %',
+            'Goles esperados:', '1.5 – 1.0', 'goles en lo normal', '+33 sobre lo normal'])
         // Nadie pasa del 45 %
         ->assertSeeInOrder(['Getafe – Alaves', 'Partido parejo']);
 
     // La barra se ve aunque el filtro deje fuera al Ganador
     $this->actingAs($this->usuario)->get('/dashboard?tipo=por_equipo')
         ->assertSee('Favorito: Barcelona (78 %)')
-        ->assertSee('X · ', false)
-        ->assertDontSee('Gana Barcelona');
+        ->assertSeeInOrder(['78 %', '14 %', '8 %'])
+        ->assertDontSee('+33 sobre lo normal');
 });
 
 it('oculta los remates con "Todos" y los muestra con su filtro', function () {
-    $this->actingAs($this->usuario)->get('/dashboard')->assertDontSee('Más de 20.5 remates');
-    $this->actingAs($this->usuario)->get('/dashboard?vista=opciones')->assertDontSee('Más de 20.5 remates');
-    $this->actingAs($this->usuario)->get('/dashboard?tipo=remates')->assertSee('Más de 20.5 remates');
+    $this->actingAs($this->usuario)->get('/dashboard')->assertDontSee('Más de 20.5');
+    $this->actingAs($this->usuario)->get('/dashboard?vista=opciones')->assertDontSee('Más de 20.5');
+    $this->actingAs($this->usuario)->get('/dashboard?tipo=remates')->assertSeeInOrder(['Remates', 'Más de 20.5']);
 });
 
 it('escribe los goles esperados con una frase corta', function () {
@@ -124,8 +125,8 @@ it('escribe los goles esperados con una frase corta', function () {
         ->toBe(['equipo' => 'B', 'probabilidad' => 0.50]);
 });
 
-it('escribe la doble oportunidad en palabras', function () {
-    expect(NombreDeOpcion::texto('doble_oportunidad', '1x', 'Barcelona', 'Celta'))->toBe('Barcelona gana o empata')
-        ->and(NombreDeOpcion::texto('doble_oportunidad', 'x2', 'Barcelona', 'Celta'))->toBe('Celta gana o empata')
-        ->and(NombreDeOpcion::texto('doble_oportunidad', '12', 'Barcelona', 'Celta'))->toBe('Gana cualquiera (no hay empate)');
+it('escribe la doble oportunidad como Bet365, sin "Gana cualquiera"', function () {
+    expect(NombreDeOpcion::texto('doble_oportunidad', '1x', 'Barcelona', 'Celta'))->toBe('Doble oportunidad: Barcelona o Empate')
+        ->and(NombreDeOpcion::texto('doble_oportunidad', 'x2', 'Barcelona', 'Celta'))->toBe('Doble oportunidad: Empate o Celta')
+        ->and(NombreDeOpcion::texto('doble_oportunidad', '12', 'Barcelona', 'Celta'))->toBe('Doble oportunidad: Barcelona o Celta');
 });

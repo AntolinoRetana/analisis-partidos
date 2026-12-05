@@ -49,8 +49,11 @@ class ConfianzaDelPartido
     {
         $sobre = MejoresOpciones::sobreLoNormal($m);
 
-        return [
+        // Nombre como en Bet365: mercado, opción, cuándo se pierde y la línea en Bet365 (solo en pantalla)
+        return NombreDeOpcion::partes($m->market, $m->selection, $this->local, $this->visita) + [
             'texto' => NombreDeOpcion::texto($m->market, $m->selection, $this->local, $this->visita),
+            // acierto, fallo, anulada, sin_datos o null (sin jugar)
+            'resultado' => $m->outcome,
             'probabilidad' => $m->probability,
             'nivel' => Nivel::from($m->confidence),
             'sobre' => $sobre === null ? null : (int) round($sobre * 100),

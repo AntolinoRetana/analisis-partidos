@@ -1,3 +1,38 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Estilo oscuro (guía en CLAUDE.md): todo formulario sale oscuro aunque la vista no le ponga clases */
+@layer base {
+    html {
+        color-scheme: dark;
+    }
+
+    h1, h2 {
+        @apply font-titulo;
+    }
+
+    [type='text'], [type='email'], [type='password'], [type='number'], [type='date'], [type='search'], select, textarea {
+        @apply bg-fila border-borde text-texto rounded-fila min-h-boton;
+    }
+
+    [type='text']:focus, [type='email']:focus, [type='password']:focus, [type='number']:focus, [type='date']:focus, select:focus, textarea:focus {
+        @apply border-acento ring-acento;
+    }
+
+    [type='checkbox'], [type='radio'] {
+        @apply bg-fila border-secundario text-acento focus:ring-acento focus:ring-offset-fondo;
+    }
+
+    optgroup {
+        @apply bg-tarjeta text-secundario;
+    }
+
+    option {
+        @apply bg-tarjeta text-texto;
+    }
+
+    a {
+        @apply underline-offset-2;
+    }
+}

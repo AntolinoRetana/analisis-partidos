@@ -1,131 +1,72 @@
-{{-- Selecciones del fold en armado (vive en la sesión) --}}
-@php($enFold = app(\App\Apuestas\FoldEnArmado::class)->cuantas())
+{{-- Menú: abajo fijo en el celular, arriba en una barra horizontal en la PC. El fold en armado vive en la sesión. --}}
+@php
+    $enFold = app(\App\Apuestas\FoldEnArmado::class)->cuantas();
+    $secciones = [
+        ['nombre' => 'Partidos', 'ruta' => 'dashboard', 'activa' => request()->routeIs('dashboard', 'partidos.*', 'apuestas.anotar'), 'icono' => 'partidos'],
+        ['nombre' => 'Historial', 'ruta' => 'historial', 'activa' => request()->routeIs('historial'), 'icono' => 'historial'],
+        ['nombre' => 'Apuestas', 'ruta' => 'apuestas.index', 'activa' => request()->routeIs('apuestas.*') && ! request()->routeIs('apuestas.fold*', 'apuestas.anotar'), 'icono' => 'apuestas'],
+        ['nombre' => 'Mi fold', 'ruta' => 'apuestas.fold', 'activa' => request()->routeIs('apuestas.fold*'), 'icono' => 'fold', 'numero' => $enFold],
+    ];
+@endphp
 
-<nav x-data="{ open: false }" class="bg-white border-b border-gray-100">
-    <!-- Primary Navigation Menu -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex justify-between h-16">
-            <div class="flex">
-                <!-- Logo -->
-                <div class="shrink-0 flex items-center">
-                    <a href="{{ route('dashboard') }}">
-                        <x-application-logo class="block h-9 w-auto fill-current text-gray-800" />
-                    </a>
-                </div>
+{{-- Barra de arriba: en la PC lleva el menú; en el celular, solo el nombre y la cuenta --}}
+<nav x-data="{ cuenta: false }" class="sticky top-0 z-40 bg-menu border-b border-borde">
+    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
+        <a href="{{ route('dashboard') }}" class="font-titulo font-bold text-lg text-texto whitespace-nowrap">
+            <span class="text-acento">●</span> {{ config('app.name') }}
+        </a>
 
-                <!-- Navigation Links -->
-                <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
-                    <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard', 'partidos.show')">
-                        Partidos
-                    </x-nav-link>
-                    <x-nav-link :href="route('historial')" :active="request()->routeIs('historial')">
-                        Historial
-                    </x-nav-link>
-                    <x-nav-link :href="route('apuestas.index')" :active="request()->routeIs('apuestas.*') && ! request()->routeIs('apuestas.fold*')">
-                        Apuestas
-                    </x-nav-link>
-                    <x-nav-link :href="route('apuestas.fold')" :active="request()->routeIs('apuestas.fold*')">
-                        Mi fold{{ $enFold ? " ({$enFold})" : '' }}
-                    </x-nav-link>
-                    @if (Auth::user()->esAdmin())
-                        <x-nav-link :href="route('admin.index')" :active="request()->routeIs('admin.index')">
-                            Administración
-                        </x-nav-link>
+        <div class="hidden md:flex items-center gap-1 flex-1">
+            @foreach ($secciones as $s)
+                <a href="{{ route($s['ruta']) }}" @class([
+                    'inline-flex items-center gap-2 min-h-boton px-3 rounded-fila text-sm font-semibold',
+                    'bg-fila text-acento' => $s['activa'],
+                    'text-secundario hover:text-texto' => ! $s['activa'],
+                ]) @if ($s['activa']) aria-current="page" @endif>
+                    <x-icono :nombre="$s['icono']" class="w-5 h-5" />
+                    {{ $s['nombre'] }}@if (! empty($s['numero']))<span class="sr-only"> ({{ $s['numero'] }})</span>@endif
+                    @if (! empty($s['numero']))
+                        <span aria-hidden="true" class="min-w-[1.25rem] h-5 px-1 rounded-full bg-acento text-fondo text-xs font-bold inline-flex items-center justify-center">{{ $s['numero'] }}</span>
                     @endif
-                </div>
-            </div>
-
-            <!-- Settings Dropdown -->
-            <div class="hidden sm:flex sm:items-center sm:ms-6">
-                <x-dropdown align="right" width="48">
-                    <x-slot name="trigger">
-                        <button class="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-gray-500 bg-white hover:text-gray-700 focus:outline-none transition ease-in-out duration-150">
-                            <div>{{ Auth::user()->name }}</div>
-
-                            <div class="ms-1">
-                                <svg class="fill-current h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
-                                </svg>
-                            </div>
-                        </button>
-                    </x-slot>
-
-                    <x-slot name="content">
-                        <x-dropdown-link :href="route('profile.edit')">
-                            {{ __('Profile') }}
-                        </x-dropdown-link>
-
-                        <!-- Authentication -->
-                        <form method="POST" action="{{ route('logout') }}">
-                            @csrf
-
-                            <x-dropdown-link :href="route('logout')"
-                                    onclick="event.preventDefault();
-                                                this.closest('form').submit();">
-                                {{ __('Log Out') }}
-                            </x-dropdown-link>
-                        </form>
-                    </x-slot>
-                </x-dropdown>
-            </div>
-
-            <!-- Hamburger -->
-            <div class="-me-2 flex items-center sm:hidden">
-                <button @click="open = ! open" class="inline-flex items-center justify-center p-2 rounded-md text-gray-400 hover:text-gray-500 hover:bg-gray-100 focus:outline-none focus:bg-gray-100 focus:text-gray-500 transition duration-150 ease-in-out">
-                    <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
-                        <path :class="{'hidden': open, 'inline-flex': ! open }" class="inline-flex" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                        <path :class="{'hidden': ! open, 'inline-flex': open }" class="hidden" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Responsive Navigation Menu -->
-    <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden">
-        <div class="pt-2 pb-3 space-y-1">
-            <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard', 'partidos.show')">
-                Partidos
-            </x-responsive-nav-link>
-            <x-responsive-nav-link :href="route('historial')" :active="request()->routeIs('historial')">
-                Historial
-            </x-responsive-nav-link>
-            <x-responsive-nav-link :href="route('apuestas.index')" :active="request()->routeIs('apuestas.*') && ! request()->routeIs('apuestas.fold*')">
-                Apuestas
-            </x-responsive-nav-link>
-            <x-responsive-nav-link :href="route('apuestas.fold')" :active="request()->routeIs('apuestas.fold*')">
-                Mi fold{{ $enFold ? " ({$enFold})" : '' }}
-            </x-responsive-nav-link>
-            @if (Auth::user()->esAdmin())
-                <x-responsive-nav-link :href="route('admin.index')" :active="request()->routeIs('admin.index')">
-                    Administración
-                </x-responsive-nav-link>
-            @endif
+                </a>
+            @endforeach
         </div>
 
-        <!-- Responsive Settings Options -->
-        <div class="pt-4 pb-1 border-t border-gray-200">
-            <div class="px-4">
-                <div class="font-medium text-base text-gray-800">{{ Auth::user()->name }}</div>
-                <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
-            </div>
-
-            <div class="mt-3 space-y-1">
-                <x-responsive-nav-link :href="route('profile.edit')">
-                    {{ __('Profile') }}
-                </x-responsive-nav-link>
-
-                <!-- Authentication -->
+        <div class="relative" @click.outside="cuenta = false">
+            <button type="button" @click="cuenta = ! cuenta" class="inline-flex items-center gap-2 min-h-boton px-3 rounded-fila text-sm font-semibold text-secundario hover:text-texto" aria-haspopup="true" :aria-expanded="cuenta">
+                <x-icono nombre="cuenta" class="w-5 h-5" />
+                <span class="hidden sm:inline max-w-[10rem] truncate">{{ Auth::user()->name }}</span>
+            </button>
+            <div x-show="cuenta" x-transition style="display: none" class="absolute right-0 mt-1 w-56 rounded-tarjeta bg-tarjeta border border-borde shadow-xl py-1">
+                <p class="px-4 py-2 text-xs text-apagado truncate">{{ Auth::user()->email }}</p>
+                @if (Auth::user()->esAdmin())
+                    <a href="{{ route('admin.index') }}" class="flex items-center min-h-boton px-4 text-sm text-texto hover:bg-fila">Administración</a>
+                @endif
+                <a href="{{ route('profile.edit') }}" class="flex items-center min-h-boton px-4 text-sm text-texto hover:bg-fila">Mi perfil</a>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-
-                    <x-responsive-nav-link :href="route('logout')"
-                            onclick="event.preventDefault();
-                                        this.closest('form').submit();">
-                        {{ __('Log Out') }}
-                    </x-responsive-nav-link>
+                    <button type="submit" class="w-full text-left flex items-center min-h-boton px-4 text-sm text-texto hover:bg-fila">Cerrar sesión</button>
                 </form>
             </div>
         </div>
+    </div>
+</nav>
+
+{{-- Menú de abajo en el celular --}}
+<nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-menu border-t border-borde pb-[env(safe-area-inset-bottom)]" aria-label="Menú principal">
+    <div class="grid grid-cols-4">
+        @foreach ($secciones as $s)
+            <a href="{{ route($s['ruta']) }}" @class([
+                'relative flex flex-col items-center justify-center gap-0.5 min-h-[56px] text-[11px] font-semibold',
+                'text-acento' => $s['activa'],
+                'text-secundario' => ! $s['activa'],
+            ]) @if ($s['activa']) aria-current="page" @endif>
+                <x-icono :nombre="$s['icono']" class="w-6 h-6" />
+                <span>{{ $s['nombre'] }}@if (! empty($s['numero']))<span class="sr-only"> ({{ $s['numero'] }})</span>@endif</span>
+                @if (! empty($s['numero']))
+                    <span aria-hidden="true" class="absolute top-1.5 left-1/2 ml-2 min-w-[1.25rem] h-5 px-1 rounded-full bg-acento text-fondo text-xs font-bold inline-flex items-center justify-center">{{ $s['numero'] }}</span>
+                @endif
+            </a>
+        @endforeach
     </div>
 </nav>

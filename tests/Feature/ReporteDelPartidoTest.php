@@ -59,7 +59,7 @@ it('muestra el reporte con la cuota Bet365 solo al final, como referencia', func
     $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")
         ->assertOk()
         ->assertSeeInOrder(['Resumen', 'El modelo ve favorito a Arsenal', 'Sin datos de bajas: revisa Sofascore',
-            'Confianza por mercado', 'Ganador', 'Resultado (90 minutos)', 'Goles',
+            'Confianza por mercado', 'Resultado final', 'Resultado (90 minutos)', 'Goles',
             'Últimos 5 partidos', 'En la tabla', 'Córners', 'Goleadores', 'Patrones (información)', 'Datos que faltan', 'Alineaciones',
             'Cuota Bet365 (referencia)', '1.73'])
         // Solo se muestra: ni comparador ni opinión

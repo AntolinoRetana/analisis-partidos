@@ -17,6 +17,20 @@ class TiposDeMercado
         'goleador' => 'Goleador',
     ];
 
+    // Los mismos tipos con los nombres de Bet365, solo para la web (filtros y grupos del reporte). Los comandos y el
+    // historial siguen con TIPOS (la regla dinero_real habla de "Ganador" y "Goles totales").
+    public const EN_PANTALLA = [
+        'ganador' => 'Resultado final',
+        'doble' => 'Doble oportunidad',
+        'goles' => 'Goles · Más/Menos de',
+        'ambos' => 'Ambos equipos anotarán',
+        'por_equipo' => 'Goles por equipo',
+        'remates' => 'Remates',
+        'corners' => 'Tiros de esquina',
+        'tarjetas' => 'Tarjetas',
+        'goleador' => 'Goleador',
+    ];
+
     // null: no entra en la lista (marcador exacto, doblete)
     public static function de(string $mercado): ?string
     {

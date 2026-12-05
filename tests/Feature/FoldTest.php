@@ -37,17 +37,17 @@ beforeEach(function () {
 
 it('agrega desde el reporte, siempre de partidos distintos, y muestra la cuota y la probabilidad por separado', function () {
     $this->actingAs($this->yo)->get(route('partidos.show', $this->partidos[0]))->assertSee('Agregar al fold');
-    $this->actingAs($this->yo)->get(route('apuestas.fold.elegir', $this->partidos[0]))->assertOk()->assertSee('Gana Betis · 20 % · Baja (solo real)');
+    $this->actingAs($this->yo)->get(route('apuestas.fold.elegir', $this->partidos[0]))->assertOk()->assertSee('Resultado final: Betis · 20 % · Baja (solo real)');
 
-    ($this->agregar)(0, '1x2|local')->assertRedirect(route('apuestas.fold'))->assertSessionHas('aviso', 'Agregada al fold: Gana Real Madrid.');
+    ($this->agregar)(0, '1x2|local')->assertRedirect(route('apuestas.fold'))->assertSessionHas('aviso', 'Agregada al fold: Resultado final: Real Madrid.');
     ($this->agregar)(1, 'goles|mas_1.5');
     ($this->agregar)(0, 'goles|mas_1.5')->assertSessionHasErrors(['apuesta' => 'Ya tienes una opción de este partido en el fold: un fold es siempre de partidos distintos.']);
     ($this->agregar)(2, 'marcador|1-0')->assertSessionHasErrors('apuesta');
 
     $this->actingAs($this->yo)->get(route('apuestas.fold'))->assertOk()
-        ->assertSeeInOrder(['Gana Real Madrid', 'Celta vs Getafe', 'Cuota total:', 'Probabilidad del sistema de acertar todas:', '48 %',
+        ->assertSeeInOrder(['Resultado final: Real Madrid', 'Celta vs Getafe', 'Cuota total:', 'Probabilidad del sistema de acertar todas:', '48 %',
             'Cada selección que agregas baja la probabilidad de acertar todas.'])
-        ->assertSee('Mi fold (2)');
+        ->assertSeeText('Mi fold (2)');
 });
 
 it('quita una selección y vacía el fold', function () {

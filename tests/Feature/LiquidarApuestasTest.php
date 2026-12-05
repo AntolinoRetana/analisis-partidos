@@ -127,7 +127,7 @@ it('Mis apuestas muestra pendientes arriba, totales sencillos y separa lo de den
     $this->artisan('apuestas:liquidar');
 
     $this->actingAs($this->yo)->get(route('apuestas.index'))->assertOk()
-        ->assertSeeInOrder(['Apostado', '$12.50', 'Te pagaron', '$15.25', 'Saldo', '+$2.75', 'Pendientes', 'Sevilla: más de 4.5 córners', 'Liquidadas', 'Gana Real Madrid'])
+        ->assertSeeInOrder(['Apostado', '$12.50', 'Te pagaron', '$15.25', 'Saldo', '+$2.75', 'Pendientes', 'Sevilla · Tiros de esquina: Más de 4.5', 'Liquidadas', 'Resultado final: Real Madrid'])
         ->assertSee('Fold de 2')->assertSee('¿Cómo terminó?')->assertDontSee('Boca - River');
 
     $this->actingAs($this->yo)->get(route('apuestas.index', ['modo' => 'real']))->assertOk()
@@ -136,5 +136,5 @@ it('Mis apuestas muestra pendientes arriba, totales sencillos y separa lo de den
 
     // Otro usuario no ve nada mío
     $this->actingAs(User::factory()->create())->get(route('apuestas.index'))->assertOk()
-        ->assertSee('No hay apuestas pendientes.')->assertDontSee('Gana Real Madrid');
+        ->assertSee('No hay apuestas pendientes.')->assertDontSee('Resultado final: Real Madrid');
 });

@@ -1,10 +1,10 @@
 @props(['nivel'])
 
-{{-- Nivel de confianza --}}
+{{-- Nivel de confianza: mayúsculas, 11px, negrita, ancho mínimo 78px --}}
 <span {{ $attributes->class([
-    'inline-block rounded-md px-2 py-1 text-xs font-bold uppercase tracking-wide whitespace-nowrap',
-    'bg-emerald-700 text-white' => $nivel === \App\Futbol\Confianza\Nivel::Alta,
-    'bg-emerald-200 text-emerald-900 ring-1 ring-emerald-400' => $nivel === \App\Futbol\Confianza\Nivel::MediaAlta,
-    'bg-amber-100 text-amber-900 ring-1 ring-amber-300' => $nivel === \App\Futbol\Confianza\Nivel::Media,
-    'bg-gray-100 text-gray-600' => $nivel === \App\Futbol\Confianza\Nivel::Baja,
+    'inline-flex items-center justify-center min-w-nivel rounded-md px-2 py-1 text-[11px] leading-none font-bold uppercase tracking-wide whitespace-nowrap',
+    'bg-acento text-fondo' => $nivel === \App\Futbol\Confianza\Nivel::Alta,
+    'bg-acento/[.14] border border-acento/50 text-acento' => $nivel === \App\Futbol\Confianza\Nivel::MediaAlta,
+    'bg-nivel-media-fondo text-nivel-media-texto' => $nivel === \App\Futbol\Confianza\Nivel::Media,
+    'bg-nivel-baja-fondo text-secundario' => $nivel === \App\Futbol\Confianza\Nivel::Baja,
 ]) }}>{{ $nivel->nombre() }}</span>

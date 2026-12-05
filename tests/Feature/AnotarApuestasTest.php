@@ -176,7 +176,7 @@ it('pide los ajustes antes de anotar y la banca real para las reales', function 
 
 it('muestra el formulario con las opciones con nivel y cada usuario anota solo las suyas', function () {
     $this->actingAs($this->yo)->get(route('apuestas.anotar', ['partido' => $this->partido, 'opcion' => '1x2|local']))
-        ->assertOk()->assertSee('Gana Real Madrid')->assertSee('Real (registro)')->assertDontSee('1-0')
+        ->assertOk()->assertSee('Resultado final: Real Madrid')->assertSee('Real (registro)')->assertDontSee('1-0')
         ->assertSee('hoy llevas 0 de 3 u', false);
     $this->actingAs($this->yo)->get(route('partidos.show', $this->partido))->assertSee('Anotar apuesta');
 
