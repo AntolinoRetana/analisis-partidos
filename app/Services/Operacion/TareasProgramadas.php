@@ -20,7 +20,9 @@ final class TareasProgramadas
     {
         $hecha = $this->terminada($tarea);
 
-        if ($hecha === null || $hecha->lt($this->inicioDelPeriodo($this->lista()[$tarea]['cada'], $ahora))) {
+        $config = $this->lista()[$tarea];
+
+        if ($hecha === null || $hecha->lt($this->inicioDelPeriodo($config['cada'], $ahora, $config['desde_hora'] ?? 0))) {
             return true;
         }
 
@@ -33,14 +35,22 @@ final class TareasProgramadas
         return false;
     }
 
-    // Inicio de la hora, del día o de la semana en hora local, devuelto en UTC
-    public function inicioDelPeriodo(string $cada, CarbonInterface $ahora): CarbonImmutable
+    // Inicio de la hora, del día o de la semana en hora local, devuelto en UTC. $desdeHora: el día de esa tarea empieza
+    // a esa hora local (antes de esa hora sigue el periodo de ayer)
+    public function inicioDelPeriodo(string $cada, CarbonInterface $ahora, int $desdeHora = 0): CarbonImmutable
     {
         if ($cada === 'hora') {
             return CarbonImmutable::instance($ahora)->utc()->startOfHour();
         }
 
-        $local = CarbonImmutable::instance($ahora)->setTimezone(config('app.display_timezone'))->startOfDay();
+        $enLocal = CarbonImmutable::instance($ahora)->setTimezone(config('app.display_timezone'));
+        $local = $enLocal->startOfDay();
+
+        if ($cada === 'dia' && $desdeHora > 0) {
+            $local = $local->setTime($desdeHora, 0);
+
+            return ($enLocal->lt($local) ? $local->subDay() : $local)->utc();
+        }
 
         if ($cada === 'semana') {
             $dia = config('tareas.dia_de_la_semana');

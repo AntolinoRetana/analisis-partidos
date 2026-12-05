@@ -94,7 +94,10 @@ class PonerseAlDia extends Command
 
         foreach ($tareas->estado() as $tarea => $f) {
             $hora = fn ($t) => $t ? CarbonImmutable::parse($t, 'UTC')->setTimezone($zona)->format('d/m H:i') : '-';
-            $filas[] = [$tarea, ['semana' => 'semanal', 'dia' => 'diaria', 'hora' => 'cada hora'][$tareas->lista()[$tarea]['cada']], $hora($f?->terminada_at),
+            $config = $tareas->lista()[$tarea];
+            $cada = ['semana' => 'semanal', 'dia' => 'diaria', 'hora' => 'cada hora'][$config['cada']]
+                .(isset($config['desde_hora']) ? " (desde las {$config['desde_hora']}:00)" : '');
+            $filas[] = [$tarea, $cada, $hora($f?->terminada_at),
                 $tareas->falta($tarea, now()) ? 'FALTA' : 'al día',
                 $f?->error ? mb_strimwidth(str_replace("\n", ' ', $f->error), 0, 60, '…') : ''];
         }

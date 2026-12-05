@@ -7,9 +7,11 @@ use App\Models\Fixture;
 use App\Models\OddsReference;
 use App\Models\Season;
 use App\Models\Team;
+use App\Models\TeamAlias;
 use App\Services\Equipos\Equivalencias;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -62,8 +64,8 @@ class ImportadorDeTemporada
     public function importar(Competition $competicion, int $anio): int
     {
         $nuevo = str_starts_with($competicion->csv_code, 'new/');
-        $codigo = sprintf('%02d%02d', $anio % 100, ($anio + 1) % 100);
-        $url = $nuevo ? self::BASE."/{$competicion->csv_code}.csv" : self::BASE."/mmz4281/{$codigo}/{$competicion->csv_code}.csv";
+        $url = $this->url($competicion, $anio);
+
         if ($nuevo && ! isset($this->descargado[$url])) {
             // Solo uno a la vez: son archivos grandes
             $this->descargado = [$url => $this->leerNuevo($this->descargar($url))];
@@ -89,6 +91,69 @@ class ImportadorDeTemporada
 
             return $guardados;
         });
+    }
+
+    // Partidos ya jugados (empezaron hace más de 2 horas) de la temporada a los que les faltan córners, tarjetas o
+    // remates de algún equipo
+    public function sinEstadisticas(Season $temporada): Collection
+    {
+        return Fixture::where('season_id', $temporada->id)
+            ->where('kickoff_at', '<', now()->subHours(2))
+            ->whereNotIn('status', ['PST', 'CANC'])
+            ->where(fn ($q) => $q->has('stats', '<', 2)
+                ->orWhereHas('stats', fn ($e) => $e->whereNull('corners')->orWhereNull('yellow_cards')->orWhereNull('shots')))
+            ->get();
+    }
+
+    // Completa con el CSV de la temporada solo esos partidos: resultado, estadísticas y cuotas Bet365 (aparte, en
+    // odds_reference, igual que importar()). Los que ya tienen sus datos no se tocan, y no crea partidos ni equipos
+    // (eso lo hace csv:importar cada semana). Sin partidos pendientes no descarga nada.
+    // Devuelve ['completados' => n, 'siguen' => n]
+    public function completarRecientes(Competition $competicion, Season $temporada): array
+    {
+        if (str_starts_with($competicion->csv_code, 'new/')) {
+            throw new RuntimeException('Los archivos "new/" no traen córners, tarjetas ni remates.');
+        }
+
+        $faltan = $this->sinEstadisticas($temporada)->keyBy('id');
+
+        if ($faltan->isEmpty()) {
+            return ['completados' => 0, 'siguen' => 0];
+        }
+
+        $filas = $this->leer($this->descargar($this->url($competicion, $temporada->year)));
+
+        $completados = DB::transaction(function () use ($competicion, $temporada, $filas, $faltan) {
+            $completados = 0;
+
+            foreach ($filas as $fila) {
+                if (($fila['Div'] ?? '') !== $competicion->csv_code || ! is_numeric($fila['FTHG'] ?? null)) {
+                    continue;
+                }
+
+                $local = $this->equipoConocido($competicion, $fila['HomeTeam']);
+                $visita = $this->equipoConocido($competicion, $fila['AwayTeam']);
+                $partido = $local && $visita ? $this->existente($temporada, $local, $visita, $this->fecha($fila)) : null;
+
+                if ($partido && $faltan->has($partido->id)) {
+                    $this->guardar($competicion, $temporada, $fila);
+                    $completados++;
+                }
+            }
+
+            return $completados;
+        });
+
+        return ['completados' => $completados, 'siguen' => $this->sinEstadisticas($temporada)->count()];
+    }
+
+    private function url(Competition $competicion, int $anio): string
+    {
+        $codigo = sprintf('%02d%02d', $anio % 100, ($anio + 1) % 100);
+
+        return str_starts_with($competicion->csv_code, 'new/')
+            ? self::BASE."/{$competicion->csv_code}.csv"
+            : self::BASE."/mmz4281/{$codigo}/{$competicion->csv_code}.csv";
     }
 
     private function descargar(string $url): string
@@ -320,6 +385,15 @@ class ImportadorDeTemporada
 
         return Team::where(['csv_name' => $nombre, 'country' => $competicion->country])->first()
             ?? $this->equivalencias->equipo('csv', "{$competicion->country}|{$nombre}", $nombre, $competicion->country);
+    }
+
+    // Solo busca: un nombre que no conocemos no crea un equipo (null)
+    private function equipoConocido(Competition $competicion, string $nombre): ?Team
+    {
+        $nombre = trim($nombre);
+
+        return Team::where(['csv_name' => $nombre, 'country' => $competicion->country])->first()
+            ?? TeamAlias::where(['source' => 'csv', 'external_id' => "{$competicion->country}|{$nombre}"])->first()?->team;
     }
 
     // Los CSV traen hora del Reino Unido; se guarda en UTC

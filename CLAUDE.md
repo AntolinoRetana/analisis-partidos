@@ -110,7 +110,8 @@ de las cuotas. No copiar colores ni logos de Bet365.
 ### Tareas programadas: ponerse al día (2026-12-03)
 - La laptop no siempre está encendida: el scheduler corre `ponerse-al-dia` cada hora (y una vez al arrancar el
   contenedor `scheduler`, con `--al-arrancar`, que suelta el candado de una corrida cortada por un apagado). En orden: `csv:importar` (semanal, desde el martes 00:00), `datos:actualizar`,
-  `csv:proximos`, `pronosticos:generar`, `historial:marcar` y `apuestas:liquidar` (diarias, desde las 00:00) y
+  `csv:proximos`, `csv:recientes` (diaria, desde las 6:00), `pronosticos:generar`, `historial:marcar` y
+  `apuestas:liquidar` (diarias, desde las 00:00) y
   `practica:automatica` (semanal; vuelve a correr si `csv:importar` termina bien después) y `resultados:recientes`
   (cada hora), en hora de El Salvador. Lista y dependencias en `config/tareas.php`; no toca el modelo ni la huella.
 - **Arranque seguro (2026-12-04):** antes de correr nada, `ponerse-al-dia` espera a que la base responda (reintenta cada
@@ -126,10 +127,20 @@ de las cuotas. No copiar colores ni logos de Bet365.
   es error: lo intenta la hora siguiente. `--ver` muestra los pendientes sin consultar. Valores en
   `tareas.resultados_recientes`. El reporte y la lista dicen "Final: 2-1" (en copas, a los 90 minutos, con la nota de
   prórroga o penales en el reporte).
+- **Córners, tarjetas y remates al día siguiente (`csv:recientes`, 2026-12-04):** cada mañana (desde las 6:00, opción
+  `desde_hora` de `config/tareas.php`; antes de esa hora sigue el día de ayer) busca en las ligas activas (no las
+  `new/`, que no traen esas estadísticas) los partidos ya jugados de la temporada actual a los que les faltan córners,
+  tarjetas o remates de algún equipo. Si no hay ninguno, no descarga nada; si hay, baja el CSV de la temporada de esa
+  liga y completa solo esos partidos (resultado, estadísticas y cuotas Bet365 aparte en `odds_reference`, como
+  `csv:importar`). No toca los que ya están completos ni crea partidos o equipos: eso sigue en `csv:importar` semanal.
+  `pronosticos:generar` e `historial:marcar` dependen de ella, así que en la misma corrida se rehacen los pronósticos,
+  se marca el historial y se liquidan las apuestas. Descarga de football-data.co.uk: no gasta consultas de ninguna API.
+  Los CSV traen los partidos uno o dos días después (al 2026-12-04, viernes, la Premier ya traía el partido del jueves 3).
 - La tabla `tareas_programadas` guarda cuándo terminó bien cada tarea: lo hecho en su periodo no se repite. Si falla
   (sin internet, error de la fuente, excepción) no se marca, se anota el error y se reintenta la hora siguiente.
-- Dependencias: si `csv:importar`, `datos:actualizar` o `csv:proximos` terminan bien después de los pronósticos (por
-  ejemplo, se hicieron sin internet), los pronósticos vuelven a correr; el historial, igual con las dos primeras.
+- Dependencias: si `csv:importar`, `datos:actualizar`, `csv:proximos` o `csv:recientes` terminan bien después de los
+  pronósticos (por ejemplo, se hicieron sin internet), los pronósticos vuelven a correr; el historial, igual con
+  `csv:importar`, `datos:actualizar` y `csv:recientes`.
 - Los pronósticos se guardan aunque sea tarde para los partidos que no han empezado; los empezados se saltan.
 - Las consultas a API-Football siguen pasando por el contador (bloquea al límite del día). Con el plan gratis estas
   tareas no gastan consultas de API-Football. Las de football-data.org también pasan por el contador (api

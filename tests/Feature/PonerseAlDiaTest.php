@@ -37,9 +37,9 @@ beforeEach(function () {
     };
 });
 
-const TODAS = ['csv:importar', 'datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar', 'practica:automatica',
-    'resultados:recientes'];
-// Las diarias y la de cada hora (resultados:recientes)
+const TODAS = ['csv:importar', 'datos:actualizar', 'csv:proximos', 'csv:recientes', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar',
+    'practica:automatica', 'resultados:recientes'];
+// Las diarias de medianoche y la de cada hora (resultados:recientes). csv:recientes es de la mañana (desde las 6:00).
 const DIARIAS = ['datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar', 'resultados:recientes'];
 
 it('corre en orden lo que falta y no lo repite en el mismo día', function () {
@@ -86,13 +86,15 @@ it('un día nuevo repite las diarias y csv:importar solo desde el martes', funct
     $this->travelTo('2026-12-10 06:30');
     expect(($this->correr)())->toBe(DIARIAS);
 
-    // Lunes 23:30 en El Salvador (martes 05:30 UTC): todavía es la semana anterior
+    // Lunes 23:30 en El Salvador (martes 05:30 UTC): todavía es la semana anterior. csv:recientes no corrió desde el
+    // miércoles: le toca
     $this->travelTo('2026-12-15 05:30');
-    expect(($this->correr)())->toBe(DIARIAS);
+    expect(($this->correr)())->toBe(['datos:actualizar', 'csv:proximos', 'csv:recientes', 'pronosticos:generar', 'historial:marcar',
+        'apuestas:liquidar', 'resultados:recientes']);
 
-    // Martes 00:30 en El Salvador: día y semana nuevos
+    // Martes 00:30 en El Salvador: día y semana nuevos; csv:recientes ya corrió en su día (desde el lunes a las 6:00)
     $this->travelTo('2026-12-15 06:30');
-    expect(($this->correr)())->toBe(TODAS);
+    expect(($this->correr)())->toBe(array_values(array_diff(TODAS, ['csv:recientes'])));
 });
 
 it('si csv:importar falla el martes, lo reintenta cada hora y al lograrlo rehace lo que depende de él', function () {
@@ -108,6 +110,25 @@ it('si csv:importar falla el martes, lo reintenta cada hora y al lograrlo rehace
     expect(($this->correr)())->toBe(['csv:importar', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar', 'practica:automatica', 'resultados:recientes']);
 });
 
+it('csv:recientes corre en la mañana y en la misma corrida rehace el historial y las apuestas', function () {
+    // Miércoles 10:00 en El Salvador: todo
+    $this->travelTo('2026-12-09 16:00');
+    ($this->correr)();
+
+    // Jueves 00:30: las diarias de medianoche, sin csv:recientes (su día empieza a las 6:00)
+    $this->travelTo('2026-12-10 06:30');
+    expect(($this->correr)())->not->toContain('csv:recientes');
+
+    // Jueves 6:30: trae córners, tarjetas y remates, y en seguida se rehacen pronósticos, historial y apuestas
+    $this->travelTo('2026-12-10 12:30');
+    expect(($this->correr)())->toBe(['csv:recientes', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar', 'resultados:recientes'])
+        ->and(($this->correr)())->toBe([]);
+
+    // El mismo jueves en la tarde ya no se repite
+    $this->travelTo('2026-12-10 22:00');
+    expect(($this->correr)())->toBe(['resultados:recientes']);
+});
+
 it('calcula el inicio del día y de la semana en hora de El Salvador', function () {
     $inicio = fn ($cada, $ahora) => $this->tareas->inicioDelPeriodo($cada, CarbonImmutable::parse($ahora, 'UTC'))->toDateTimeString();
 
@@ -120,6 +141,12 @@ it('calcula el inicio del día y de la semana en hora de El Salvador', function 
         ->and($inicio('semana', '2026-12-08 05:00'))->toBe('2026-12-01 06:00:00')
         // Cada hora: desde el inicio de la hora
         ->and($inicio('hora', '2026-12-09 03:47'))->toBe('2026-12-09 03:00:00');
+
+    // Un día que empieza a las 6:00 local (12:00 UTC): antes de esa hora sigue el de ayer
+    $desdeLas6 = fn ($ahora) => $this->tareas->inicioDelPeriodo('dia', CarbonImmutable::parse($ahora, 'UTC'), 6)->toDateTimeString();
+    expect($desdeLas6('2026-12-09 11:59'))->toBe('2026-12-08 12:00:00')
+        ->and($desdeLas6('2026-12-09 12:00'))->toBe('2026-12-09 12:00:00')
+        ->and($desdeLas6('2026-12-10 03:00'))->toBe('2026-12-09 12:00:00');
 });
 
 it('un error inesperado de un comando cuenta como fallo y no detiene a los demás', function () {
