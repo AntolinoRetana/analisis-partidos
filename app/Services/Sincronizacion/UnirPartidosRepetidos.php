@@ -30,8 +30,8 @@ class UnirPartidosRepetidos
             foreach ($partidos as $i => $queda) {
                 foreach ($partidos->slice($i + 1) as $sobra) {
                     // ...y menos de 3 días de diferencia (en una liga pueden jugarse dos veces en la temporada)
-                    if ($queda->exists && $sobra->exists && abs($queda->kickoff_at->diffInDays($sobra->kickoff_at)) <= 3) {
-                        $this->juntar($queda, $sobra);
+                    if ($queda->exists && $sobra->exists && abs($queda->kickoff_at->diffInDays($sobra->kickoff_at)) <= 3
+                        && $this->juntar($queda, $sobra)) {
                         $unidos++;
                     }
                 }
@@ -41,8 +41,21 @@ class UnirPartidosRepetidos
         return $unidos;
     }
 
-    private function juntar(Fixture $queda, Fixture $sobra): void
+    // false si no se pudo unir
+    private function juntar(Fixture $queda, Fixture $sobra): bool
     {
+        // Lo que apostó la práctica automática nunca se borra: se queda el partido que lo tiene. Si los dos tienen, no
+        // se unen (no debería pasar: solo el que tenía pronóstico antes del inicio puede tenerlo).
+        $apostado = fn (Fixture $f) => DB::table('practica_automatica')->where('fixture_id', $f->id)->exists();
+
+        if ($apostado($sobra)) {
+            if ($apostado($queda)) {
+                return false;
+            }
+
+            [$queda, $sobra] = [$sobra, $queda];
+        }
+
         DB::transaction(function () use ($queda, $sobra) {
             $faltan = [];
 
@@ -65,5 +78,7 @@ class UnirPartidosRepetidos
 
             $sobra->delete();
         });
+
+        return true;
     }
 }

@@ -36,14 +36,18 @@ return [
     // Folds de más de esto llevan aviso (en práctica al elegir el máximo; en real, la apuesta queda marcada)
     'fold_sin_aviso' => 3,
 
-    // Práctica automática (paso 6, el "apostador fantasma"): 1 unidad a cada opción de 1X2 y de más/menos 2.5 con
-    // estos niveles, del último pronóstico guardado antes del inicio. Solo pronósticos en vivo desde 'desde' y de
-    // 'version_minima' en adelante (las anteriores son versiones de desarrollo). El avance hacia dinero_real usa solo
-    // Alta y Media-alta (config/examenes.php); el fantasma guarda también Media para leerla aparte.
+    // Práctica automática (paso 6, el "apostador fantasma"): 1 unidad a cada opción de 1X2 y de más/menos 2.5 con los
+    // niveles de la regla, del pronóstico en vivo de cada partido (el último antes del inicio, de la versión más alta).
+    // Solo de la versión mínima en adelante (las anteriores son versiones de desarrollo). El avance hacia dinero_real
+    // usa solo Alta y Media-alta (config/examenes.php); el fantasma guarda también Media para leerla aparte.
     'practica_automatica' => [
-        'desde' => '2026-07-01',
-        'version_minima' => '2.6.1',
-        'niveles' => ['alta', 'media_alta', 'media'],
+        // Reglas del fantasma, de la más vieja a la más nueva. Cada una vale para los partidos que empiezan desde su día
+        // 'desde' (hora de El Salvador) hasta el de la siguiente. Para cambiar la versión mínima o los niveles se agrega
+        // una regla nueva al final, con fecha de hoy o después: las viejas no se editan ni se quitan (lo ya apostado
+        // queda fijo y cada fila guarda su regla). PracticaAutomatica se niega a correr si alguna cambió.
+        'reglas' => [
+            ['desde' => '2026-07-01', 'version_minima' => '2.6.1', 'niveles' => ['alta', 'media_alta', 'media']],
+        ],
         // Con menos apuestas que esto, "todavía pocos datos para concluir" (como la regla dinero_real)
         'minimo' => 200,
         // Racha perdedora más larga de las sencillas en los exámenes (examen:ganancia, modelo 2.6: opciones Alta y

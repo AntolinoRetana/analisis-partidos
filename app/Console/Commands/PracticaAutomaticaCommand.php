@@ -18,7 +18,7 @@ class PracticaAutomaticaCommand extends Command
     {
         if (! $this->option('ver')) {
             $r = $practica->registrar();
-            $this->info("Práctica automática: {$r['opciones']} opciones ({$r['nuevas']} nuevas), {$r['sin_cuota']} sin cuota.");
+            $this->info("Práctica automática: {$r['opciones']} opciones ({$r['nuevas']} nuevas, {$r['cambios']} cambios), {$r['sin_cuota']} sin cuota.");
         }
 
         $datos = $resumen->resumen();
@@ -38,6 +38,7 @@ class PracticaAutomaticaCommand extends Command
 
         $this->table(['', 'Apuestas', 'Aciertos', 'Ganancia', 'ROI', 'Lectura'], $filas);
         $this->line("Sin cuota (no cuentan): {$datos['sin_cuota']}. Con la cuota de cierre (faltaba la de antes): {$datos['cierre']}.");
+        $this->line("Lo apostado queda fijo. Cambios de resultado o de cuota anotados: {$datos['cambios']}.");
 
         if ($datos['versiones']) {
             $this->line('Versiones del modelo: '.implode(', ', $datos['versiones']).'.');

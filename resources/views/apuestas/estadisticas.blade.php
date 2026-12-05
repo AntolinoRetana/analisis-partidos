@@ -26,7 +26,7 @@
             <h2 class="font-semibold text-texto">Avance hacia dinero real</h2>
             <p class="text-xs text-secundario">
                 La misma regla de los exámenes, por tipo, con las opciones Alta y Media-alta en vivo desde la versión
-                {{ config('apuestas.practica_automatica.version_minima') }}. Las cuatro condiciones tienen que cumplirse. Hasta tener
+                {{ \App\Evaluacion\ReglasDelFantasma::todas()[0]['version_minima'] }}. Las cuatro condiciones tienen que cumplirse. Hasta tener
                 {{ config('examenes.reglas.dinero_real.apuestas_minimas') }} apuestas, ninguna se puede dar por cumplida.
             </p>
             @foreach ($avance as $tipo)

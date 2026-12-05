@@ -111,7 +111,7 @@ it('solo una lista cerrada de clases toca las apuestas, y ninguna junta la cuota
 
 // Fase 5, paso 6: la práctica automática elige solo con el sistema y la cuota solo mide la ganancia
 it('la práctica automática no la usa el motor, solo escribe en su tabla y no junta la cuota con la probabilidad', function () {
-    $clases = ['PracticaAutomatica', 'ResumenDePracticaAutomatica', 'AvanceHaciaDineroReal'];
+    $clases = ['PracticaAutomatica', 'ReglasDelFantasma', 'ResumenDePracticaAutomatica', 'AvanceHaciaDineroReal'];
 
     foreach (File::allFiles(app_path('Futbol')) as $archivo) {
         expect($archivo->getContents())->not->toMatch('/PracticaAutomatica|practica_automatica/');
@@ -142,8 +142,10 @@ it('la práctica automática no la usa el motor, solo escribe en su tabla y no j
         expect(File::get(app_path("Evaluacion/{$clase}.php")))->not->toMatch('/\\b(INSERT|UPDATE|DELETE)\\b|->(insert|update|upsert|delete|save|create)\\(|odds_reference|OddsReference/i');
     }
 
-    // Lo que elige el fantasma y lo que mide el avance sale de los pronósticos en vivo, que no leen cuotas
-    expect(File::get(app_path('Services/Historial/PronosticosEnVivo.php')))->not->toMatch('/\bodds?\b|odds_reference|OddsReference|cuota/i');
+    // Lo que elige el fantasma y lo que mide el avance sale de los pronósticos en vivo y de sus reglas, que no leen cuotas
+    foreach (['Services/Historial/PronosticosEnVivo.php', 'Services/Historial/PronosticoVigente.php', 'Evaluacion/ReglasDelFantasma.php'] as $archivo) {
+        expect(File::get(app_path($archivo)))->not->toMatch('/\bodds?\b|odds_reference|OddsReference|cuota/i');
+    }
 });
 
 // Cierre de la Fase 5: todas las clases y vistas de la fase, revisadas a propósito. Ninguna línea junta la cuota con
@@ -154,8 +156,8 @@ it('cubre todas las clases y vistas de la Fase 5', function () {
         'Apuestas/FoldEnArmado.php', 'Apuestas/LimitesDePerdida.php', 'Apuestas/LiquidadorDeApuestas.php',
         'Apuestas/OpcionesParaAnotar.php',
         'Console/Commands/LiquidarApuestas.php', 'Console/Commands/PracticaAutomaticaCommand.php',
-        'Evaluacion/AvanceHaciaDineroReal.php', 'Evaluacion/PracticaAutomatica.php', 'Evaluacion/ResumenDePracticaAutomatica.php',
-        'Http/Controllers/AjustesDeApuestasController.php', 'Http/Controllers/ApuestasController.php',
+        'Evaluacion/AvanceHaciaDineroReal.php', 'Evaluacion/PracticaAutomatica.php', 'Evaluacion/ReglasDelFantasma.php',
+        'Evaluacion/ResumenDePracticaAutomatica.php', 'Http/Controllers/AjustesDeApuestasController.php', 'Http/Controllers/ApuestasController.php',
         'Http/Controllers/EstadisticasController.php', 'Http/Controllers/FoldController.php',
         'Http/Controllers/PracticaAutomaticaController.php',
         'Models/Bet.php', 'Models/BetSelection.php', 'Models/BetSetting.php',
@@ -166,7 +168,8 @@ it('cubre todas las clases y vistas de la Fase 5', function () {
     expect($carpeta('Apuestas'))->toBe(array_values(array_filter($fase5, fn ($f) => str_starts_with($f, 'Apuestas/'))))
         // Las dos de la Fase 4 (vara de medir con Bet365) tienen sus propias pruebas arriba
         ->and($carpeta('Evaluacion'))->toBe(['Evaluacion/AvanceHaciaDineroReal.php', 'Evaluacion/ComparacionConBet365.php',
-            'Evaluacion/PracticaAutomatica.php', 'Evaluacion/ResumenDePracticaAutomatica.php', 'Evaluacion/SimulacionDeGanancia.php']);
+            'Evaluacion/PracticaAutomatica.php', 'Evaluacion/ReglasDelFantasma.php', 'Evaluacion/ResumenDePracticaAutomatica.php',
+            'Evaluacion/SimulacionDeGanancia.php']);
 
     $archivos = array_merge(
         array_map(fn ($f) => app_path($f), $fase5),

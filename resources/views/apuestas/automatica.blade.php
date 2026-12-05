@@ -27,6 +27,10 @@
             nivel Media o más, del pronóstico guardado antes del inicio. Elige solo el sistema; la cuota Bet365 del CSV solo
             sirve para medir la ganancia. Es la misma para todos los usuarios y aparte de tus apuestas.
         </p>
+        <p class="text-xs text-secundario">
+            Lo apostado queda fijo: solo cambia el resultado si el historial lo corrige y la cuota si llega la de antes del
+            partido. Cambios anotados: {{ $datos['cambios'] }}.
+        </p>
 
         @foreach (['Total' => [['Todas', $datos['total']]]] + $grupos as $titulo => $filas)
             <section class="bg-tarjeta border border-borde rounded-tarjeta p-4 space-y-3">

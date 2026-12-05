@@ -17,7 +17,7 @@ final class ResumenDePracticaAutomatica
     public const NIVELES = ['alta' => 'Alta', 'media_alta' => 'Media-alta', 'media' => 'Media'];
 
     // ['total' => fila, 'mercados' => [clave => fila], 'niveles' => [clave => fila], 'sin_cuota' => n, 'cierre' => n,
-    //  'versiones' => [...], 'minimo' => n]. Cada fila: ver medir().
+    //  'versiones' => [...], 'cambios' => n, 'minimo' => n]. Cada fila: ver medir().
     public function resumen(): array
     {
         $filas = $this->filas();
@@ -30,6 +30,8 @@ final class ResumenDePracticaAutomatica
             'sin_cuota' => $filas->whereNull('odd_moment')->count(),
             'cierre' => $conCuota->where('odd_moment', 'cierre')->count(),
             'versiones' => $filas->pluck('model_version')->unique()->sort()->values()->all(),
+            // Cambios de resultado o de cuota después de apostar (practica_automatica_cambios)
+            'cambios' => DB::table('practica_automatica_cambios')->count(),
             'minimo' => (int) config('apuestas.practica_automatica.minimo'),
             'meses' => $this->porMes($conCuota),
             // En orden de fecha; caída en % de una banca de 100 unidades, como en los exámenes

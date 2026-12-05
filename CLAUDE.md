@@ -896,8 +896,8 @@ Decisiones (del usuario, 2026-12-04):
   de 2026/27 de 1X2 y más/menos 2.5 con cuota Bet365 de los CSV, como el paso 10 de la Fase 4, en `app/Evaluacion`. Se
   guardan las de nivel Media o más, pero **el avance hacia `dinero_real` usa solo Alta y Media-alta**, como la regla
   registrada en la Fase 4, que no se cambia (corrección del usuario, paso 7). Solo pronósticos de la versión 2.6.1 en
-  adelante (`apuestas.practica_automatica.version_minima`). Separada del cuaderno del usuario (que mide solo sus
-  elecciones).
+  adelante (regla del 2026-07-01 en `apuestas.practica_automatica.reglas`). Separada del cuaderno del usuario (que mide
+  solo sus elecciones).
 - **Registro de apuestas reales:** el usuario puede anotar también lo que apuesta de verdad en Bet365, marcado "real
   (registro)", aparte de la práctica. No cuenta para `dinero_real` ni desbloquea nada; muestra su ganancia o pérdida
   real con las mismas rachas y caídas. **Cambio del usuario (2026-12-04): el registro muestra la verdad.** Esas apuestas
@@ -959,10 +959,23 @@ Pasos (commit por paso, push en los pasos 4 y 8):
 6. Práctica automática (el "apostador fantasma"). Hecho (2026-12-04): `App\Evaluacion\PracticaAutomatica`, comando
    `practica:automatica` (`--ver` solo muestra) y página `/apuestas/practica-automatica` (enlace en "Mis apuestas", la
    misma para todos). Tabla propia `practica_automatica` (aparte de `bets` y de las tablas del examen; una fila por
-   partido, mercado y opción: correrla otra vez no duplica nada y quita lo que ya no cumple la regla).
-   - Elige solo el sistema: partidos desde el 2026-07-01 (`apuestas.practica_automatica.desde`) ya marcados por el
-     historial; de cada uno, el último pronóstico guardado antes del inicio (`updated_at` < inicio); todas las opciones
-     de 1X2 y de más/menos 2.5 de nivel Media o más. `elegir()` no lee ninguna cuota (lo comprueba una prueba).
+   partido, mercado y opción: correrla otra vez no duplica nada).
+   - Elige solo el sistema: partidos desde la primera regla ya marcados por el historial; de cada uno, su pronóstico en
+     vivo (`PronosticosEnVivo`: el último guardado antes del inicio, de la versión más alta); todas las opciones de 1X2
+     y de más/menos 2.5 con los niveles de la regla de su fecha. `elegir()` no lee ninguna cuota (lo comprueba una
+     prueba).
+   - **Lo apostado queda fijo (2026-12-05):** una fila nunca cambia de partido, opción, pronóstico, versión, nivel ni
+     probabilidad, y nunca se borra (llaves sin borrado en cascada: borrar su partido o su pronóstico falla;
+     `UnirPartidosRepetidos` deja el partido que tiene lo apostado). Un partido ya apostado solo suma opciones de su
+     mismo pronóstico. Solo cambian el resultado (el del historial en su propio pronóstico; "sin datos", "fuera de
+     tiempo" u opción quitada = anulada con ganancia 0) y la cuota (la que faltaba, o la de antes en vez de la de
+     cierre), y con ellos la ganancia. Cada cambio va a `practica_automatica_cambios` (fila, campo, antes, después,
+     motivo, fecha); la página y el comando dicen cuántos hay.
+   - **Reglas con fecha** (`apuestas.practica_automatica.reglas`, `App\Evaluacion\ReglasDelFantasma`): cada una
+     (versión mínima y niveles) vale para los partidos que empiezan desde su día (hora de El Salvador). Para cambiarla se
+     agrega una al final con fecha de hoy o después. Las ya usadas se anotan en `practica_automatica_reglas`: si una
+     vieja se edita o se quita, o una nueva empieza antes de hoy, `practica:automatica` se niega. Cada fila guarda su
+     regla (`regla`). La primera vez (2026-12-05) registró 4 opciones, sin cuota todavía.
    - Después, 1 unidad con la cuota Bet365 del CSV de esa opción: la de antes del partido; si falta, la de cierre
      (columna `odd_moment`). Sin cuota: "sin cuota", aparte y sin ganancia. Acierto = cuota − 1, fallo = −1, anulada = 0.
    - `odds_reference.moment` ('antes' o 'cierre'): `csv:importar` guarda ahora también las de cierre (B365CH, B365CD,
@@ -972,9 +985,9 @@ Pasos (commit por paso, push en los pasos 4 y 8):
    - Resumen (`ResumenDePracticaAutomatica`): apuestas, aciertos, ganancia en unidades y ROI ± 2 errores estándar
      agrupando por partido, en total, por mercado y por nivel. Con menos de 200 apuestas
      (`apuestas.practica_automatica.minimo`): "Todavía pocos datos para concluir".
-   - Corrección del usuario (paso 7): solo pronósticos de la 2.6.1 en adelante (`version_minima`; las anteriores son de
-     desarrollo). `App\Services\Historial\PronosticosEnVivo` elige el pronóstico de cada partido para el fantasma y
-     para el avance (compara versiones con `version_compare`). Al 2026-12-04: 0 apuestas fantasma (la única era de la 2.3).
+   - Corrección del usuario (paso 7): solo pronósticos de la 2.6.1 en adelante (`version_minima` de la regla; las
+     anteriores son de desarrollo). `App\Services\Historial\PronosticosEnVivo` elige el pronóstico de cada partido para
+     el fantasma y para el avance (compara versiones con `version_compare`).
 7. Estadísticas y avance hacia `dinero_real`. Hecho (2026-12-04): página `/apuestas/estadisticas` (solo lectura; el menú
    de la sección Apuestas es `apuestas/_menu`: Mis apuestas, Estadísticas, Práctica automática, Ajustes). Texto fijo:
    "La decisión se toma en junio de 2027. Revisión de mitad de temporada: fines de enero de 2027." Nunca sugiere subir

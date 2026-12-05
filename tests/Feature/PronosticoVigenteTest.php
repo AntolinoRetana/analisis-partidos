@@ -77,7 +77,6 @@ it('ya empezado: el último guardado antes del inicio, de la versión más alta'
     expect($total)->toHaveCount(1)->and($total[0]['version'])->toBe('2.6.1');
 
     // El fantasma y el avance hacia dinero_real eligen igual
-    config(['apuestas.practica_automatica.desde' => '2026-07-01', 'apuestas.practica_automatica.version_minima' => '2.6.1']);
     expect(app(PronosticosEnVivo::class)->ultimos(now())->pluck('model_version', 'fixture_id')->all())->toBe([$f->id => '2.6.1']);
 });
 
