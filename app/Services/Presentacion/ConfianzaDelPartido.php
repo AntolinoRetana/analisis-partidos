@@ -23,35 +23,67 @@ class ConfianzaDelPartido
         return $this->p->absences === 'sin_revisar' && in_array('lesionados', $this->p->missing ?? [], true);
     }
 
-    // Para el reporte: todas las opciones con nivel, primero las que se apuestan tal cual en Bet365 y después "Otros
-    // datos"; en cada parte, agrupadas por tipo de mercado (nombres de Bet365), de la mejor a la peor. Las de nivel Baja
-    // van aparte para esconderlas detrás de un botón.
-    // ['bet365' => [tipo => ['nombre' => , 'opciones' => [fila, ...], 'bajas' => [fila, ...]]], 'otros' => [...]]
+    // Para el reporte: todas las opciones con nivel en dos partes, lo que se apuesta tal cual en Bet365 y "Otros
+    // datos". En cada parte, una caja por mercado tal como se nombra en pantalla ("Tiros de esquina", "Chelsea ·
+    // Anotará"...), en el orden de los tipos de mercado y, dentro del tipo, la caja con la mejor opción primero. Las
+    // filas van de la mejor a la peor; las de nivel Baja aparte, para esconderlas detrás de un botón.
+    // ['bet365' => [['nombre' => , 'esperados' => texto o null, 'opciones' => [fila, ...], 'bajas' => [fila, ...]], ...],
+    //  'otros' => [...]]
     public function porMercado(): array
     {
-        $grupos = ['bet365' => [], 'otros' => []];
+        $porCaja = ['bet365' => [], 'otros' => []];
 
         foreach (MejoresOpciones::visibles($this->p, Nivel::Baja, null, false) as $m) {
-            $grupos[TiposDeMercado::enBet365($m->market) ? 'bet365' : 'otros'][TiposDeMercado::de($m->market)][] = $m;
+            $parte = TiposDeMercado::enBet365($m->market) ? 'bet365' : 'otros';
+            $nombre = NombreDeOpcion::partes($m->market, $m->selection, $this->local, $this->visita)['mercado'];
+            $porCaja[$parte][$nombre]['mercado'] ??= $m->market;
+            $porCaja[$parte][$nombre]['filas'][] = $m;
         }
 
+        $orden = array_flip(array_keys(TiposDeMercado::EN_PANTALLA));
         $salida = ['bet365' => [], 'otros' => []];
 
-        foreach ($grupos as $parte => $porTipo) {
-            foreach (TiposDeMercado::EN_PANTALLA as $tipo => $nombre) {
-                if (isset($porTipo[$tipo])) {
-                    usort($porTipo[$tipo], fn ($a, $b) => MejoresOpciones::puntaje($b) <=> MejoresOpciones::puntaje($a));
-                    $filas = array_map($this->fila(...), $porTipo[$tipo]);
-                    $salida[$parte][$tipo] = [
-                        'nombre' => $nombre,
-                        'opciones' => array_values(array_filter($filas, fn ($f) => $f['nivel'] !== Nivel::Baja)),
-                        'bajas' => array_values(array_filter($filas, fn ($f) => $f['nivel'] === Nivel::Baja)),
-                    ];
-                }
+        foreach ($porCaja as $parte => $cajas) {
+            foreach ($cajas as $nombre => $caja) {
+                usort($caja['filas'], fn ($a, $b) => MejoresOpciones::puntaje($b) <=> MejoresOpciones::puntaje($a));
+                $filas = array_map($this->fila(...), $caja['filas']);
+                $salida[$parte][] = [
+                    'nombre' => $nombre,
+                    'esperados' => $this->esperados($caja['mercado']),
+                    'opciones' => array_values(array_filter($filas, fn ($f) => $f['nivel'] !== Nivel::Baja)),
+                    'bajas' => array_values(array_filter($filas, fn ($f) => $f['nivel'] === Nivel::Baja)),
+                    // Para ordenar: tipo de mercado y después la mejor opción de la caja
+                    'orden' => [-$orden[TiposDeMercado::de($caja['mercado'])], MejoresOpciones::puntaje($caja['filas'][0])],
+                ];
             }
+
+            usort($salida[$parte], fn ($a, $b) => $b['orden'] <=> $a['orden']);
+            $salida[$parte] = array_map(fn ($c) => array_diff_key($c, ['orden' => 0]), $salida[$parte]);
         }
 
         return $salida;
+    }
+
+    // Cuánto se espera de lo que mide ese mercado, solo en goles, córners y tarjetas: el total del partido, lo de un
+    // equipo o, en "Mayor número", los dos ("5.3 – 5.2"). Sale de lo guardado en el pronóstico; null si no está.
+    public function esperados(string $mercado): ?string
+    {
+        $uno = fn (float $x) => number_format($x, 1);
+
+        if ($mercado === 'goles' || in_array($mercado, ['goles_local', 'goles_visita'], true)) {
+            $e = ['local' => (float) $this->p->expected_home, 'visita' => (float) $this->p->expected_away];
+            $e['total'] = $e['local'] + $e['visita'];
+            $lado = $mercado === 'goles' ? 'total' : substr($mercado, 6);
+
+            return $uno($e[$lado]);
+        }
+
+        if (! preg_match('/^(corners|tarjetas)_(total|local|visita|quien_mas)$/', $mercado, $x)
+            || ! $e = CabeceraDelPartido::esperados($this->p, $x[1])) {
+            return null;
+        }
+
+        return $x[2] === 'quien_mas' ? $uno($e['local']).' – '.$uno($e['visita']) : $uno($e[$x[2]]);
     }
 
     // Una opción lista para mostrar
@@ -62,6 +94,8 @@ class ConfianzaDelPartido
         // Nombre como en Bet365: mercado, opción, cuándo se pierde y la línea en Bet365 (solo en pantalla)
         return NombreDeOpcion::partes($m->market, $m->selection, $this->local, $this->visita) + [
             'texto' => NombreDeOpcion::texto($m->market, $m->selection, $this->local, $this->visita),
+            // Para agregarla al fold ('mercado|opción', como OpcionesParaAnotar)
+            'valor' => "{$m->market}|{$m->selection}",
             // acierto, fallo, anulada, sin_datos o null (sin jugar)
             'resultado' => $m->outcome,
             'probabilidad' => $m->probability,

@@ -36,7 +36,7 @@ class NombreDeOpcion
 
             if ($traduccion = LineaDeBet365::traducir($mercado, $opcion)) {
                 $texto .= " ({$traduccion['rango']})";
-                $bet365 = "En Bet365: {$traduccion['texto']}";
+                $bet365 = "Bet365: {$traduccion['texto']}";
             }
 
             return ['mercado' => $nombre, 'opcion' => $texto, 'nota' => null, 'bet365' => $bet365];

@@ -1,5 +1,8 @@
 @php
-    $pct = fn (?float $x) => $x === null ? '—' : \App\Services\Presentacion\Porcentaje::texto($x);
+    use App\Services\Presentacion\CabeceraDelPartido;
+    use App\Services\Presentacion\Porcentaje;
+
+    $pct = fn (?float $x) => $x === null ? '—' : Porcentaje::texto($x);
     $local = $nombres['local'];
     $visita = $nombres['visita'];
     $lados = ['local' => $local, 'visita' => $visita];
@@ -7,10 +10,15 @@
     // Nombres como en Bet365 (solo en pantalla)
     $conteos = ['corners' => 'Tiros de esquina', 'tarjetas' => 'Tarjetas (amarillas y rojas)', 'remates' => 'Remates', 'remates_a_puerta' => 'Remates al arco'];
     $th = 'text-xs font-medium text-secundario';
+    // Favorito y goles, córners y tarjetas esperados (lo guardado en el pronóstico; en copas solo goles)
+    $c = $p ? CabeceraDelPartido::de($p, $local, $visita) : null;
+    // Botón "+" de cada opción: la acción de "Agregar al fold" que ya existe, solo antes del inicio
+    $fold = $p && $porJugar ? route('apuestas.fold.agregar', $partido) : null;
+    $chip = 'inline-flex items-center min-h-[32px] rounded-full px-3 text-xs font-semibold';
 @endphp
 
 <x-app-layout>
-    <div class="max-w-6xl mx-auto px-4 py-4 space-y-4">
+    <div class="max-w-pagina mx-auto px-4 md:px-8 py-4 space-y-4">
         <a href="{{ route('dashboard') }}" class="inline-flex items-center min-h-boton text-sm font-semibold text-secundario hover:text-texto">← Partidos</a>
 
         @if (session('aviso'))
@@ -18,32 +26,69 @@
         @endif
         <x-input-error :messages="$errors->all()" />
 
-        {{-- Cabecera: liga, jornada, fecha y equipos --}}
-        <section class="rounded-tarjeta border border-borde bg-tarjeta p-5 text-center">
-            <p class="text-xs font-semibold uppercase tracking-wide text-secundario">{{ $competicion->name }}{{ $partido->round ? ' · '.$partido->round : '' }}</p>
-            <p class="mt-1 text-sm text-secundario">{{ ucfirst($partido->kickoff_at->local()->translatedFormat('l j \d\e F, H:i')) }}</p>
-            <div class="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                <h1 class="text-xl sm:text-2xl font-bold leading-tight text-texto">{{ $local }}</h1>
-                <span class="font-titulo text-3xl font-bold tabular-nums text-texto">{{ $partido->home_goals !== null ? "{$partido->home_goals} - {$partido->away_goals}" : 'vs' }}</span>
-                <h1 class="text-xl sm:text-2xl font-bold leading-tight text-texto">{{ $visita }}</h1>
+        {{-- Cabecera: a la izquierda el partido, la barra 1X2 y el estado; a la derecha lo esperado --}}
+        <section class="grid gap-5 rounded-tarjeta border border-borde bg-tarjeta p-5 md:p-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,560px)] xl:items-center">
+            <div class="min-w-0 space-y-3">
+                <p class="text-xs font-semibold uppercase tracking-wide text-secundario">
+                    {{ $competicion->name }}{{ $partido->round ? ' · '.$partido->round : '' }} · {{ ucfirst($partido->kickoff_at->local()->translatedFormat('l j \d\e F, H:i')) }}
+                </p>
+                <h1 class="text-2xl md:text-4xl font-bold leading-tight text-texto">
+                    {{ $local }} <span class="font-normal text-secundario">vs</span> {{ $visita }}
+                </h1>
+                @if ($final = $partido->textoFinal(true))
+                    <p class="inline-block rounded-full bg-white px-4 py-1.5 text-sm font-bold text-fondo">{{ $final }}</p>
+                @endif
+
+                @if ($c && $c['unox2'])
+                    <div class="max-w-2xl">
+                        <p class="mb-1.5 text-xs text-secundario">Resultado a los 90 minutos</p>
+                        <x-barra-1x2 alto="h-2.5" :local="$c['unox2']['local']" :empate="$c['unox2']['empate']" :visita="$c['unox2']['visita']" :nombres="$lados" />
+                    </div>
+                @endif
+
+                <div class="flex flex-wrap items-center gap-2">
+                    @if ($c)
+                        <span class="{{ $chip }} bg-acento/[.14] text-acento">
+                            {{ $c['favorito'] ? 'Favorito: '.$c['favorito']['equipo'].' ('.$pct($c['favorito']['probabilidad']).')' : 'Partido parejo' }}
+                        </span>
+                    @endif
+                    @if ($p?->absences === 'con_bajas')
+                        <span class="{{ $chip }} bg-fila text-texto">Con bajas marcadas</span>
+                    @elseif ($p?->absences === 'revisadas')
+                        <span class="{{ $chip }} bg-fila text-acento">Bajas revisadas</span>
+                    @elseif ($p && $porJugar && in_array('lesionados', $p->missing ?? [], true))
+                        <span class="{{ $chip }} bg-ambar/15 text-ambar">Sin datos de bajas</span>
+                    @endif
+                    @if ($partido->referee)
+                        <span class="{{ $chip }} bg-fila text-secundario">Árbitro: {{ $partido->referee }}</span>
+                    @endif
+                    @if ($d['neutral'] ?? false)
+                        <span class="{{ $chip }} bg-fila text-secundario">Campo neutral</span>
+                    @endif
+                </div>
+
+                @if ($p && $porJugar)
+                    <div class="grid grid-cols-2 gap-3 sm:max-w-md">
+                        <a href="{{ route('apuestas.anotar', $partido) }}" class="flex items-center justify-center min-h-boton rounded-fila bg-acento text-fondo font-semibold text-sm hover:brightness-110">Anotar apuesta</a>
+                        <a href="{{ route('apuestas.fold.elegir', $partido) }}" class="flex items-center justify-center min-h-boton rounded-fila border border-acento/60 text-acento font-semibold text-sm hover:bg-acento/10">Agregar al fold</a>
+                    </div>
+                @endif
             </div>
-            @if ($final = $partido->textoFinal(true))
-                <p class="mt-4 inline-block rounded-full bg-white px-4 py-1.5 text-sm font-bold text-fondo">{{ $final }}</p>
-            @endif
-            @if ($partido->referee)
-                <p class="mt-3 text-xs text-secundario">Árbitro: {{ $partido->referee }}</p>
-            @endif
-            @if ($d['neutral'] ?? false)
-                <p class="mt-1 text-xs text-secundario">Campo neutral</p>
+
+            @if ($c)
+                <div class="grid grid-cols-3 gap-2 md:gap-3">
+                    @foreach (['goles' => 'Goles esperados', 'corners' => 'Córners esperados', 'tarjetas' => 'Tarjetas esperadas'] as $dato => $titulo)
+                        @if ($c[$dato])
+                            <div class="rounded-tarjeta bg-fila px-2 py-3 md:p-4 text-center">
+                                <p class="text-xs text-secundario">{{ $titulo }}</p>
+                                <p class="mt-1 font-titulo text-2xl md:text-4xl font-bold tabular-nums text-texto">{{ number_format($c[$dato]['total'], 1) }}</p>
+                                <p class="mt-0.5 text-xs tabular-nums text-secundario">({{ number_format($c[$dato]['local'], 1) }} – {{ number_format($c[$dato]['visita'], 1) }})</p>
+                            </div>
+                        @endif
+                    @endforeach
+                </div>
             @endif
         </section>
-
-        @if ($p && $porJugar)
-            <div class="grid grid-cols-2 gap-3 sm:max-w-md">
-                <a href="{{ route('apuestas.anotar', $partido) }}" class="flex items-center justify-center min-h-boton rounded-fila bg-acento text-fondo font-semibold text-sm hover:brightness-110">Anotar apuesta</a>
-                <a href="{{ route('apuestas.fold.elegir', $partido) }}" class="flex items-center justify-center min-h-boton rounded-fila border border-acento/60 text-acento font-semibold text-sm hover:bg-acento/10">Agregar al fold</a>
-            </div>
-        @endif
 
         @if (! $p)
             <x-tarjeta titulo="Sin pronóstico">
@@ -57,44 +102,68 @@
                 </p>
             </x-tarjeta>
 
-            <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
+            <div class="grid gap-4 lg:grid-cols-3 lg:items-start">
                 @include('partidos._como_llegan')
                 @include('partidos._tabla')
+                @include('partidos._cuotas')
             </div>
         @else
-            <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
-                {{-- Izquierda: lo principal --}}
-                <div class="space-y-4 min-w-0">
-                    <x-tarjeta titulo="En resumen">
-                        <ul class="space-y-2 text-sm text-texto">
-                            @foreach ($frases as $frase)
-                                <li>{{ $frase }}</li>
-                            @endforeach
-                        </ul>
-                    </x-tarjeta>
+            {{-- Tres columnas en pantallas grandes; en el celular se apila: resumen, opciones y después los números --}}
+            {{-- En el celular (una columna): resumen, opciones y después bajas, cómo llegan y los números. En PC, tres columnas. --}}
+            <div class="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)_330px] xl:items-start">
+                <div class="contents xl:block xl:space-y-4 xl:min-w-0">
+                    <div class="order-1 min-w-0">
+                        <x-tarjeta titulo="En resumen">
+                            <ul class="space-y-2 text-sm text-texto">
+                                @foreach ($frases as $frase)
+                                    <li>{{ $frase }}</li>
+                                @endforeach
+                            </ul>
+                        </x-tarjeta>
+                    </div>
 
-                    @include('partidos._bajas')
+                    <div class="order-3 space-y-4 min-w-0">
+                        @include('partidos._bajas')
+                        @include('partidos._como_llegan')
+                    </div>
+                </div>
 
+                <div class="order-2 min-w-0 xl:order-none">
                     @php($porMercado = $confianza->porMercado())
-                    @php($cuantasBaja = array_sum(array_map(fn ($g) => count($g['bajas']), [...array_values($porMercado['bet365']), ...array_values($porMercado['otros'])])))
-                    @php($otrosConNivel = array_filter($porMercado['otros'], fn ($g) => $g['opciones'] !== []) !== [])
-                    <x-tarjeta titulo="Confianza por mercado" x-data="{ bajas: false }">
-                        @if ($porMercado['bet365'] === [] && $porMercado['otros'] === [])
-                            <p class="text-sm text-secundario">Sin opciones con nivel.</p>
-                        @endif
+                    @php($cuantasBaja = array_sum(array_map(fn ($g) => count($g['bajas']), [...$porMercado['bet365'], ...$porMercado['otros']])))
+                    @php($cuantasOtros = array_sum(array_map(fn ($g) => count($g['opciones']), $porMercado['otros'])))
+                    <x-tarjeta titulo="Confianza por mercado" x-data="{ pestana: 'bet365', bajas: false }">
+                        <div role="tablist" class="mb-3 flex gap-5 overflow-x-auto border-b border-borde text-sm">
+                            @foreach (['bet365' => 'Lo que hay en Bet365', 'otros' => "Otros datos ({$cuantasOtros})"] as $clave => $nombre)
+                                <button type="button" role="tab" @click="pestana = '{{ $clave }}'" :aria-selected="pestana === '{{ $clave }}'"
+                                        class="inline-flex items-center min-h-boton -mb-px border-b-2 font-semibold whitespace-nowrap"
+                                        :class="pestana === '{{ $clave }}' ? 'border-acento text-texto' : 'border-transparent text-secundario hover:text-texto'">{{ $nombre }}</button>
+                            @endforeach
+                        </div>
 
-                        @include('partidos._grupos_de_mercado', ['grupos' => $porMercado['bet365']])
+                        <div x-show="pestana === 'bet365'" role="tabpanel">
+                            @if ($porMercado['bet365'] === [])
+                                <p class="text-sm text-secundario">Sin opciones con nivel.</p>
+                            @endif
+                            <div class="grid gap-3 2xl:grid-cols-2 2xl:items-start">
+                                @foreach ($porMercado['bet365'] as $caja)
+                                    @include('partidos._caja_de_mercado')
+                                @endforeach
+                            </div>
+                        </div>
 
                         {{-- Lo de un solo equipo: Bet365 tiene una sola línea por equipo y la elige la casa --}}
-                        @if ($porMercado['otros'] !== [])
-                            <div class="mt-5 border-t border-borde pt-4 space-y-3" @if (! $otrosConNivel) x-show="bajas" style="display: none" @endif>
-                                <div>
-                                    <h3 class="font-titulo text-sm font-semibold uppercase tracking-wide text-texto">Otros datos</h3>
-                                    <p class="text-xs text-secundario">Bet365 ofrece una sola línea por equipo (la elige la casa): revisa si coincide.</p>
-                                </div>
-                                @include('partidos._grupos_de_mercado', ['grupos' => $porMercado['otros']])
+                        <div x-show="pestana === 'otros'" style="display: none" role="tabpanel">
+                            <p class="mb-3 text-xs text-secundario">Otros datos: Bet365 ofrece una sola línea por equipo (la elige la casa): revisa si coincide.</p>
+                            @if ($porMercado['otros'] === [])
+                                <p class="text-sm text-secundario">Sin opciones con nivel.</p>
+                            @endif
+                            <div class="grid gap-3 2xl:grid-cols-2 2xl:items-start">
+                                @foreach ($porMercado['otros'] as $caja)
+                                    @include('partidos._caja_de_mercado')
+                                @endforeach
                             </div>
-                        @endif
+                        </div>
 
                         @if ($cuantasBaja)
                             <button type="button" @click="bajas = ! bajas" class="mt-4 w-full min-h-boton rounded-fila border border-borde text-sm font-semibold text-secundario hover:text-texto">
@@ -105,81 +174,60 @@
                         <p class="mt-3 text-xs text-apagado">
                             El nivel sale de la probabilidad y los topes. "Sobre lo normal": la probabilidad menos lo que pasa en un partido
                             cualquiera de la liga. Casi segura: pasa en el {{ round(config('presentacion.casi_segura') * 100) }} % o más de los
-                            partidos de la liga. "En Bet365": cómo aparece esa línea allí (tiros de esquina y tarjetas del partido: la principal es la misma .5;
-                            los alternativos usan líneas enteras).
+                            partidos de la liga. "Bet365" en ámbar: cómo aparece esa línea allí (tiros de esquina y tarjetas del partido: la
+                            principal es la misma .5; los alternativos usan líneas enteras).@if ($fold) "+": agregar a Mi fold.@endif
                         </p>
                     </x-tarjeta>
                 </div>
 
-                {{-- Derecha: números del partido --}}
-                <div class="space-y-4 min-w-0">
-                    <x-tarjeta titulo="Resultado (90 minutos)">
-                        <x-barra-1x2 :local="$m['1x2']['local']" :empate="$m['1x2']['empate']" :visita="$m['1x2']['visita']" :nombres="$lados" />
-                        <div class="mt-3 grid grid-cols-3 gap-2 text-center text-xs text-secundario">
-                            @foreach (['1x' => "{$local} o Empate", '12' => "{$local} o {$visita}", 'x2' => "Empate o {$visita}"] as $clave => $etiqueta)
-                                <div class="min-w-0 rounded-fila bg-fila px-1.5 py-2">
-                                    <div class="break-words leading-tight">{{ $etiqueta }}</div>
-                                    <div class="font-titulo text-base font-bold text-texto">{{ $pct($m['doble_oportunidad'][$clave]) }}</div>
-                                </div>
-                            @endforeach
-                        </div>
-                    </x-tarjeta>
-
-                    <x-tarjeta titulo="Goles">
-                        <div class="grid grid-cols-[1fr_auto_1fr] items-center text-center mb-3">
-                            <div class="font-titulo text-2xl font-bold text-texto">{{ number_format($p->expected_home, 2) }}</div>
-                            <div class="text-xs text-secundario px-2">goles esperados</div>
-                            <div class="font-titulo text-2xl font-bold text-texto">{{ number_format($p->expected_away, 2) }}</div>
-                        </div>
-
+                {{-- Números del partido y, al final de la columna, las cuotas (solo se muestran) --}}
+                <div class="order-4 space-y-4 min-w-0 xl:order-none">
+                    <x-tarjeta titulo="Goles · Más/Menos de">
                         <table class="w-full text-sm text-center tabular-nums">
                             <thead>
-                                <tr><th class="text-left py-1 {{ $th }}">Goles · Más/Menos de</th><th class="{{ $th }}">Más</th><th class="{{ $th }}">Menos</th></tr>
+                                <tr><th class="text-left py-1 {{ $th }}">Línea</th><th class="{{ $th }}">Más</th><th class="{{ $th }}">Menos</th></tr>
                             </thead>
                             <tbody class="divide-y divide-borde">
                                 @foreach (['1.5', '2.5', '3.5'] as $linea)
                                     <tr>
                                         <td class="text-left py-2 text-secundario">{{ $linea }}</td>
-                                        <td class="font-semibold text-texto">{{ $pct($m['goles']["mas_{$linea}"]) }}</td>
-                                        <td class="font-semibold text-texto">{{ $pct($m['goles']["menos_{$linea}"]) }}</td>
+                                        <td class="font-semibold text-texto">{{ $pct($m['goles']["mas_{$linea}"] ?? null) }}</td>
+                                        <td class="font-semibold text-texto">{{ $pct($m['goles']["menos_{$linea}"] ?? null) }}</td>
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
+                    </x-tarjeta>
 
-                        <div class="mt-3">
-                            <x-fila-prob nombre="Ambos equipos anotarán: Sí" :p="$m['ambos_marcan']['si']" />
-                            @foreach ($lados as $lado => $equipo)
-                                <x-fila-prob :nombre="$equipo.' anotará'" :p="$m['goles_'.$lado]['marca']" />
-                                <x-fila-prob :nombre="$equipo.': 2 goles o más'" :p="$m['goles_'.$lado]['mas_1.5']" />
-                            @endforeach
-                        </div>
-
-                        <p class="mt-3 text-xs text-secundario">Marcador correcto: los más probables</p>
-                        <div class="mt-1 flex flex-wrap gap-2">
-                            @foreach (collect($m['marcador'])->sortDesc() as $marcador => $prob)
-                                <span class="rounded-fila bg-fila px-2.5 py-1.5 text-sm text-texto"><b>{{ $marcador }}</b> <span class="text-secundario">{{ $pct($prob) }}</span></span>
+                    <x-tarjeta titulo="Marcador más probable">
+                        <div class="space-y-2">
+                            @foreach (collect($m['marcador'] ?? [])->sortDesc()->take(3) as $marcador => $prob)
+                                <div class="flex items-center justify-between rounded-fila bg-fila px-3 py-2 text-sm">
+                                    <span class="font-titulo text-base font-bold text-texto">{{ $marcador }}</span>
+                                    <span class="font-semibold tabular-nums text-texto">{{ $pct($prob) }}</span>
+                                </div>
                             @endforeach
                         </div>
                     </x-tarjeta>
 
-                    @if (! empty($d['xg']))
-                        <x-tarjeta titulo="Segunda lectura con xG">
-                            <p class="text-sm text-secundario">Según la calidad de las ocasiones: {{ number_format($d['xg']['goles_local'], 2) }} – {{ number_format($d['xg']['goles_visita'], 2) }} goles esperados.</p>
-                            <x-barra-1x2 class="mt-2" :local="$d['xg']['local']" :empate="$d['xg']['empate']" :visita="$d['xg']['visita']" :nombres="$lados" />
-                            <p class="mt-2 text-sm text-secundario">Más de 2.5: <b class="text-texto">{{ $pct($d['xg']['mas_2.5']) }}</b> · Ambos anotan: <b class="text-texto">{{ $pct($d['xg']['ambos']) }}</b></p>
-                            <p class="mt-2 text-xs text-apagado">Solo referencia: no cambia las probabilidades oficiales.</p>
-                        </x-tarjeta>
-                    @endif
-
-                    @include('partidos._como_llegan')
-
-                    @include('partidos._tabla')
+                    @include('partidos._cuotas')
                 </div>
             </div>
 
-            {{-- El resto, en dos columnas en la PC --}}
-            <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
+            {{-- El resto de los números, debajo --}}
+            <h2 class="pt-2 text-sm font-semibold uppercase tracking-wide text-secundario">Más datos del partido</h2>
+            <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3 md:items-start">
+                @if (! empty($d['xg']))
+                    <x-tarjeta titulo="Segunda lectura con xG">
+                        <p class="text-sm text-secundario">Según la calidad de las ocasiones: {{ number_format($d['xg']['goles_local'], 2) }} – {{ number_format($d['xg']['goles_visita'], 2) }} goles esperados.</p>
+                        <x-barra-1x2 class="mt-2" :local="$d['xg']['local']" :empate="$d['xg']['empate']" :visita="$d['xg']['visita']" :nombres="$lados" />
+                        <p class="mt-2 text-sm text-secundario">Más de 2.5: <b class="text-texto">{{ $pct($d['xg']['mas_2.5']) }}</b> · Ambos anotan: <b class="text-texto">{{ $pct($d['xg']['ambos']) }}</b></p>
+                        <p class="mt-2 text-xs text-apagado">Solo referencia: no cambia las probabilidades oficiales.</p>
+                    </x-tarjeta>
+                @endif
+
+                @include('partidos._tabla')
+
                 @if ($p->model === 'liga')
                     <x-tarjeta titulo="Fuerza de cada equipo" class="min-w-0">
                         <table class="w-full text-sm text-center tabular-nums">
@@ -357,19 +405,5 @@
                 @endif
             </div>
         @endif
-
-        {{-- Siempre al final: la cuota no participa en ningún cálculo del modelo --}}
-        <section class="rounded-tarjeta border-2 border-dashed border-apagado/60 p-4">
-            <h3 class="font-titulo text-sm font-semibold uppercase tracking-wide text-secundario">Cuota Bet365 (referencia)</h3>
-            <p class="mt-1 mb-3 text-xs text-apagado">Solo referencia: el modelo nunca las usa.</p>
-            @forelse ($cuotas as $c)
-                <div class="flex justify-between py-1.5 text-sm">
-                    <span class="text-secundario">{{ $c['nombre'] }}</span>
-                    <span class="font-semibold tabular-nums text-texto">{{ number_format($c['cuota'], 2) }}</span>
-                </div>
-            @empty
-                <p class="text-sm text-secundario">Sin cuota guardada para este partido.</p>
-            @endforelse
-        </section>
     </div>
 </x-app-layout>

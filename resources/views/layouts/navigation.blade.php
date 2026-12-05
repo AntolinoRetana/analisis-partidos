@@ -1,4 +1,5 @@
-{{-- Menú: abajo fijo en el celular, arriba en una barra horizontal en la PC. El fold en armado vive en la sesión. --}}
+{{-- Menú: abajo fijo en el celular, arriba en una barra delgada en la PC. El fold en armado vive en la sesión: el número
+     es cuántas selecciones tiene. --}}
 @php
     $enFold = app(\App\Apuestas\FoldEnArmado::class)->cuantas();
     $secciones = [
@@ -9,21 +10,21 @@
     ];
 @endphp
 
-{{-- Barra de arriba: en la PC lleva el menú; en el celular, solo el nombre y la cuenta --}}
+{{-- Barra de arriba, delgada: en la PC lleva las pestañas (la activa con raya turquesa abajo); en el celular, solo el
+     nombre y la cuenta (el menú va abajo) --}}
 <nav x-data="{ cuenta: false }" class="sticky top-0 z-40 bg-menu border-b border-borde">
-    <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
-        <a href="{{ route('dashboard') }}" class="font-titulo font-bold text-lg text-texto whitespace-nowrap">
-            <span class="text-acento">●</span> {{ config('app.name') }}
+    <div class="max-w-pagina mx-auto px-4 md:px-8 h-12 flex items-stretch justify-between gap-6">
+        <a href="{{ route('dashboard') }}" class="flex items-center gap-2 font-titulo font-bold text-base text-texto whitespace-nowrap">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-acento" aria-hidden="true"></span> {{ config('app.name') }}
         </a>
 
-        <div class="hidden md:flex items-center gap-1 flex-1">
+        <div class="hidden md:flex items-stretch gap-6 flex-1">
             @foreach ($secciones as $s)
                 <a href="{{ route($s['ruta']) }}" @class([
-                    'inline-flex items-center gap-2 min-h-boton px-3 rounded-fila text-sm font-semibold',
-                    'bg-fila text-acento' => $s['activa'],
-                    'text-secundario hover:text-texto' => ! $s['activa'],
+                    'inline-flex items-center gap-2 border-b-2 -mb-px text-sm font-semibold',
+                    'border-acento text-texto' => $s['activa'],
+                    'border-transparent text-secundario hover:text-texto' => ! $s['activa'],
                 ]) @if ($s['activa']) aria-current="page" @endif>
-                    <x-icono :nombre="$s['icono']" class="w-5 h-5" />
                     {{ $s['nombre'] }}@if (! empty($s['numero']))<span class="sr-only"> ({{ $s['numero'] }})</span>@endif
                     @if (! empty($s['numero']))
                         <span aria-hidden="true" class="min-w-[1.25rem] h-5 px-1 rounded-full bg-acento text-fondo text-xs font-bold inline-flex items-center justify-center">{{ $s['numero'] }}</span>
@@ -32,12 +33,13 @@
             @endforeach
         </div>
 
-        <div class="relative" @click.outside="cuenta = false">
-            <button type="button" @click="cuenta = ! cuenta" class="inline-flex items-center gap-2 min-h-boton px-3 rounded-fila text-sm font-semibold text-secundario hover:text-texto" aria-haspopup="true" :aria-expanded="cuenta">
+        <div class="relative flex items-center" @click.outside="cuenta = false">
+            <button type="button" @click="cuenta = ! cuenta" class="inline-flex items-center gap-2 min-h-boton px-2 rounded-fila text-sm font-semibold text-secundario hover:text-texto" aria-haspopup="true" :aria-expanded="cuenta">
                 <x-icono nombre="cuenta" class="w-5 h-5" />
-                <span class="hidden sm:inline max-w-[10rem] truncate">{{ Auth::user()->name }}</span>
+                <span class="hidden sm:inline max-w-[12rem] truncate">{{ Auth::user()->name }}</span>
+                <span aria-hidden="true">▾</span>
             </button>
-            <div x-show="cuenta" x-transition style="display: none" class="absolute right-0 mt-1 w-56 rounded-tarjeta bg-tarjeta border border-borde shadow-xl py-1">
+            <div x-show="cuenta" x-transition style="display: none" class="absolute right-0 top-full mt-1 w-56 rounded-tarjeta bg-tarjeta border border-borde shadow-xl py-1">
                 <p class="px-4 py-2 text-xs text-apagado truncate">{{ Auth::user()->email }}</p>
                 @if (Auth::user()->esAdmin())
                     <a href="{{ route('admin.index') }}" class="flex items-center min-h-boton px-4 text-sm text-texto hover:bg-fila">Administración</a>

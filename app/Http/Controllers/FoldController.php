@@ -43,7 +43,12 @@ class FoldController extends Controller
             return back()->withErrors(['apuesta' => $error]);
         }
 
-        return redirect()->route('apuestas.fold')->with('aviso', 'Agregada al fold: '.OpcionesParaAnotar::texto($partido, $m->market, $m->selection).'.');
+        $aviso = 'Agregada al fold: '.OpcionesParaAnotar::texto($partido, $m->market, $m->selection).'.';
+
+        // Desde el botón "+" del reporte se vuelve al reporte, para seguir eligiendo
+        return $request->boolean('volver_al_reporte')
+            ? redirect()->route('partidos.show', $partido)->with('aviso', $aviso.' Mi fold: '.$fold->cuantas().'.')
+            : redirect()->route('apuestas.fold')->with('aviso', $aviso);
     }
 
     // Selección escrita a mano (solo sirve para anotar el fold en real)

@@ -55,13 +55,16 @@ beforeEach(function () {
     $this->usuario = User::factory()->create();
 });
 
-it('muestra por partido la mejor opción de cada tipo, ordenando por nivel y después sobre lo normal', function () {
+it('muestra en cada tarjeta las 2 mejores de Bet365, ordenando por nivel y después sobre lo normal', function () {
     $this->actingAs($this->usuario)->get('/dashboard')
         ->assertOk()
-        // Barcelona va primero: su mejor opción (Alta, +33) supera a la de Getafe (Alta, +4), aunque juegue más tarde
+        // Barcelona va primero: su mejor opción (Alta, +33) supera a la de Getafe (Alta, +4), aunque juegue más tarde.
+        // Solo las 2 mejores de Bet365; lo de un solo equipo, plegado en "Otros datos (N)"
         ->assertSeeInOrder(['Barcelona – Celta', 'Resultado final', 'Barcelona', '+33 sobre lo normal', 'Doble oportunidad',
-            'Barcelona o Empate', 'Pierdes solo si gana Celta', '+20 sobre lo normal', 'Goles · Más/Menos de', 'Más de 1.5',
+            'Barcelona o Empate', 'Pierdes solo si gana Celta', '+20 sobre lo normal', 'Otros datos (1)',
             'Celta · Anotará', 'Getafe – Alaves', 'Menos de 3.5', '+4 sobre lo normal'])
+        // La tercera de Bet365 (más de 1.5) no cabe en la tarjeta
+        ->assertDontSee('Más de 1.5')
         // Casi segura oculta por defecto; nivel mínimo Media-alta por defecto (córners es Media)
         ->assertDontSee('Celta · Goles Más/Menos de')
         ->assertDontSee('En Bet365')
@@ -79,7 +82,7 @@ it('filtra por tipo de mercado, por nivel y muestra las casi seguras si se pide'
 
     // Córners totales: con la línea como la escribe Bet365
     $this->actingAs($this->usuario)->get('/dashboard?nivel=media&tipo=corners')
-        ->assertSeeInOrder(['Tiros de esquina', 'Más de 8.5 (9 o más)', 'En Bet365: 8.5 si es la línea principal; en alternativos: Más de 8'])
+        ->assertSeeInOrder(['Tiros de esquina', 'Más de 8.5 (9 o más)', 'Bet365: 8.5 · alternativos: Más de 8'])
         ->assertDontSee('Más de 1.5');
 
     $this->actingAs($this->usuario)->get('/dashboard?tipo=ambos')
@@ -102,7 +105,7 @@ it('dice arriba de cada tarjeta quién es el favorito, la barra 1 / X / 2 y los 
     $this->actingAs($this->usuario)->get('/dashboard')
         ->assertOk()
         ->assertSeeInOrder(['Barcelona – Celta', 'Favorito: Barcelona (78 %)', '78 %', '14 %', '8 %',
-            'Goles esperados:', '1.5 – 1.0', 'goles en lo normal', '+33 sobre lo normal'])
+            'Goles', '1.5 – 1.0', '+33 sobre lo normal'])
         // Nadie pasa del 45 %
         ->assertSeeInOrder(['Getafe – Alaves', 'Partido parejo']);
 
@@ -139,12 +142,12 @@ it('un partido terminado lleva la insignia "Final" y cada opción su ✓ o ✗',
     $barcelona->update(['status' => 'FT', 'home_goals' => 2, 'away_goals' => 0]);
     $mercados = $barcelona->predictions()->sole()->markets();
     (clone $mercados)->where('market', '1x2')->where('selection', 'local')->update(['outcome' => 'acierto']);
-    (clone $mercados)->where('market', 'goles')->update(['outcome' => 'fallo']);
+    (clone $mercados)->where('market', 'doble_oportunidad')->update(['outcome' => 'fallo']);
     $this->travelTo('2026-12-02 23:00');
 
     $this->actingAs($this->usuario)->get('/dashboard')
         ->assertOk()
-        ->assertSeeInOrder(['Final: 2-0', 'Barcelona – Celta', '+33 sobre lo normal', '✓', 'acertó', 'Más de 1.5', '✗', 'falló'])
+        ->assertSeeInOrder(['Final: 2-0', 'Barcelona – Celta', '+33 sobre lo normal', '✓', 'acertó', 'Barcelona o Empate', '✗', 'falló'])
         // Ya jugado: sin el aviso de bajas
         ->assertSeeInOrder(['Barcelona – Celta', 'Getafe – Alaves', 'Sin datos de bajas']);
 });
@@ -153,8 +156,8 @@ it('pone primero lo que se apuesta en Bet365 y después "Otros datos" (lo de un 
     $this->actingAs($this->usuario)->get('/dashboard')
         ->assertOk()
         // "Celta · Anotará" tiene más "sobre lo normal" que algunas de Bet365, pero va después, en Otros datos
-        ->assertSeeInOrder(['Barcelona – Celta', 'Resultado final', 'Doble oportunidad', 'Goles · Más/Menos de',
-            'Otros datos', 'Bet365 ofrece una sola línea por equipo (la elige la casa): revisa si coincide.', 'Celta · Anotará',
+        ->assertSeeInOrder(['Barcelona – Celta', 'Resultado final', 'Doble oportunidad',
+            'Otros datos (1)', 'Bet365 ofrece una sola línea por equipo (la elige la casa): revisa si coincide.', 'Celta · Anotará',
             'Getafe – Alaves']);
 
     $this->actingAs($this->usuario)->get('/dashboard?vista=opciones')
@@ -167,16 +170,19 @@ it('muestra los córners y las tarjetas esperados guardados, y no el "Mayor núm
     $p->update(['details' => ['conteos' => ['corners' => ['local' => 7.08, 'visita' => 3.2], 'tarjetas' => ['local' => 1.9, 'visita' => 2.36]]]]);
     $p->markets()->create(['market' => 'corners_quien_mas', 'selection' => 'local', 'probability' => 0.80, 'confidence' => 'alta', 'usual' => 0.45]);
 
+    // Tres cuadros: goles, córners y tarjetas esperados (local – visita)
     $respuesta = $this->actingAs($this->usuario)->get('/dashboard?nivel=media')
         ->assertOk()
-        ->assertSeeInOrder(['Barcelona – Celta', 'Goles esperados:', 'Córners esperados:', 'Barcelona 7.1 – Celta 3.2', '(total 10.3)',
-            'Tarjetas esperadas:', 'Barcelona 1.9 – Celta 2.4', '(total 4.3)'])
-        ->assertDontSee('Tiros de esquina · Mayor número')
-        // La mejor de córners pasa a ser la del total
-        ->assertSee('Más de 8.5 (9 o más)');
+        ->assertSeeInOrder(['Barcelona – Celta', 'Goles', '1.5 – 1.0', 'Córners', '7.1 – 3.2', 'Tarjetas', '1.9 – 2.4', 'Getafe – Alaves']);
 
-    // Getafe no tiene conteos guardados: sin esas líneas
-    expect(substr_count($respuesta->getContent(), 'Córners esperados'))->toBe(1);
+    // Getafe no tiene conteos guardados: sin esos cuadros
+    expect(substr_count($respuesta->getContent(), '7.1 – 3.2'))->toBe(1)
+        ->and(substr_count($respuesta->getContent(), '>Córners<'))->toBe(1);
+
+    // Con el filtro de córners, la mejor es la del total: "Mayor número" no va en la tarjeta
+    $this->actingAs($this->usuario)->get('/dashboard?nivel=media&tipo=corners')
+        ->assertDontSee('Tiros de esquina · Mayor número')
+        ->assertSee('Más de 8.5 (9 o más)');
 
     // En el resumen del reporte, las mismas frases (el resumen también usa más de 2.5 y ambos marcan)
     $p->markets()->create(['market' => 'goles', 'selection' => 'mas_2.5', 'probability' => 0.55, 'confidence' => 'media', 'usual' => 0.50]);
@@ -192,13 +198,21 @@ it('el reporte separa lo que se apuesta en Bet365 de "Otros datos", y el "Mayor 
     $p->markets()->create(['market' => 'corners_quien_mas', 'selection' => 'local', 'probability' => 0.80, 'confidence' => 'alta', 'usual' => 0.45]);
     $p->markets()->create(['market' => 'corners_local', 'selection' => 'mas_4.5', 'probability' => 0.70, 'confidence' => 'media', 'usual' => 0.50]);
 
-    $grupos = (new ConfianzaDelPartido($p->fresh('markets'), 'Barcelona', 'Celta'))->porMercado();
-    $mercados = fn (array $parte) => collect($parte)->flatMap(fn ($g) => [...$g['opciones'], ...$g['bajas']])->pluck('mercado')->unique()->values()->all();
+    $p->update(['details' => ['conteos' => ['corners' => ['local' => 7.08, 'visita' => 3.2]]]]);
 
-    expect(array_keys($grupos['bet365']))->toBe(['ganador', 'doble', 'goles', 'remates', 'corners'])
-        ->and($mercados($grupos['bet365']))->toContain('Tiros de esquina · Mayor número', 'Tiros de esquina')
-        ->and(array_keys($grupos['otros']))->toBe(['por_equipo', 'corners'])
-        ->and($mercados($grupos['otros']))->toBe(['Celta · Goles Más/Menos de', 'Celta · Anotará', 'Barcelona · Tiros de esquina']);
+    // Un recuadro por mercado: el nombre va una sola vez, arriba, con lo esperado cuando lo hay
+    $cajas = (new ConfianzaDelPartido($p->fresh('markets'), 'Barcelona', 'Celta'))->porMercado();
+    $nombres = fn (array $parte) => array_column($parte, 'nombre');
+    $esperados = fn (array $parte) => array_column($parte, 'esperados', 'nombre');
+
+    expect($nombres($cajas['bet365']))->toBe(['Resultado final', 'Doble oportunidad', 'Goles · Más/Menos de', 'Remates',
+        'Tiros de esquina · Mayor número', 'Tiros de esquina'])
+        ->and($esperados($cajas['bet365']))->toMatchArray(['Goles · Más/Menos de' => '2.5', 'Tiros de esquina' => '10.3',
+            'Tiros de esquina · Mayor número' => '7.1 – 3.2', 'Resultado final' => null])
+        ->and($nombres($cajas['otros']))->toBe(['Celta · Goles Más/Menos de', 'Celta · Anotará', 'Barcelona · Tiros de esquina'])
+        ->and($esperados($cajas['otros']))->toMatchArray(['Barcelona · Tiros de esquina' => '7.1', 'Celta · Goles Más/Menos de' => '1.0'])
+        // Cada fila sabe qué opción es, para el botón "+" de Mi fold
+        ->and($cajas['bet365'][0]['opciones'][0]['valor'])->toBe('1x2|local');
 });
 
 it('clasifica cada mercado: en Bet365 o en "Otros datos"', function () {
@@ -212,4 +226,12 @@ it('clasifica cada mercado: en Bet365 o en "Otros datos"', function () {
         'remates_local', 'remates_visita', 'remates_a_puerta_local', 'remates_a_puerta_visita', 'doblete_local', 'doblete_visita'] as $mercado) {
         expect(TiposDeMercado::enBet365($mercado))->toBeFalse($mercado);
     }
+});
+
+it('"Hoy y mañana" llega hasta el fin de mañana', function () {
+    ($this->partido)('Sevilla', 'Betis', '2026-12-03 20:00', [['1x2', 'local', 0.80, 'alta', 0.45]]);
+
+    $this->actingAs($this->usuario)->get('/dashboard?dias=2')
+        ->assertOk()->assertSee('Hoy y mañana')->assertSee('Barcelona – Celta')->assertDontSee('Sevilla – Betis');
+    $this->actingAs($this->usuario)->get('/dashboard?dias=7')->assertSee('Sevilla – Betis');
 });

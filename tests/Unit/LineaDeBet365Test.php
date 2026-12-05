@@ -7,10 +7,10 @@ use App\Services\Presentacion\NombreDeOpcion;
 // modelo) y alternativos con líneas enteras (con "Exactamente" aparte)
 it('da la línea principal y la de los alternativos de córners y tarjetas totales', function () {
     expect(LineaDeBet365::traducir('corners_total', 'mas_9.5'))->toBe(['principal' => '9.5', 'alternativo' => 'Más de 9',
-        'rango' => '10 o más', 'texto' => '9.5 si es la línea principal; en alternativos: Más de 9'])
+        'rango' => '10 o más', 'texto' => '9.5 · alternativos: Más de 9'])
         ->and(LineaDeBet365::traducir('corners_total', 'menos_10.5'))->toBe(['principal' => '10.5', 'alternativo' => 'Menos de 11',
-            'rango' => '10 o menos', 'texto' => '10.5 si es la línea principal; en alternativos: Menos de 11'])
-        ->and(LineaDeBet365::traducir('tarjetas_total', 'menos_4.5')['texto'])->toBe('4.5 si es la línea principal; en alternativos: Menos de 5')
+            'rango' => '10 o menos', 'texto' => '10.5 · alternativos: Menos de 11'])
+        ->and(LineaDeBet365::traducir('tarjetas_total', 'menos_4.5')['texto'])->toBe('4.5 · alternativos: Menos de 5')
         ->and(LineaDeBet365::traducir('tarjetas_total', 'menos_4.5')['rango'])->toBe('4 o menos')
         ->and(LineaDeBet365::traducir('tarjetas_total', 'mas_3.5')['alternativo'])->toBe('Más de 3')
         ->and(LineaDeBet365::traducir('tarjetas_total', 'mas_3.5')['rango'])->toBe('4 o más');
@@ -29,9 +29,9 @@ it('muestra los nombres de Bet365 con la línea traducida, solo en pantalla', fu
     $partes = fn ($m, $o) => NombreDeOpcion::partes($m, $o, 'Barcelona', 'Celta');
 
     expect($partes('corners_total', 'mas_9.5'))->toBe(['mercado' => 'Tiros de esquina', 'opcion' => 'Más de 9.5 (10 o más)', 'nota' => null,
-        'bet365' => 'En Bet365: 9.5 si es la línea principal; en alternativos: Más de 9'])
+        'bet365' => 'Bet365: 9.5 · alternativos: Más de 9'])
         ->and($partes('tarjetas_total', 'menos_4.5'))->toBe(['mercado' => 'Tarjetas', 'opcion' => 'Menos de 4.5 (4 o menos)', 'nota' => null,
-            'bet365' => 'En Bet365: 4.5 si es la línea principal; en alternativos: Menos de 5'])
+            'bet365' => 'Bet365: 4.5 · alternativos: Menos de 5'])
         ->and($partes('corners_local', 'mas_4.5'))->toBe(['mercado' => 'Barcelona · Tiros de esquina', 'opcion' => 'Más de 4.5', 'nota' => null, 'bet365' => null])
         ->and($partes('corners_quien_mas', 'visita'))->toBe(['mercado' => 'Tiros de esquina · Mayor número', 'opcion' => 'Celta', 'nota' => null, 'bet365' => null])
         ->and($partes('goles', 'mas_2.5'))->toBe(['mercado' => 'Goles · Más/Menos de', 'opcion' => 'Más de 2.5', 'nota' => null, 'bet365' => null])

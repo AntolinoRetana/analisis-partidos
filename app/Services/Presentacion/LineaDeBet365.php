@@ -12,7 +12,7 @@ final class LineaDeBet365
     private const MERCADOS = ['corners_total', 'tarjetas_total'];
 
     // ['principal' => '9.5', 'alternativo' => 'Más de 9', 'rango' => '10 o más',
-    //  'texto' => '9.5 si es la línea principal; en alternativos: Más de 9'] o null si esa opción no se traduce
+    //  'texto' => '9.5 · alternativos: Más de 9'] o null si esa opción no se traduce. En pantalla: "Bet365: " + texto
     public static function traducir(string $mercado, string $opcion): ?array
     {
         if (! in_array($mercado, self::MERCADOS, true) || ! preg_match('/^(mas|menos)_(\d+)\.5$/', $opcion, $m)) {
@@ -29,7 +29,7 @@ final class LineaDeBet365
             'principal' => $principal,
             'alternativo' => $alternativo,
             'rango' => $rango,
-            'texto' => "{$principal} si es la línea principal; en alternativos: {$alternativo}",
+            'texto' => "{$principal} · alternativos: {$alternativo}",
         ];
     }
 }

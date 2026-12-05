@@ -21,9 +21,9 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 
 1. **El modelo NUNCA usa cuotas de casas de apuestas.** Todo pronóstico sale solo de datos de fútbol.
    - Las cuotas (Bet365, desde API-Football o los CSV) se guardan en una tabla aparte (`odds_reference`).
-   - Las clases del modelo no pueden leer esa tabla. Solo la capa de presentación la muestra, al final,
-     como "Cuota Bet365 (referencia)". Esa tarjeta solo muestra la cuota: no la compara con el modelo ni opina
-     (decisión del usuario, 2026-12-03).
+   - Las clases del modelo no pueden leer esa tabla. Solo la capa de presentación la muestra, en el recuadro punteado
+     "Cuotas de referencia" del reporte (al final de la columna derecha; "Solo para medir después. El modelo no las
+     usa."). Ese recuadro solo muestra la cuota: no la compara con el modelo ni opina (decisión del usuario, 2026-12-03).
    - Las cuotas que el usuario anota en sus apuestas (Fase 5) van solo a las tablas de apuestas (`bets`,
      `bet_selections`): sirven para medir la ganancia, nunca se comparan con la probabilidad ni recomiendan apuestas.
    - Si alguna vez una tarea pide mezclar cuotas en el cálculo, detente y avisa.
@@ -38,7 +38,7 @@ de las cuotas. No copiar colores ni logos de Bet365.
 
 - **Colores** (`tailwind.config.js`): `fondo` #0E1116, `tarjeta` #171B22 con borde `borde` #222832, `fila` #1F242D,
   `menu` #12161C; texto `texto` #E8EAED, `secundario` #9AA3AE, `apagado` #7C8591; acento `acento` #5EEAD4 (turquesa);
-  `ambar` #FBBF24 (avisos, ✗, "En Bet365"); `peligro` #F87171 (borrar, quitar). Barra 1X2: local #5EEAD4, empate
+  `ambar` #FBBF24 (avisos, ✗, "Bet365: …"); `peligro` #F87171 (borrar, quitar). Barra 1X2: local #5EEAD4, empate
   #4B5563, visita #F59E0B.
 - **Contraste 4.5:1 como mínimo.** `apagado` solo sobre `fondo`, `tarjeta` o `menu`: sobre `fila` o la insignia Baja no
   llega (4.2 y 3.8); ahí va `secundario`.
@@ -50,12 +50,22 @@ de las cuotas. No copiar colores ni logos de Bet365.
   Botones y enlaces que se tocan: 44 px de alto como mínimo (`min-h-boton`).
 - **Formularios:** `resources/css/app.css` pone oscuros todos los campos aunque la vista no les ponga clases. En una fila
   con campo y botón: `flex-1 min-w-0` al campo y `shrink-0` al botón (si no, la página se sale en el celular).
-- **Menú:** Partidos, Historial, Apuestas y Mi fold (con su número), con iconos SVG (`x-icono`). En el celular, fijo
-  abajo; en PC, arriba. La cuenta (perfil, administración, salir) va en el menú de arriba a la derecha.
-- **Lista:** tarjetas en cuadrícula `repeat(auto-fill, minmax(340px, 1fr))` (3 columnas en PC, 2 en tableta, 1 en el
-  celular): liga y hora, equipos, "Favorito: X (74 %)" o "Partido parejo", barra 1X2, goles esperados, córners y
-  tarjetas esperados ("Córners esperados: A 7.1 – B 3.2 (total 10.3)", solo si están guardados en `details.conteos`; en
-  copas no hay), mejores opciones y aviso de bajas. La tarjeta no muestra "Mayor número" de córners
+- **Ancho (2026-12-04):** contenedor `max-w-pagina` (1680 px) centrado, con 32 px a los lados en PC (`md:px-8`) y 16 en
+  el celular.
+- **Menú:** barra fina arriba (48 px): punto turquesa y nombre a la izquierda; pestañas Partidos, Historial, Apuestas y
+  Mi fold (la activa con raya turquesa de 2 px abajo; Mi fold con un globito con las selecciones del fold en armado,
+  `FoldEnArmado::cuantas`); a la derecha, el usuario con "▾" (perfil, administración, salir). En el celular, las
+  pestañas van en el menú fijo de abajo con iconos SVG (`x-icono`), no en una hamburguesa.
+- **Filtros de la lista (en una fila; en el celular se acomodan en varias):** segmentado "Hoy y mañana / 7 días /
+  14 días" (`dias` = 2, 7 o 14), menús Alpine "Liga: Todas ▾", "Mercado: Todos ▾" y "Nivel: Media-alta o más ▾", casilla
+  "Ocultar casi seguras" y, a la derecha, segmentado "Partidos / Mejores opciones". Mismos parámetros de la URL. Debajo de
+  1536 px los botones tienen menos relleno (`px-3`) para que todo quepa en una fila a 1280.
+- **Lista:** tarjetas en cuadrícula `repeat(auto-fill, minmax(min(290px, 100%), 1fr))`: 5 a 1600 px, 4 a 1280, 1 en el
+  celular. Cada tarjeta: liga y hora, equipos, "Favorito: X (74 %)" o "Partido parejo", barra 1X2 de 6 px (si no cabe,
+  se corta el nombre, nunca el porcentaje), tres cuadritos Goles / Córners / Tarjetas esperados ("2.0 – 0.8", local –
+  visita; córners y tarjetas solo si están guardados en `details.conteos`: en copas, solo Goles), las 2 mejores opciones
+  de Bet365, "Otros datos (N) ▾" plegado (lo de un solo equipo) y el aviso de bajas. Toda la tarjeta lleva al reporte
+  (enlace estirado; lo que se toca dentro va con `relative z-10`). La tarjeta no muestra "Mayor número" de córners
   (`presentacion.fuera_de_la_tarjeta`; sigue en el reporte). Partido terminado: insignia blanca "Final: 2-1" y cada
   opción con ✓ (turquesa) o ✗ (ámbar).
 - **Primero lo que se apuesta en Bet365** (2026-12-04, `presentacion.en_bet365`, `TiposDeMercado::enBet365`): resultado
@@ -63,27 +73,44 @@ de las cuotas. No copiar colores ni logos de Bet365.
   número" (córners, tarjetas, remates y remates al arco), ambos recibirán tarjetas, goleador y marcador correcto. Lo de
   un solo equipo (goles, córners, tarjetas, remates y remates al arco) y el doblete van después, en "Otros datos", con
   "Bet365 ofrece una sola línea por equipo (la elige la casa): revisa si coincide." Vale para la tarjeta, la vista
-  "Opciones" y "Confianza por mercado" del reporte; dentro de cada parte, el orden de siempre (nivel y sobre lo normal).
+  "Mejores opciones" y "Confianza por mercado" del reporte; dentro de cada parte, el orden de siempre (nivel y sobre lo normal).
   Solo cambia el orden en pantalla.
-- **Reporte:** cabecera (liga, jornada, fecha, equipos), botones "Anotar apuesta" (turquesa lleno) y "Agregar al fold"
-  (borde turquesa), "En resumen" (también córners y tarjetas esperados), bajas (el formulario del administrador va plegado en "Marcar una baja"), "Confianza
-  por mercado" agrupada por mercado (3 por grupo y "Ver N más"), "Cómo llegan" (últimos 5 en cuadros G/E/P, el más
-  reciente a la derecha) y al final la cuota Bet365 en un recuadro punteado ("Solo referencia: el modelo nunca las usa").
-  En PC, dos columnas.
+- **Reporte (2026-12-04):**
+  - Cabecera grande. Izquierda: liga, jornada, fecha y hora; "Local vs Visita" grande; "Final: 2-1" si terminó; barra
+    1X2 de 10 px con los tres % debajo; insignias "Favorito: X" (o "Partido parejo"), estado de las bajas, árbitro y
+    campo neutral; botones "Anotar apuesta" (turquesa lleno) y "Agregar al fold" (borde turquesa). Derecha: tres
+    cuadros grandes "Goles esperados 2.8 (2.0 – 0.8)", Córners y Tarjetas (sin conteos guardados, solo Goles).
+  - En `xl` tres columnas (`320px | flexible | 330px`). Izquierda: "En resumen" (también córners y tarjetas
+    esperados), Bajas (el formulario del administrador va plegado en "Marcar una baja") y "Cómo llegan" (últimos 5 en
+    cuadros G/E/P, el más reciente a la derecha). Centro: "Confianza por mercado". Derecha: tabla "Goles · Más/Menos
+    de" (1.5, 2.5, 3.5), "Marcador más probable" (los 3 primeros) y "Cuotas de referencia" (recuadro punteado,
+    `partidos/_cuotas`). En el celular, una columna: resumen, opciones, bajas y cómo llegan, y los números (con `order`;
+    la columna izquierda es `contents` hasta `xl`).
+  - "Confianza por mercado": pestañas "Lo que hay en Bet365" / "Otros datos (N)". Un recuadro por mercado
+    (`partidos/_caja_de_mercado`, datos de `ConfianzaDelPartido::porMercado`) con el nombre una sola vez arriba y, en
+    goles, córners y tarjetas, "10.3 esperados" (`ConfianzaDelPartido::esperados`); 2 recuadros por fila desde `2xl`
+    (1536 px; a 1280 quedaban de ~250 px y las opciones se partían), uno por fila debajo. 3 filas por recuadro y "Ver N
+    más"; las Baja, detrás de su botón.
+  - Debajo, "Más datos del partido" (en PC, 3 columnas): xG, tabla, fuerza o tipo de cambio, córners, tarjetas,
+    remates, goleadores, patrones, rachas, datos que faltan y árbitro (administrador).
 - **Nivel Baja oculto** detrás de "Ver también las de nivel Baja (N)" (reporte, anotar en real y agregar al fold).
-- **Opción** (`x-opcion`, datos de `ConfianzaDelPartido::fila`): nivel, mercado (pequeño), opción, nota, "sobre lo
-  normal", porcentaje y ✓/✗. Los nombres salen de `NombreDeOpcion::partes` (los códigos internos no cambian):
+- **Opción** (`x-opcion` en la lista, datos de `ConfianzaDelPartido::fila`): nivel y mercado (pequeño) en una línea,
+  opción en negrita, nota, línea de Bet365 en ámbar y "sobre lo normal"; a la derecha, porcentaje y ✓/✗
+  (`x-resultado-de-opcion`). En el reporte, `x-opcion-en-caja` (sin el mercado, que va en el recuadro): nivel, opción,
+  nota (ámbar o "Pierdes con empate"), porcentaje con "+14 sobre lo normal" pequeño debajo, ✓/✗ y, si el partido no
+  ha empezado, botón "+" de 44 px que agrega la opción a Mi fold con la acción que ya existía (`POST
+  /partidos/{id}/fold`, con `volver_al_reporte`: vuelve al reporte con "Agregada al fold: … Mi fold: N."). Los nombres salen de `NombreDeOpcion::partes` (los códigos internos no cambian):
   Resultado final (equipo o Empate); Doble oportunidad "A o Empate" / "Empate o B" / "A o B" con la nota de cuándo se
   pierde; Goles · Más/Menos de; Ambos equipos anotarán (Sí/No); "{equipo} · Anotará"; "{equipo} · Goles Más/Menos de";
   Tiros de esquina, Tarjetas, Remates y Remates al arco (total, "{equipo} · dato" y "dato · Mayor número", con Empate);
   Ambos equipos recibirán tarjetas; Anotará en cualquier momento (goleador); Marca 2 o más goles; Marcador correcto.
 - **Líneas de Bet365** (`Services/Presentacion/LineaDeBet365`, con pruebas): solo córners y tarjetas **totales del
   partido**. Bet365 tiene una línea principal con .5 ("Tiros de esquina - 2 opciones", "Número de tarjetas en el
-  partido") y alternativos con líneas enteras y "Exactamente" aparte. "Más de 9.5" → "(10 o más)" y en ámbar "En Bet365:
-  9.5 si es la línea principal; en alternativos: Más de 9"; "Menos de X.5" → "(X o menos)" y "... en alternativos: Menos
-  de X+1". En las tablas del reporte (celdas estrechas): "En alternativos: Más de 9" y una nota debajo. Goles, remates y
+  partido") y alternativos con líneas enteras y "Exactamente" aparte. "Más de 9.5" → "(10 o más)" y en ámbar, corto, "Bet365:
+  9.5 · alternativos: Más de 9"; "Menos de X.5" → "(X o menos)" y "Bet365: X.5 · alternativos: Menos de X+1". En las tablas del reporte (celdas estrechas): "En alternativos: Más de 9" y una nota debajo. Goles, remates y
   todo lo de un solo equipo no se traducen (Bet365 usa .5).
-- Revisión en el navegador: a 390 y 1280 px, nada se sale de la pantalla (Playwright, base de prueba aparte).
+- Revisión en el navegador: a 390, 1280 y 1600 px, nada se sale de la pantalla y la lista muestra 4 tarjetas por fila a
+  1280 y 5 a 1600 (Playwright, base de prueba aparte).
 
 ## Estilo de código
 
@@ -231,8 +258,9 @@ de las cuotas. No copiar colores ni logos de Bet365.
   no se revisan (no hay datos de esas temporadas). La prueba de verdad es la Fase 4.
 
 ### Reporte y lista (web)
-- `/dashboard`: próximos partidos (3, 7 o 14 días) en hora de El Salvador. Dos vistas: "Partidos" (cada partido con
-  su mejor opción de cada tipo de mercado) y "Opciones" (todas las opciones de los partidos por jugar, en una lista).
+- `/dashboard`: próximos partidos (hoy y mañana, 7 o 14 días; por defecto 7) en hora de El Salvador. Dos vistas:
+  "Partidos" (una tarjeta por partido con sus 2 mejores opciones de Bet365 y el resto plegado; `vista=partidos`) y
+  "Mejores opciones" (todas las opciones de los partidos por jugar, en una lista; `vista=opciones`).
   Filtros por liga, tipo de mercado y nivel mínimo (por defecto Media-alta).
 - Orden (paso 4 de la Fase 3): primero el nivel y después "sobre lo normal" = probabilidad del modelo − lo que pasa
   normalmente en la liga (`LoNormal`, temporada actual y anterior, guardado en `prediction_markets.usual`). No se
@@ -243,8 +271,8 @@ de las cuotas. No copiar colores ni logos de Bet365.
   la regla `dinero_real`; en la web, los filtros y grupos usan `EN_PANTALLA` (nombres como Bet365, ver "Guía de estilo").
 - `/partidos/{id}`: reporte con el último pronóstico **guardado** (no recalcula). Diseño propio mobile-first;
   **pendiente ajustarlo cuando el usuario mande las capturas de Previa90**.
-- Las cuotas solo las lee `Services/Presentacion/CuotasDeReferencia`, para la última tarjeta del reporte
-  ("Cuota Bet365 (referencia)"), que solo muestra la cuota. Una prueba impide que el modelo la use.
+- Las cuotas solo las lee `Services/Presentacion/CuotasDeReferencia`, para el recuadro "Cuotas de referencia" del
+  reporte (al final de la columna derecha), que solo muestra la cuota. Una prueba impide que el modelo la use.
 - Los cambios hechos a mano (árbitro, partido nuevo) recalculan el pronóstico en la cola (`CalcularPronostico`).
 
 ### Detector de patrones

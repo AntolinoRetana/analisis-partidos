@@ -55,6 +55,10 @@ export default {
             minWidth: {
                 nivel: '78px',
             },
+            // Ancho de la lista y del reporte en la PC (con 32 px a cada lado)
+            maxWidth: {
+                pagina: '1680px',
+            },
         },
     },
 

@@ -24,7 +24,8 @@ use Illuminate\View\View;
 
 class PartidoController extends Controller
 {
-    private const DIAS = [3, 7, 14];
+    // 2 = hoy y mañana
+    private const DIAS = [2, 7, 14];
 
     // Próximos partidos, desde el inicio de hoy (hora de El Salvador), con la mejor opción de cada tipo de mercado.
     // Vista "partidos": una tarjeta por partido. Vista "opciones": todas juntas, para armar folds.
@@ -74,6 +75,17 @@ class PartidoController extends Controller
             ->sort(fn ($a, $b) => MejoresOpciones::puntaje($b['m']) <=> MejoresOpciones::puntaje($a['m']))
             ->values()]);
 
+        // Tarjeta de cada partido: las 2 mejores de Bet365 y, plegadas, las de "Otros datos", de la mejor a la peor
+        $mejorPrimero = function (array $opciones) {
+            usort($opciones, fn ($a, $b) => MejoresOpciones::puntaje($b) <=> MejoresOpciones::puntaje($a));
+
+            return $opciones;
+        };
+        $tarjetas = $mejores->map(fn (array $m) => [
+            'bet365' => array_slice($mejorPrimero(array_values($m['bet365'])), 0, 2),
+            'otros' => $mejorPrimero(array_values($m['otros'])),
+        ]);
+
         return view('partidos.index', [
             'dias' => $dias,
             'opcionesDias' => self::DIAS,
@@ -93,7 +105,7 @@ class PartidoController extends Controller
             'cabeceras' => $partidos->mapWithKeys(fn (Fixture $f) => [$f->id => $pronosticos[$f->id]
                 ? CabeceraDelPartido::de($pronosticos[$f->id], $f->homeTeam->name, $f->awayTeam->name)
                 : null]),
-            'mejores' => $mejores,
+            'tarjetas' => $tarjetas,
             'opciones' => $opciones,
         ]);
     }

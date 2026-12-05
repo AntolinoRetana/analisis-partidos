@@ -4,57 +4,67 @@
     use App\Services\Presentacion\Porcentaje;
     use App\Services\Presentacion\TiposDeMercado;
 
-    // Enlace con los filtros actuales y algún cambio
+    // Enlace con los filtros actuales y algún cambio (mismos parámetros de siempre)
     $url = fn (array $cambios) => route('dashboard', array_filter(array_merge($filtros, $cambios), fn ($v) => $v !== null));
-    $chip = fn (bool $activo) => 'inline-flex items-center min-h-boton px-4 rounded-full border text-sm font-semibold whitespace-nowrap '
-        .($activo ? 'bg-acento/[.14] border-acento/50 text-acento' : 'bg-tarjeta border-borde text-secundario hover:text-texto');
-    $segmento = fn (bool $activo) => 'inline-flex items-center min-h-boton px-4 text-sm font-semibold '
+    $segmento = fn (bool $activo) => 'inline-flex items-center min-h-boton px-3 2xl:px-4 text-sm font-semibold whitespace-nowrap '
         .($activo ? 'bg-acento text-fondo' : 'text-secundario hover:text-texto');
+    $opcionDeMenu = fn (bool $activa) => 'flex items-center min-h-boton px-4 text-sm whitespace-nowrap hover:bg-fila '
+        .($activa ? 'font-semibold text-acento' : 'text-texto');
     $fila = fn ($f, $m) => (new ConfianzaDelPartido($pronosticos[$f->id], $f->homeTeam->name, $f->awayTeam->name))->fila($m);
-    // Tarjetas: 3 columnas en PC, 2 en tableta y 1 en el celular
-    $cuadricula = 'grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(340px,100%),1fr))]';
+    // Tarjetas: 5 columnas en un monitor grande, 4 en una laptop, 1 en el celular
+    $cuadricula = 'grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(290px,100%),1fr))]';
     $notaOtros = 'Bet365 ofrece una sola línea por equipo (la elige la casa): revisa si coincide.';
+    $nombreDias = [2 => 'Hoy y mañana', 7 => '7 días', 14 => '14 días'];
+    $ligaElegida = $competiciones->firstWhere('id', $competicion)?->name ?? 'Todas';
+    $niveles = [Nivel::Alta, Nivel::MediaAlta, Nivel::Media];
 @endphp
 
 <x-app-layout>
-    <div class="max-w-6xl mx-auto px-4 py-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h1 class="text-2xl font-bold text-texto">Próximos partidos</h1>
-            <div class="flex flex-wrap gap-2">
-                <div class="flex rounded-fila border border-borde bg-tarjeta overflow-hidden">
-                    @foreach ($opcionesDias as $d)
-                        <a href="{{ $url(['dias' => $d]) }}" class="{{ $segmento($d === $dias) }}">{{ $d }} días</a>
-                    @endforeach
-                </div>
-                <div class="flex rounded-fila border border-borde bg-tarjeta overflow-hidden">
-                    <a href="{{ $url(['vista' => null]) }}" class="{{ $segmento($vista === 'partidos') }}">Partidos</a>
-                    <a href="{{ $url(['vista' => 'opciones']) }}" class="{{ $segmento($vista === 'opciones') }}">Opciones</a>
-                </div>
-            </div>
-        </div>
+    <div class="max-w-pagina mx-auto px-4 md:px-8 py-5 space-y-4">
+        <h1 class="text-2xl font-bold text-texto">Próximos partidos</h1>
 
-        @if ($competiciones->count() > 1)
-            <div class="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
-                <a href="{{ $url(['competicion' => null]) }}" class="{{ $chip(! $competicion) }}">Todas las ligas</a>
-                @foreach ($competiciones as $c)
-                    <a href="{{ $url(['competicion' => $c->id]) }}" class="{{ $chip($competicion === $c->id) }}">{{ $c->name }}</a>
+        {{-- Filtros en una sola fila (en el celular se acomodan en varias) --}}
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="flex rounded-fila border border-borde bg-tarjeta overflow-hidden">
+                @foreach ($opcionesDias as $d)
+                    <a href="{{ $url(['dias' => $d]) }}" class="{{ $segmento($d === $dias) }}">{{ $nombreDias[$d] ?? "{$d} días" }}</a>
                 @endforeach
             </div>
-        @endif
 
-        <div class="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4">
-            <a href="{{ $url(['tipo' => null]) }}" class="{{ $chip($tipo === null) }}">Todos los mercados</a>
-            @foreach (TiposDeMercado::EN_PANTALLA as $clave => $nombre)
-                <a href="{{ $url(['tipo' => $clave]) }}" class="{{ $chip($tipo === $clave) }}">{{ $nombre }}</a>
+            @foreach ([
+                ['Liga', $ligaElegida, array_merge(
+                    [['Todas', $url(['competicion' => null]), ! $competicion]],
+                    $competiciones->map(fn ($c) => [$c->name, $url(['competicion' => $c->id]), $competicion === $c->id])->all())],
+                ['Mercado', $tipo ? TiposDeMercado::EN_PANTALLA[$tipo] : 'Todos', array_merge(
+                    [['Todos', $url(['tipo' => null]), $tipo === null]],
+                    collect(TiposDeMercado::EN_PANTALLA)->map(fn ($n, $clave) => [$n, $url(['tipo' => $clave]), $tipo === $clave])->values()->all())],
+                ['Nivel', $nivel->nombre().' o más', array_map(fn (Nivel $n) => [$n->nombre().' o más', $url(['nivel' => $n->value]), $nivel === $n], $niveles)],
+            ] as [$titulo, $elegido, $opcionesMenu])
+                <div class="relative" x-data="{ abierto: false }" @click.outside="abierto = false" @keydown.escape="abierto = false">
+                    <button type="button" @click="abierto = ! abierto" :aria-expanded="abierto" aria-haspopup="true"
+                            class="inline-flex items-center gap-1.5 min-h-boton px-3 2xl:px-4 rounded-fila border border-borde bg-tarjeta text-sm whitespace-nowrap hover:border-acento/50">
+                        <span class="text-secundario">{{ $titulo }}:</span> <span class="font-semibold text-texto">{{ $elegido }}</span> <span aria-hidden="true" class="text-secundario">▾</span>
+                    </button>
+                    <div x-show="abierto" x-transition style="display: none"
+                         class="absolute left-0 top-full z-30 mt-1 min-w-[12rem] max-h-80 overflow-y-auto rounded-tarjeta border border-borde bg-tarjeta py-1 shadow-xl">
+                        @foreach ($opcionesMenu as [$texto, $enlace, $activa])
+                            <a href="{{ $enlace }}" class="{{ $opcionDeMenu($activa) }}" @if ($activa) aria-current="true" @endif>{{ $texto }}</a>
+                        @endforeach
+                    </div>
+                </div>
             @endforeach
-        </div>
 
-        <div class="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 items-center">
-            <span class="text-sm text-secundario whitespace-nowrap">Desde:</span>
-            @foreach ([Nivel::Alta, Nivel::MediaAlta, Nivel::Media] as $n)
-                <a href="{{ $url(['nivel' => $n->value]) }}" class="{{ $chip($nivel === $n) }}">{{ $n->nombre() }}</a>
-            @endforeach
-            <a href="{{ $url(['casi' => $ocultar ? '0' : null]) }}" class="{{ $chip($ocultar) }}">{{ $ocultar ? '✓ ' : '' }}Ocultar casi seguras</a>
+            <a href="{{ $url(['casi' => $ocultar ? '0' : null]) }}" role="checkbox" aria-checked="{{ $ocultar ? 'true' : 'false' }}"
+               class="inline-flex items-center gap-2 min-h-boton px-2 text-sm text-texto whitespace-nowrap">
+                <span @class(['inline-flex items-center justify-center w-5 h-5 rounded border text-xs font-bold',
+                    'bg-acento border-acento text-fondo' => $ocultar, 'border-secundario bg-fila' => ! $ocultar])>{{ $ocultar ? '✓' : '' }}</span>
+                Ocultar casi seguras
+            </a>
+
+            <div class="flex rounded-fila border border-borde bg-tarjeta overflow-hidden lg:ml-auto">
+                <a href="{{ $url(['vista' => null]) }}" class="{{ $segmento($vista === 'partidos') }}">Partidos</a>
+                <a href="{{ $url(['vista' => 'opciones']) }}" class="{{ $segmento($vista === 'opciones') }}">Mejores opciones</a>
+            </div>
         </div>
 
         @if ($vista === 'opciones')
@@ -93,7 +103,10 @@
                     <div class="{{ $cuadricula }}">
                         @foreach ($partidos as $f)
                             @php($p = $pronosticos[$f->id])
-                            <a href="{{ route('partidos.show', $f) }}" class="min-w-0 flex flex-col gap-3 rounded-tarjeta border border-borde bg-tarjeta p-4 hover:border-acento/50">
+                            @php($c = $cabeceras[$f->id])
+                            @php($t = $tarjetas[$f->id])
+                            {{-- Toda la tarjeta lleva al reporte (enlace estirado); "Otros datos" se abre sin salir de la lista --}}
+                            <article class="relative min-w-0 flex flex-col gap-3 rounded-tarjeta border border-borde bg-tarjeta p-4 hover:border-acento/50">
                                 <div class="flex items-center justify-between gap-2 text-xs text-secundario">
                                     <span class="truncate">{{ $f->season->competition->name }}</span>
                                     @if ($final = $f->textoFinal())
@@ -103,9 +116,11 @@
                                     @endif
                                 </div>
 
-                                <h3 class="font-titulo text-lg font-semibold leading-tight text-texto">{{ $f->homeTeam->name }} – {{ $f->awayTeam->name }}</h3>
+                                <h3 class="font-titulo text-lg font-semibold leading-tight text-texto">
+                                    <a href="{{ route('partidos.show', $f) }}" class="after:absolute after:inset-0 after:rounded-tarjeta">{{ $f->homeTeam->name }} – {{ $f->awayTeam->name }}</a>
+                                </h3>
 
-                                @if ($c = $cabeceras[$f->id])
+                                @if ($c)
                                     <div class="space-y-2">
                                         <p class="text-sm font-semibold text-texto">
                                             @if ($c['favorito'])
@@ -115,19 +130,17 @@
                                             @endif
                                         </p>
                                         @if ($c['unox2'])
-                                            <x-barra-1x2 :local="$c['unox2']['local']" :empate="$c['unox2']['empate']" :visita="$c['unox2']['visita']"
+                                            <x-barra-1x2 alto="h-1.5" :local="$c['unox2']['local']" :empate="$c['unox2']['empate']" :visita="$c['unox2']['visita']"
                                                          :nombres="['local' => $f->homeTeam->name, 'visita' => $f->awayTeam->name]" />
                                         @endif
-                                        <div class="space-y-0.5 text-xs text-secundario">
-                                            <p>
-                                                Goles esperados: <b class="text-texto tabular-nums">{{ number_format($c['goles']['local'], 1) }} – {{ number_format($c['goles']['visita'], 1) }}</b>
-                                                · {{ $c['goles']['frase'] }}
-                                            </p>
-                                            {{-- Solo si están guardados en el pronóstico (en copas no hay) --}}
-                                            @foreach (['corners' => 'Córners esperados', 'tarjetas' => 'Tarjetas esperadas'] as $dato => $titulo)
+                                        {{-- Esperados guardados en el pronóstico; en copas solo hay goles --}}
+                                        <div class="grid grid-cols-3 gap-2">
+                                            @foreach (['goles' => 'Goles', 'corners' => 'Córners', 'tarjetas' => 'Tarjetas'] as $dato => $titulo)
                                                 @if ($c[$dato])
-                                                    <p>{{ $titulo }}: <b class="text-texto tabular-nums">{{ $f->homeTeam->name }} {{ number_format($c[$dato]['local'], 1) }} – {{ $f->awayTeam->name }} {{ number_format($c[$dato]['visita'], 1) }}
-                                                        <span class="whitespace-nowrap">(total {{ number_format($c[$dato]['total'], 1) }})</span></b></p>
+                                                    <div class="rounded-fila bg-fila px-2 py-1.5 text-center">
+                                                        <p class="text-[11px] text-secundario">{{ $titulo }}</p>
+                                                        <p class="text-sm font-semibold tabular-nums text-texto whitespace-nowrap">{{ number_format($c[$dato]['local'], 1) }} – {{ number_format($c[$dato]['visita'], 1) }}</p>
+                                                    </div>
                                                 @endif
                                             @endforeach
                                         </div>
@@ -136,26 +149,30 @@
 
                                 @if (! $p)
                                     <p class="text-sm text-secundario">Sin pronóstico</p>
-                                @elseif ($mejores[$f->id]['bet365'] === [] && $mejores[$f->id]['otros'] === [])
+                                @elseif ($t['bet365'] === [] && $t['otros'] === [])
                                     <p class="text-sm text-secundario">Ninguna opción con estos filtros</p>
                                 @else
-                                    @if ($mejores[$f->id]['bet365'] !== [])
+                                    @if ($t['bet365'] !== [])
                                         <div class="space-y-2">
-                                            @foreach ($mejores[$f->id]['bet365'] as $m)
+                                            @foreach ($t['bet365'] as $m)
                                                 <x-opcion :fila="$fila($f, $m)" />
                                             @endforeach
                                         </div>
                                     @endif
-                                    {{-- Lo de un solo equipo va después --}}
-                                    @if ($mejores[$f->id]['otros'] !== [])
-                                        <div class="space-y-2">
-                                            <div>
-                                                <p class="text-xs font-semibold uppercase tracking-wide text-texto">Otros datos</p>
+                                    {{-- Lo de un solo equipo, plegado --}}
+                                    @if ($t['otros'] !== [])
+                                        <div x-data="{ abierto: false }" class="relative z-10">
+                                            <button type="button" @click="abierto = ! abierto" :aria-expanded="abierto"
+                                                    class="flex w-full items-center justify-between min-h-boton text-sm font-semibold text-secundario hover:text-texto">
+                                                <span>Otros datos ({{ count($t['otros']) }})</span>
+                                                <span aria-hidden="true" x-text="abierto ? '▴' : '▾'">▾</span>
+                                            </button>
+                                            <div x-show="abierto" style="display: none" class="space-y-2">
                                                 <p class="text-[11px] leading-snug text-secundario">{{ $notaOtros }}</p>
+                                                @foreach ($t['otros'] as $m)
+                                                    <x-opcion :fila="$fila($f, $m)" />
+                                                @endforeach
                                             </div>
-                                            @foreach ($mejores[$f->id]['otros'] as $m)
-                                                <x-opcion :fila="$fila($f, $m)" />
-                                            @endforeach
                                         </div>
                                     @endif
                                 @endif
@@ -169,7 +186,7 @@
                                         <p class="rounded-fila bg-ambar/10 px-3 py-2 text-xs font-medium text-ambar">Sin datos de bajas: revisa Sofascore antes de apostar.</p>
                                     @endif
                                 @endif
-                            </a>
+                            </article>
                         @endforeach
                     </div>
                 </section>
@@ -179,7 +196,7 @@
         @endif
 
         <p class="text-xs text-apagado">
-            Horas de El Salvador. Primero lo que se apuesta tal cual en Bet365; lo de un solo equipo va en "Otros datos". "Todos los mercados" no muestra los remates: se ven con su filtro. La tarjeta no muestra "Mayor número" de córners (sí el reporte). Orden: nivel de confianza y después cuánto pasa "sobre lo normal" (la probabilidad del
+            Horas de El Salvador. En cada tarjeta, las 2 mejores opciones que se apuestan tal cual en Bet365; lo de un solo equipo va en "Otros datos". "Todos" no muestra los remates: se ven con su filtro. La tarjeta no muestra "Mayor número" de córners (sí el reporte). Orden: nivel de confianza y después cuánto pasa "sobre lo normal" (la probabilidad del
             modelo menos lo que pasa en un partido cualquiera de la liga). Casi seguras: pasan en el
             {{ round(config('presentacion.casi_segura') * 100) }} % o más de los partidos de la liga.
             ✓ acertó · ✗ falló.

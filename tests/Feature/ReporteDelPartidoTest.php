@@ -56,13 +56,16 @@ it('lista los próximos partidos con su pronóstico, en hora local y sin cuotas'
         ->assertDontSee('1.73');
 });
 
-it('muestra el reporte con la cuota Bet365 solo al final, como referencia', function () {
+it('muestra el reporte con la cuota Bet365 solo como referencia, en su recuadro', function () {
     $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")
         ->assertOk()
-        ->assertSeeInOrder(['En resumen', 'El modelo ve favorito a Arsenal', 'Sin datos de bajas: revisa Sofascore',
-            'Confianza por mercado', 'Resultado final', 'Resultado (90 minutos)', 'Goles',
-            'Cómo llegan', 'En la tabla', 'Tiros de esquina', 'Goleadores', 'Patrones (información)', 'Datos que faltan', 'Alineaciones',
-            'Cuota Bet365 (referencia)', '1.73'])
+        // Cabecera; izquierda (resumen, bajas, cómo llegan); centro (confianza); derecha (números y cuotas); más datos
+        ->assertSeeInOrder(['Arsenal', 'vs', 'Chelsea', 'Resultado a los 90 minutos', 'Goles esperados',
+            'En resumen', 'El modelo ve favorito a Arsenal', 'Sin datos de bajas: revisa Sofascore', 'Cómo llegan',
+            'Confianza por mercado', 'Lo que hay en Bet365', 'Otros datos (', 'Resultado final',
+            'Goles · Más/Menos de', 'Marcador más probable',
+            'Cuotas de referencia', 'Solo para medir después. El modelo no las usa.', '1.73',
+            'Más datos del partido', 'En la tabla', 'Tiros de esquina', 'Goleadores', 'Patrones (información)', 'Datos que faltan', 'Alineaciones'])
         // Solo se muestra: ni comparador ni opinión
         ->assertDontSee('Comparar una cuota')
         ->assertDontSee('la cuota')
@@ -72,6 +75,20 @@ it('muestra el reporte con la cuota Bet365 solo al final, como referencia', func
         ->assertDontSee('Árbitro (administrador)')
         // Las de nivel Baja, escondidas detrás de un botón
         ->assertSee('Ver también las de nivel Baja (');
+});
+
+it('cada opción del reporte tiene su "+" para Mi fold y vuelve al reporte', function () {
+    $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")
+        ->assertSee('Agregar a Mi fold: Resultado final: Arsenal')
+        ->assertSee('name="volver_al_reporte"', false);
+
+    $this->actingAs($this->usuario)->post(route('apuestas.fold.agregar', $this->partido), ['opcion' => '1x2|local', 'volver_al_reporte' => 1])
+        ->assertRedirect(route('partidos.show', $this->partido))
+        ->assertSessionHas('aviso', 'Agregada al fold: Resultado final: Arsenal. Mi fold: 1.');
+
+    // Partido ya empezado: sin el botón
+    $this->travelTo('2026-12-02 21:00');
+    $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")->assertDontSee('Agregar a Mi fold');
 });
 
 it('la cuota no cambia el pronóstico', function () {
@@ -87,7 +104,7 @@ it('explica por qué no hay pronóstico', function () {
     Prediction::query()->delete();
 
     $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")
-        ->assertOk()->assertSee('Sin pronóstico')->assertSee('Cuota Bet365 (referencia)');
+        ->assertOk()->assertSee('Sin pronóstico')->assertSee('Cuotas de referencia')->assertSee('1.73');
 });
 
 it('el administrador elige el árbitro de la lista y se recalcula', function () {

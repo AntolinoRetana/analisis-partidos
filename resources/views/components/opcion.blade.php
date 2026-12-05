@@ -1,11 +1,14 @@
 @props(['fila', 'etiqueta' => null])
 
-{{-- Una opción: nivel, mercado y opción con los nombres de Bet365, probabilidad y, si ya se jugó, ✓ o ✗ --}}
-<div {{ $attributes->class('flex items-center gap-3 rounded-fila bg-fila px-3 py-2.5') }}>
-    <x-nivel :nivel="$fila['nivel']" class="shrink-0" />
+{{-- Una opción (lista): nivel y mercado arriba, la opción en negrita, probabilidad a la derecha y, si ya se jugó, ✓ o ✗.
+     Nombres de Bet365. --}}
+<div {{ $attributes->class('flex items-start gap-3 rounded-fila bg-fila px-3 py-2.5') }}>
     <div class="min-w-0 flex-1 leading-snug">
-        <p class="text-xs text-secundario break-words">{{ $fila['mercado'] ?? $etiqueta }}</p>
-        <p class="text-sm font-semibold text-texto">{{ $fila['opcion'] ?? $fila['texto'] }}</p>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <x-nivel :nivel="$fila['nivel']" class="shrink-0" />
+            <span class="text-xs text-secundario break-words">{{ $fila['mercado'] ?? $etiqueta }}</span>
+        </div>
+        <p class="mt-1 text-sm font-semibold text-texto">{{ $fila['opcion'] ?? $fila['texto'] }}</p>
         @if (! empty($fila['nota']))
             <p class="text-xs text-secundario">{{ $fila['nota'] }}</p>
         @endif
@@ -25,16 +28,6 @@
     </div>
     <div class="shrink-0 text-right">
         <span class="font-titulo text-base font-bold tabular-nums text-texto">{{ \App\Services\Presentacion\Porcentaje::texto($fila['probabilidad']) }}</span>
-        @switch($fila['resultado'] ?? null)
-            @case('acierto')
-                <span class="block text-sm font-bold text-acento" title="Acertó">✓ <span class="sr-only">acertó</span></span>
-                @break
-            @case('fallo')
-                <span class="block text-sm font-bold text-ambar" title="Falló">✗ <span class="sr-only">falló</span></span>
-                @break
-            @case('anulada')
-                <span class="block text-xs text-secundario">anulada</span>
-                @break
-        @endswitch
+        <x-resultado-de-opcion :resultado="$fila['resultado'] ?? null" />
     </div>
 </div>
