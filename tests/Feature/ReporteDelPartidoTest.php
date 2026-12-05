@@ -60,9 +60,10 @@ it('muestra el reporte con la cuota Bet365 solo como referencia, en su recuadro'
     $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")
         ->assertOk()
         // Cabecera; izquierda (resumen, bajas, cómo llegan); centro (confianza); derecha (números y cuotas); más datos
-        ->assertSeeInOrder(['Arsenal', 'vs', 'Chelsea', 'Resultado a los 90 minutos', 'Goles esperados',
+        ->assertSeeInOrder(['Arsenal', 'vs', 'Chelsea', 'Resultado a los 90 minutos', 'Lo que se espera',
             'En resumen', 'El modelo ve favorito a Arsenal', 'Sin datos de bajas: revisa Sofascore', 'Cómo llegan',
-            'Confianza por mercado', 'Lo que hay en Bet365', 'Otros datos (', 'Resultado final',
+            // En el celular, "Lo que se espera" va justo arriba de las opciones
+            'Lo que se espera', 'Cuántos se esperan en promedio', 'Confianza por mercado', 'Lo que hay en Bet365', 'Otros datos (', 'Resultado final',
             'Goles · Más/Menos de', 'Marcador más probable',
             'Cuotas de referencia', 'Solo para medir después. El modelo no las usa.', '1.73',
             'Más datos del partido', 'En la tabla', 'Tiros de esquina', 'Goleadores', 'Patrones (información)', 'Datos que faltan', 'Alineaciones'])
@@ -89,6 +90,27 @@ it('cada opción del reporte tiene su "+" para Mi fold y vuelve al reporte', fun
     // Partido ya empezado: sin el botón
     $this->travelTo('2026-12-02 21:00');
     $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")->assertDontSee('Agregar a Mi fold');
+});
+
+it('"Lo que se espera" muestra lo guardado en el pronóstico y solo las filas con dato', function () {
+    $p = Prediction::sole();
+    $sinConteos = $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")->getContent();
+
+    // Sin conteos (como en las copas): solo la fila de goles
+    expect($sinConteos)->toContain('>Goles</td>')
+        ->not->toContain('>Córners</td>')
+        ->not->toContain('>Remates al arco</td>');
+
+    $p->update(['details' => [...$p->details, 'conteos' => ['corners' => ['local' => 5.31, 'visita' => 5.2],
+        'tarjetas' => ['local' => 2.0, 'visita' => 2.7], 'remates' => ['local' => 13.4, 'visita' => 11.0],
+        'remates_a_puerta' => ['local' => 4.6, 'visita' => 3.9]]]]);
+    $goles = number_format($p->expected_home + $p->expected_away, 1);
+
+    $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")
+        ->assertSeeInOrder(['Lo que se espera', 'Total', 'Arsenal', 'Chelsea',
+            'Goles', $goles, 'Córners', '10.5', '5.3', '5.2', 'Tarjetas', '4.7', '2.0', '2.7',
+            'Remates', '24.4', '13.4', '11.0', 'Remates al arco', '8.5', '4.6', '3.9',
+            'Cuántos se esperan en promedio. El % de cada opción dice qué tan seguro es pasar esa línea.']);
 });
 
 it('la cuota no cambia el pronóstico', function () {

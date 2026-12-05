@@ -62,8 +62,8 @@ de las cuotas. No copiar colores ni logos de Bet365.
   1536 px los botones tienen menos relleno (`px-3`) para que todo quepa en una fila a 1280.
 - **Lista:** tarjetas en cuadrícula `repeat(auto-fill, minmax(min(290px, 100%), 1fr))`: 5 a 1600 px, 4 a 1280, 1 en el
   celular. Cada tarjeta: liga y hora, equipos, "Favorito: X (74 %)" o "Partido parejo", barra 1X2 de 6 px (si no cabe,
-  se corta el nombre, nunca el porcentaje), tres cuadritos Goles / Córners / Tarjetas esperados ("2.0 – 0.8", local –
-  visita; córners y tarjetas solo si están guardados en `details.conteos`: en copas, solo Goles), las 2 mejores opciones
+  se corta el nombre, nunca el porcentaje), tres cuadritos Goles / Córners / Tarjetas esperados (total grande y
+  "(2.8 – 0.9)" local – visita chiquito debajo; córners y tarjetas solo si están guardados en `details.conteos`: en copas, solo Goles), las 2 mejores opciones
   de Bet365, "Otros datos (N) ▾" plegado (lo de un solo equipo) y el aviso de bajas. Toda la tarjeta lleva al reporte
   (enlace estirado; lo que se toca dentro va con `relative z-10`). La tarjeta no muestra "Mayor número" de córners
   (`presentacion.fuera_de_la_tarjeta`; sigue en el reporte). Partido terminado: insignia blanca "Final: 2-1" y cada
@@ -78,8 +78,12 @@ de las cuotas. No copiar colores ni logos de Bet365.
 - **Reporte (2026-12-04):**
   - Cabecera grande. Izquierda: liga, jornada, fecha y hora; "Local vs Visita" grande; "Final: 2-1" si terminó; barra
     1X2 de 10 px con los tres % debajo; insignias "Favorito: X" (o "Partido parejo"), estado de las bajas, árbitro y
-    campo neutral; botones "Anotar apuesta" (turquesa lleno) y "Agregar al fold" (borde turquesa). Derecha: tres
-    cuadros grandes "Goles esperados 2.8 (2.0 – 0.8)", Córners y Tarjetas (sin conteos guardados, solo Goles).
+    campo neutral; botones "Anotar apuesta" (turquesa lleno) y "Agregar al fold" (borde turquesa). Derecha (solo en
+    `xl`): "Lo que se espera" (`partidos/_lo_que_se_espera`), tabla con filas Goles, Córners, Tarjetas, Remates y Remates
+    al arco y columnas Total, local y visitante, con 1 decimal, de lo guardado en el pronóstico (`expected_home/away` y
+    `details.conteos`, vía `CabeceraDelPartido::de`; nada se calcula en la vista). Las filas sin dato no salen (copas:
+    solo Goles). Nota: "Cuántos se esperan en promedio. El % de cada opción dice qué tan seguro es pasar esa línea." En
+    el celular la misma tabla va en una tarjeta justo arriba de "Confianza por mercado".
   - En `xl` tres columnas (`320px | flexible | 330px`). Izquierda: "En resumen" (también córners y tarjetas
     esperados), Bajas (el formulario del administrador va plegado en "Marcar una baja") y "Cómo llegan" (últimos 5 en
     cuadros G/E/P, el más reciente a la derecha). Centro: "Confianza por mercado". Derecha: tabla "Goles · Más/Menos
@@ -88,7 +92,10 @@ de las cuotas. No copiar colores ni logos de Bet365.
     la columna izquierda es `contents` hasta `xl`).
   - "Confianza por mercado": pestañas "Lo que hay en Bet365" / "Otros datos (N)". Un recuadro por mercado
     (`partidos/_caja_de_mercado`, datos de `ConfianzaDelPartido::porMercado`) con el nombre una sola vez arriba y, en
-    goles, córners y tarjetas, "10.3 esperados" (`ConfianzaDelPartido::esperados`); 2 recuadros por fila desde `2xl`
+    goles, córners, tarjetas, remates y remates al arco, "10.3 esperados" (`ConfianzaDelPartido::esperados`). Orden de
+    las cajas de Bet365 = orden de `presentacion.en_bet365`: Resultado final, Doble oportunidad, Goles, Ambos equipos
+    anotarán, Tiros de esquina, Tarjetas, Ambos equipos recibirán tarjetas, Remates al arco, Remates, Anotará en
+    cualquier momento y, al final, los "Mayor número" (en "Otros datos", por tipo de mercado y mejor opción); 2 recuadros por fila desde `2xl`
     (1536 px; a 1280 quedaban de ~250 px y las opciones se partían), uno por fila debajo. 3 filas por recuadro y "Ver N
     más"; las Baja, detrás de su botón.
   - Debajo, "Más datos del partido" (en PC, 3 columnas): xG, tabla, fuerza o tipo de cambio, córners, tarjetas,

@@ -75,17 +75,11 @@
                 @endif
             </div>
 
+            {{-- En PC, "Lo que se espera" va en la cabecera; en el celular, arriba de "Confianza por mercado" --}}
             @if ($c)
-                <div class="grid grid-cols-3 gap-2 md:gap-3">
-                    @foreach (['goles' => 'Goles esperados', 'corners' => 'Córners esperados', 'tarjetas' => 'Tarjetas esperadas'] as $dato => $titulo)
-                        @if ($c[$dato])
-                            <div class="rounded-tarjeta bg-fila px-2 py-3 md:p-4 text-center">
-                                <p class="text-xs text-secundario">{{ $titulo }}</p>
-                                <p class="mt-1 font-titulo text-2xl md:text-4xl font-bold tabular-nums text-texto">{{ number_format($c[$dato]['total'], 1) }}</p>
-                                <p class="mt-0.5 text-xs tabular-nums text-secundario">({{ number_format($c[$dato]['local'], 1) }} – {{ number_format($c[$dato]['visita'], 1) }})</p>
-                            </div>
-                        @endif
-                    @endforeach
+                <div class="hidden xl:block rounded-tarjeta bg-fila p-4">
+                    <h2 class="mb-2 text-xs font-semibold uppercase tracking-wide text-secundario">Lo que se espera</h2>
+                    @include('partidos._lo_que_se_espera', ['local' => $local, 'visita' => $visita])
                 </div>
             @endif
         </section>
@@ -128,7 +122,12 @@
                     </div>
                 </div>
 
-                <div class="order-2 min-w-0 xl:order-none">
+                <div class="order-2 space-y-4 min-w-0 xl:order-none xl:space-y-0">
+                    @if ($c)
+                        <x-tarjeta titulo="Lo que se espera" class="xl:hidden">
+                            @include('partidos._lo_que_se_espera', ['local' => $local, 'visita' => $visita])
+                        </x-tarjeta>
+                    @endif
                     @php($porMercado = $confianza->porMercado())
                     @php($cuantasBaja = array_sum(array_map(fn ($g) => count($g['bajas']), [...$porMercado['bet365'], ...$porMercado['otros']])))
                     @php($cuantasOtros = array_sum(array_map(fn ($g) => count($g['opciones']), $porMercado['otros'])))

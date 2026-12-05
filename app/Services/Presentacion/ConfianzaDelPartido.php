@@ -25,8 +25,9 @@ class ConfianzaDelPartido
 
     // Para el reporte: todas las opciones con nivel en dos partes, lo que se apuesta tal cual en Bet365 y "Otros
     // datos". En cada parte, una caja por mercado tal como se nombra en pantalla ("Tiros de esquina", "Chelsea ·
-    // Anotará"...), en el orden de los tipos de mercado y, dentro del tipo, la caja con la mejor opción primero. Las
-    // filas van de la mejor a la peor; las de nivel Baja aparte, para esconderlas detrás de un botón.
+    // Anotará"...). En Bet365, las cajas van en el orden fijo de presentacion.en_bet365 (los "Mayor número" al final);
+    // en "Otros datos", en el orden de los tipos de mercado y, dentro del tipo, la caja con la mejor opción primero.
+    // Las filas van de la mejor a la peor; las de nivel Baja aparte, para esconderlas detrás de un botón.
     // ['bet365' => [['nombre' => , 'esperados' => texto o null, 'opciones' => [fila, ...], 'bajas' => [fila, ...]], ...],
     //  'otros' => [...]]
     public function porMercado(): array
@@ -41,6 +42,7 @@ class ConfianzaDelPartido
         }
 
         $orden = array_flip(array_keys(TiposDeMercado::EN_PANTALLA));
+        $ordenBet365 = array_flip(config('presentacion.en_bet365'));
         $salida = ['bet365' => [], 'otros' => []];
 
         foreach ($porCaja as $parte => $cajas) {
@@ -52,8 +54,12 @@ class ConfianzaDelPartido
                     'esperados' => $this->esperados($caja['mercado']),
                     'opciones' => array_values(array_filter($filas, fn ($f) => $f['nivel'] !== Nivel::Baja)),
                     'bajas' => array_values(array_filter($filas, fn ($f) => $f['nivel'] === Nivel::Baja)),
-                    // Para ordenar: tipo de mercado y después la mejor opción de la caja
-                    'orden' => [-$orden[TiposDeMercado::de($caja['mercado'])], MejoresOpciones::puntaje($caja['filas'][0])],
+                    // Para ordenar: en Bet365, su lugar fijo; en "Otros datos", el tipo de mercado. Después, la mejor
+                    // opción de la caja (cuando dos cajas comparten lugar)
+                    'orden' => [
+                        -($parte === 'bet365' ? $ordenBet365[$caja['mercado']] : $orden[TiposDeMercado::de($caja['mercado'])]),
+                        MejoresOpciones::puntaje($caja['filas'][0]),
+                    ],
                 ];
             }
 
@@ -64,7 +70,7 @@ class ConfianzaDelPartido
         return $salida;
     }
 
-    // Cuánto se espera de lo que mide ese mercado, solo en goles, córners y tarjetas: el total del partido, lo de un
+    // Cuánto se espera de lo que mide ese mercado (goles, córners, tarjetas, remates y remates al arco): el total del partido, lo de un
     // equipo o, en "Mayor número", los dos ("5.3 – 5.2"). Sale de lo guardado en el pronóstico; null si no está.
     public function esperados(string $mercado): ?string
     {
@@ -78,7 +84,7 @@ class ConfianzaDelPartido
             return $uno($e[$lado]);
         }
 
-        if (! preg_match('/^(corners|tarjetas)_(total|local|visita|quien_mas)$/', $mercado, $x)
+        if (! preg_match('/^(corners|tarjetas|remates_a_puerta|remates)_(total|local|visita|quien_mas)$/', $mercado, $x)
             || ! $e = CabeceraDelPartido::esperados($this->p, $x[1])) {
             return null;
         }

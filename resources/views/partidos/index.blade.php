@@ -133,13 +133,14 @@
                                             <x-barra-1x2 alto="h-1.5" :local="$c['unox2']['local']" :empate="$c['unox2']['empate']" :visita="$c['unox2']['visita']"
                                                          :nombres="['local' => $f->homeTeam->name, 'visita' => $f->awayTeam->name]" />
                                         @endif
-                                        {{-- Esperados guardados en el pronóstico; en copas solo hay goles --}}
+                                        {{-- Esperados guardados en el pronóstico: total grande y local – visita debajo; en copas solo hay goles --}}
                                         <div class="grid grid-cols-3 gap-2">
                                             @foreach (['goles' => 'Goles', 'corners' => 'Córners', 'tarjetas' => 'Tarjetas'] as $dato => $titulo)
                                                 @if ($c[$dato])
                                                     <div class="rounded-fila bg-fila px-2 py-1.5 text-center">
                                                         <p class="text-[11px] text-secundario">{{ $titulo }}</p>
-                                                        <p class="text-sm font-semibold tabular-nums text-texto whitespace-nowrap">{{ number_format($c[$dato]['local'], 1) }} – {{ number_format($c[$dato]['visita'], 1) }}</p>
+                                                        <p class="font-titulo text-lg font-bold leading-tight tabular-nums text-texto">{{ number_format($c[$dato]['total'], 1) }}</p>
+                                                        <p class="text-[11px] tabular-nums text-secundario whitespace-nowrap">({{ number_format($c[$dato]['local'], 1) }} – {{ number_format($c[$dato]['visita'], 1) }})</p>
                                                     </div>
                                                 @endif
                                             @endforeach

@@ -20,13 +20,15 @@ return [
 
     // Mercados que se pueden apostar en Bet365 tal cual (confirmados con capturas): van primero en la lista y en el
     // reporte. Los demás (lo de un solo equipo y el doblete) van después, en "Otros datos". Solo cambia el orden en
-    // pantalla: no toca probabilidades ni niveles.
+    // pantalla: no toca probabilidades ni niveles. Este es también el orden de las cajas de "Lo que hay en Bet365" en el
+    // reporte (2026-12-04).
     'en_bet365' => [
         '1x2', 'doble_oportunidad', 'goles', 'ambos_marcan',
-        'corners_total', 'tarjetas_total', 'remates_total', 'remates_a_puerta_total',
-        // "Mayor número"
-        'corners_quien_mas', 'tarjetas_quien_mas', 'remates_quien_mas', 'remates_a_puerta_quien_mas',
-        'tarjetas_ambos', 'goleador_local', 'goleador_visita', 'marcador',
+        'corners_total', 'tarjetas_total', 'tarjetas_ambos', 'remates_a_puerta_total', 'remates_total',
+        'goleador_local', 'goleador_visita',
+        // "Mayor número", al final
+        'corners_quien_mas', 'tarjetas_quien_mas', 'remates_a_puerta_quien_mas', 'remates_quien_mas',
+        'marcador',
     ],
 
     // Mercados que la tarjeta de la lista no muestra (siguen en el reporte)

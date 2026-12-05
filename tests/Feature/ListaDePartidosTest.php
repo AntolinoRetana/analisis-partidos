@@ -173,7 +173,8 @@ it('muestra los córners y las tarjetas esperados guardados, y no el "Mayor núm
     // Tres cuadros: goles, córners y tarjetas esperados (local – visita)
     $respuesta = $this->actingAs($this->usuario)->get('/dashboard?nivel=media')
         ->assertOk()
-        ->assertSeeInOrder(['Barcelona – Celta', 'Goles', '1.5 – 1.0', 'Córners', '7.1 – 3.2', 'Tarjetas', '1.9 – 2.4', 'Getafe – Alaves']);
+        ->assertSeeInOrder(['Barcelona – Celta', 'Goles', '2.5', '(1.5 – 1.0)', 'Córners', '10.3', '(7.1 – 3.2)',
+            'Tarjetas', '4.3', '(1.9 – 2.4)', 'Getafe – Alaves']);
 
     // Getafe no tiene conteos guardados: sin esos cuadros
     expect(substr_count($respuesta->getContent(), '7.1 – 3.2'))->toBe(1)
@@ -205,8 +206,9 @@ it('el reporte separa lo que se apuesta en Bet365 de "Otros datos", y el "Mayor 
     $nombres = fn (array $parte) => array_column($parte, 'nombre');
     $esperados = fn (array $parte) => array_column($parte, 'esperados', 'nombre');
 
-    expect($nombres($cajas['bet365']))->toBe(['Resultado final', 'Doble oportunidad', 'Goles · Más/Menos de', 'Remates',
-        'Tiros de esquina · Mayor número', 'Tiros de esquina'])
+    // Orden fijo de las cajas de Bet365 (presentacion.en_bet365), con los "Mayor número" al final
+    expect($nombres($cajas['bet365']))->toBe(['Resultado final', 'Doble oportunidad', 'Goles · Más/Menos de',
+        'Tiros de esquina', 'Remates', 'Tiros de esquina · Mayor número'])
         ->and($esperados($cajas['bet365']))->toMatchArray(['Goles · Más/Menos de' => '2.5', 'Tiros de esquina' => '10.3',
             'Tiros de esquina · Mayor número' => '7.1 – 3.2', 'Resultado final' => null])
         ->and($nombres($cajas['otros']))->toBe(['Celta · Goles Más/Menos de', 'Celta · Anotará', 'Barcelona · Tiros de esquina'])
@@ -234,4 +236,25 @@ it('"Hoy y mañana" llega hasta el fin de mañana', function () {
     $this->actingAs($this->usuario)->get('/dashboard?dias=2')
         ->assertOk()->assertSee('Hoy y mañana')->assertSee('Barcelona – Celta')->assertDontSee('Sevilla – Betis');
     $this->actingAs($this->usuario)->get('/dashboard?dias=7')->assertSee('Sevilla – Betis');
+});
+
+it('ordena las cajas de "Lo que hay en Bet365" como en Bet365, con los "Mayor número" al final', function () {
+    $barcelona = Fixture::whereHas('homeTeam', fn ($q) => $q->where('name', 'Barcelona'))->sole();
+    $p = $barcelona->predictions()->sole();
+    $p->update(['details' => ['conteos' => ['remates_a_puerta' => ['local' => 5.0, 'visita' => 3.24]]]]);
+
+    foreach ([['remates_quien_mas', 'local'], ['tarjetas_quien_mas', 'visita'], ['goleador_local', 'jugador'],
+        ['remates_a_puerta_total', 'mas_6.5'], ['tarjetas_ambos', 'si'], ['tarjetas_total', 'mas_3.5'],
+        ['ambos_marcan', 'si'], ['corners_quien_mas', 'local'], ['remates_a_puerta_quien_mas', 'local']] as [$mercado, $opcion]) {
+        $p->markets()->create(['market' => $mercado, 'selection' => $opcion, 'probability' => 0.70, 'confidence' => 'media', 'usual' => 0.50]);
+    }
+
+    $cajas = (new ConfianzaDelPartido($p->fresh('markets'), 'Barcelona', 'Celta'))->porMercado()['bet365'];
+
+    expect(array_column($cajas, 'nombre'))->toBe(['Resultado final', 'Doble oportunidad', 'Goles · Más/Menos de',
+        'Ambos equipos anotarán', 'Tiros de esquina', 'Tarjetas', 'Ambos equipos recibirán tarjetas', 'Remates al arco',
+        'Remates', 'Anotará en cualquier momento', 'Tiros de esquina · Mayor número', 'Tarjetas · Mayor número',
+        'Remates al arco · Mayor número', 'Remates · Mayor número'])
+        // Los remates al arco también dicen cuántos se esperan
+        ->and(array_column($cajas, 'esperados', 'nombre')['Remates al arco'])->toBe('8.2');
 });

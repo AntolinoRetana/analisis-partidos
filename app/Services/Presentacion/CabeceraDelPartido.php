@@ -4,15 +4,16 @@ namespace App\Services\Presentacion;
 
 use App\Models\Prediction;
 
-// Lo de arriba de cada tarjeta de la lista: quién es el favorito, la barra 1 / X / 2 y los goles, córners y tarjetas
-// esperados.
+// Lo de arriba de cada tarjeta de la lista y del reporte: quién es el favorito, la barra 1 / X / 2 y lo que se espera
+// (goles, córners, tarjetas, remates y remates al arco).
 // Solo lee el pronóstico guardado: no cambia ninguna probabilidad.
 class CabeceraDelPartido
 {
     // ['favorito' => ['equipo' => nombre, 'probabilidad' => p] o null (partido parejo),
     //  'unox2' => ['local' => p, 'empate' => p, 'visita' => p] o null,
     //  'goles' => ['local' => λ, 'visita' => λ, 'total' => λ, 'frase' => texto],
-    //  'corners' y 'tarjetas' => ['local' => , 'visita' => , 'total' => ] o null (sin datos, como en las copas)]
+    //  'corners', 'tarjetas', 'remates' y 'remates_a_puerta' => ['local' => , 'visita' => , 'total' => ] o null (sin
+    //  datos, como en las copas)]
     public static function de(Prediction $p, string $local, string $visita): array
     {
         $unox2 = $p->markets->where('market', '1x2')->pluck('probability', 'selection')->map(fn ($x) => (float) $x)->all();
@@ -26,10 +27,12 @@ class CabeceraDelPartido
             'goles' => self::goles((float) $p->expected_home, (float) $p->expected_away),
             'corners' => self::esperados($p, 'corners'),
             'tarjetas' => self::esperados($p, 'tarjetas'),
+            'remates' => self::esperados($p, 'remates'),
+            'remates_a_puerta' => self::esperados($p, 'remates_a_puerta'),
         ];
     }
 
-    // Córners o tarjetas esperados, tal como quedaron guardados en el pronóstico (details.conteos); null si no están
+    // Córners, tarjetas, remates o remates al arco esperados, tal como quedaron guardados en el pronóstico (details.conteos); null si no están
     public static function esperados(Prediction $p, string $dato): ?array
     {
         $c = $p->details['conteos'][$dato] ?? null;
