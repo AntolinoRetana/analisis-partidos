@@ -35,6 +35,9 @@ class HistorialController extends Controller
             'versiones' => $versiones,
             'ligas' => $lector->ligas(),
             'estados' => $lector->estados($competicion),
+            // Candado propio: lo guardado desde el inicio no cuenta y se muestra aparte, con los cambios de hora
+            'fuera' => $lector->fueraDeTiempo($competicion),
+            'cambiosDeHora' => $lector->cambiosDeHora($competicion),
             'porNivel' => $tablas->porNivel($filas),
             'porTipo' => $tablas->por($filas, 'tipo'),
             'porLiga' => $tablas->por($filas, 'liga'),

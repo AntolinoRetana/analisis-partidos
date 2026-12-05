@@ -75,6 +75,7 @@ class UnirPartidosRepetidos
             DB::table('injuries')->where('fixture_id', $sobra->id)
                 ->whereNotIn('player_id', DB::table('injuries')->where('fixture_id', $queda->id)->select('player_id'))
                 ->update(['fixture_id' => $queda->id]);
+            DB::table('cambios_de_hora')->where('fixture_id', $sobra->id)->update(['fixture_id' => $queda->id]);
 
             $sobra->delete();
         });

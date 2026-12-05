@@ -89,7 +89,8 @@ final class LiquidadorDeApuestas
 
         $historial = $this->delHistorial($s);
 
-        return $historial === 'sin_datos' || ($historial === null && $this->mercado($s) === null && $s->fixture?->kickoff_at->isPast());
+        // Sin datos o fuera de tiempo (el pronóstico quedó después del inicio): lo marca el usuario
+        return in_array($historial, ['sin_datos', 'fuera_de_tiempo'], true) || ($historial === null && $this->mercado($s) === null && $s->fixture?->kickoff_at->isPast());
     }
 
     // Ganada: cuota de las ganadas (las anuladas cuentan con cuota 1). Perdida en cuanto una selección pierde.

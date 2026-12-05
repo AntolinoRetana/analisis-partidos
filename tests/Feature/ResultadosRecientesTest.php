@@ -27,6 +27,8 @@ beforeEach(function () {
         'fuentes.calendario' => [39 => 'PL', 140 => 'PD'],
     ]);
 
+    // Los pronósticos se guardan antes de todos los partidos (el historial solo cuenta esos)
+    $this->travelTo(Carbon::parse('2026-12-03 08:00', 'UTC'));
     $temporada = fn (int $id, string $nombre, string $tipo) => Competition::create(['api_football_id' => $id, 'name' => $nombre,
         'country' => $tipo === 'liga' ? 'England' : 'World', 'type' => $tipo, 'active' => true])->seasons()->create(['year' => 2026, 'current' => true]);
     $premier = $temporada(39, 'Premier League', 'liga');

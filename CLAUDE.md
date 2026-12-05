@@ -269,6 +269,13 @@ de las cuotas. No copiar colores ni logos de Bet365.
   anotar y fold), solo el de la versión vigente (`modelo.version`); si no hay, "Pronóstico en camino" y nada de una
   versión vieja. Partido empezado (reporte, total de `/historial`, fantasma y avance hacia `dinero_real` con
   `PronosticosEnVivo`), el último guardado antes del inicio, de la versión más alta. Las versiones viejas no se borran.
+- **Candado del historial** (2026-12-05): solo cuentan los pronósticos con `updated_at` antes del inicio. Si uno quedó
+  después (por ejemplo, el inicio se adelantó), `historial:marcar` marca sus opciones `fuera_de_tiempo`: no cuentan en
+  ningún número de `/historial` (aunque aún no estén marcadas), se muestran aparte en la tarjeta "Fuera de tiempo", la
+  apuesta con esa selección espera al usuario y el fantasma la deja anulada. Si el inicio vuelve a quedar después del
+  pronóstico, se marca de nuevo. Cada cambio del inicio de un partido con pronóstico, venga de donde venga
+  (`datos:actualizar`, `csv:proximos`, `csv:importar`, a mano), se anota en `cambios_de_hora` (evento `updated` de
+  `Fixture`) y se ve en esa misma tarjeta.
 
 ### Control de calibración (paso 12)
 - `modelo:control-calibracion` (~2 min, sin consultas, no cambia nada): junta las probabilidades del lado más probable

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Fixture extends Model
 {
@@ -13,6 +14,24 @@ class Fixture extends Model
     public const TERMINADO = ['FT', 'AET', 'PEN', 'AWD', 'WO'];
 
     protected $guarded = ['id'];
+
+    // Si cambia el inicio de un partido que ya tiene pronóstico, se anota (el historial solo cuenta lo guardado antes
+    // del inicio: un inicio adelantado puede dejar un pronóstico "fuera de tiempo")
+    protected static function booted(): void
+    {
+        static::updated(function (Fixture $f) {
+            if (! $f->wasChanged('kickoff_at') || $f->getOriginal('kickoff_at') === null) {
+                return;
+            }
+
+            $pronosticos = $f->predictions()->count();
+
+            if ($pronosticos > 0) {
+                DB::table('cambios_de_hora')->insert(['fixture_id' => $f->id, 'antes' => $f->getOriginal('kickoff_at'),
+                    'despues' => $f->kickoff_at, 'estado' => $f->status, 'pronosticos' => $pronosticos, 'created_at' => now()]);
+            }
+        });
+    }
 
     protected function casts(): array
     {

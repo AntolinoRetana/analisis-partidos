@@ -6,7 +6,8 @@
     $url = fn (array $cambios) => route('historial', array_filter(array_merge($filtros, $cambios), fn ($v) => $v !== null));
     $chip = fn (bool $activo) => 'inline-flex items-center min-h-boton px-4 rounded-full border text-sm font-semibold whitespace-nowrap '.($activo ? 'bg-acento/[.14] border-acento/50 text-acento' : 'bg-tarjeta border-borde text-secundario hover:text-texto');
     $nombresDeNivel = collect(Nivel::cases())->mapWithKeys(fn ($n) => [$n->value => $n->nombre()])->all();
-    $estadoNombre = ['acierto' => 'aciertos', 'fallo' => 'fallos', 'pendiente' => 'pendientes', 'sin_datos' => 'sin datos', 'anulada' => 'anuladas'];
+    $estadoNombre = ['acierto' => 'aciertos', 'fallo' => 'fallos', 'pendiente' => 'pendientes', 'sin_datos' => 'sin datos', 'anulada' => 'anuladas', 'fuera_de_tiempo' => 'fuera de tiempo'];
+    $hora = fn ($momento) => \Illuminate\Support\Carbon::parse($momento, 'UTC')->local()->format('d/m H:i');
     $veredicto = [
         'gana' => ['Le gana a lo normal', 'text-acento'],
         'no_se_sabe' => ['Aún no se distingue de lo normal', 'text-ambar'],
@@ -129,6 +130,43 @@
             @include('historial._tabla', ['grupos' => $porVersion, 'columna' => 'Versión', 'nombres' => []])
             <p class="mt-2 text-xs text-secundario">Cada versión con todos sus partidos.</p>
         </x-tarjeta>
+
+        @if ($fuera || $cambiosDeHora)
+            <x-tarjeta titulo="Fuera de tiempo">
+                <p class="text-xs text-secundario">
+                    Pronósticos guardados desde el inicio del partido (por ejemplo, si el inicio se adelantó). No cuentan en
+                    ningún número de esta página.
+                </p>
+                @if ($fuera)
+                    <ul class="mt-2 divide-y divide-borde text-sm">
+                        @foreach ($fuera as $f)
+                            <li class="py-1.5">
+                                <div class="truncate">{{ $f['local'] }} – {{ $f['visita'] }}</div>
+                                <div class="text-xs text-secundario">
+                                    Versión {{ $f['version'] }} · guardado {{ $hora($f['guardado']) }} · inicio {{ $hora($f['inicio']) }} · {{ $f['opciones'] }} opciones
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <p class="mt-2 text-sm text-secundario">Ninguno.</p>
+                @endif
+
+                @if ($cambiosDeHora)
+                    <h3 class="mt-4 text-sm font-semibold text-texto">Cambios de hora de partidos con pronóstico</h3>
+                    <ul class="mt-1 divide-y divide-borde text-sm">
+                        @foreach ($cambiosDeHora as $c)
+                            <li class="py-1.5">
+                                <div class="truncate">{{ $c['local'] }} – {{ $c['visita'] }}</div>
+                                <div class="text-xs text-secundario tabular-nums">
+                                    {{ $hora($c['antes']) }} → {{ $hora($c['despues']) }} · anotado {{ $hora($c['anotado']) }}
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </x-tarjeta>
+        @endif
 
         @if ($ultimas)
             <x-tarjeta titulo="Últimas corregidas">

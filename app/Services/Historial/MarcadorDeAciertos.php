@@ -7,9 +7,12 @@ use App\Models\Fixture;
 use App\Models\Prediction;
 
 // Marca cada opción del pronóstico fijo (el guardado antes del inicio) como acierto, fallo, anulada o sin datos.
-// Las que esperan un dato (córners del CSV, tabla de goleadores) quedan pendientes.
+// Las que esperan un dato (córners del CSV, tabla de goleadores) quedan pendientes. Candado propio: si el pronóstico se
+// guardó desde el inicio (por ejemplo, el inicio se adelantó), todas sus opciones quedan "fuera de tiempo" y no se miden.
 final class MarcadorDeAciertos
 {
+    public const FUERA_DE_TIEMPO = 'fuera_de_tiempo';
+
     // No se jugó (o se ganó en la mesa)
     private const ANULADO = ['CANC', 'ABD', 'AWD', 'WO'];
 
@@ -29,6 +32,13 @@ final class MarcadorDeAciertos
         $vencido = $partido->kickoff_at->copy()->addDays(config('historial.esperar_dias'))->isPast();
         $cuenta = [];
 
+        if ($p->updated_at->gte($partido->kickoff_at)) {
+            $p->markets()->where(fn ($q) => $q->whereNull('outcome')->orWhere('outcome', '!=', self::FUERA_DE_TIEMPO))
+                ->update(['outcome' => self::FUERA_DE_TIEMPO, 'settled_at' => now()]);
+
+            return [self::FUERA_DE_TIEMPO => $p->markets()->count()];
+        }
+
         if (in_array($estado, self::ANULADO, true) || (in_array($estado, self::EN_ESPERA, true) && $vencido)) {
             $p->markets()->update(['outcome' => 'anulada', 'settled_at' => now()]);
 
@@ -43,7 +53,9 @@ final class MarcadorDeAciertos
         }
 
         foreach ($p->markets as $m) {
-            $nuevo = $this->resultado($p, $partido, $m->market, $m->selection, $m->outcome, $delLocal, $vencido);
+            // Si el inicio volvió a quedar después del pronóstico, se marca de nuevo
+            $antes = $m->outcome === self::FUERA_DE_TIEMPO ? null : $m->outcome;
+            $nuevo = $this->resultado($p, $partido, $m->market, $m->selection, $antes, $delLocal, $vencido);
 
             if ($nuevo !== $m->outcome) {
                 $m->update(['outcome' => $nuevo, 'settled_at' => $nuevo === null ? null : now()]);
