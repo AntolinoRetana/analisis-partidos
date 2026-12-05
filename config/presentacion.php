@@ -31,6 +31,21 @@ return [
         'marcador',
     ],
 
+    // Rango completo de líneas en "Más datos del partido", solo para ver (2026-12-04). Se calcula en pantalla con los
+    // esperados guardados y las mismas fórmulas del modelo, pero NO se guarda: no tiene nivel ni entra en la lista, el
+    // fantasma, el historial ni la regla dinero_real. No es parte de config/modelo.php, así que no cambia la huella.
+    // [desde, hasta]: líneas fijas, de 1 en 1. 'alrededor' => d: del esperado − d al esperado + d (cada .5 que cae
+    // dentro); 'minimo' => [desde, hasta]: además, al menos esas.
+    'rango_de_lineas' => [
+        'goles' => ['total' => [0.5, 5.5], 'equipo' => [0.5, 3.5]],
+        'corners' => ['total' => ['alrededor' => 4, 'minimo' => [6.5, 13.5]], 'equipo' => [2.5, 8.5]],
+        'tarjetas' => ['total' => [1.5, 7.5], 'equipo' => [0.5, 3.5]],
+        'remates' => ['total' => ['alrededor' => 5], 'equipo' => ['alrededor' => 5]],
+        'remates_a_puerta' => ['total' => ['alrededor' => 3], 'equipo' => ['alrededor' => 3]],
+        // En el celular, cuántas líneas se ven alrededor de la más pareja antes de "Ver todas las líneas"
+        'en_el_celular' => 5,
+    ],
+
     // Mercados que la tarjeta de la lista no muestra (siguen en el reporte)
     'fuera_de_la_tarjeta' => ['corners_quien_mas'],
 

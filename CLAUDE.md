@@ -98,8 +98,20 @@ de las cuotas. No copiar colores ni logos de Bet365.
     cualquier momento y, al final, los "Mayor número" (en "Otros datos", por tipo de mercado y mejor opción); 2 recuadros por fila desde `2xl`
     (1536 px; a 1280 quedaban de ~250 px y las opciones se partían), uno por fila debajo. 3 filas por recuadro y "Ver N
     más"; las Baja, detrás de su botón.
-  - Debajo, "Más datos del partido" (en PC, 3 columnas): xG, tabla, fuerza o tipo de cambio, córners, tarjetas,
-    remates, goleadores, patrones, rachas, datos que faltan y árbitro (administrador).
+  - Debajo, "Más datos del partido" (en PC, 3 columnas): xG, tabla, fuerza o tipo de cambio, goles, córners, tarjetas,
+    remates, remates al arco, goleadores, patrones, rachas, datos que faltan y árbitro (administrador).
+  - **Rango completo de líneas** (2026-12-04, `Services/Presentacion/RangoDeLineas`, parcial `partidos/_rango_de_lineas`):
+    en goles, córners, tarjetas, remates y remates al arco, una tabla del total y una por equipo con Más % y Menos % por
+    línea. Rangos en `presentacion.rango_de_lineas`: goles total 0.5-5.5 y por equipo 0.5-3.5; córners total esperado
+    ±4 (al menos 6.5-13.5) y por equipo 2.5-8.5; tarjetas total 1.5-7.5 y por equipo 0.5-3.5; remates ±5 y remates al
+    arco ±3 (total y por equipo). Se calcula en pantalla con los esperados guardados y las mismas fórmulas
+    (`MercadosDeGoles` con Dixon-Coles, `MercadosDeConteo`); en las 2,112 líneas guardadas de la 2.6.1 da lo mismo que
+    lo guardado (diferencia máxima 0.0002, el redondeo). Las líneas que el modelo guarda muestran su probabilidad y su
+    nivel guardados; las demás, "sin nivel". Arriba: "Las líneas sin nivel son solo para ver el rango: el modelo no las
+    ha probado." Fila más pareja (más cerca de 50 %) resaltada; córners y tarjetas totales con la traducción ámbar de
+    Bet365. En el celular, 5 líneas alrededor de la más pareja y "Ver todas las líneas (N)". **No se guarda** (nada en
+    `prediction_markets`), no cambia la huella y no llega a la lista, el fantasma, el historial ni `dinero_real`
+    (`RangoDeLineasTest` lo comprueba).
 - **Nivel Baja oculto** detrás de "Ver también las de nivel Baja (N)" (reporte, anotar en real y agregar al fold).
 - **Opción** (`x-opcion` en la lista, datos de `ConfianzaDelPartido::fila`): nivel y mercado (pequeño) en una línea,
   opción en negrita, nota, línea de Bet365 en ámbar y "sobre lo normal"; a la derecha, porcentaje y ✓/✗
@@ -824,6 +836,18 @@ Qué se prueba:
 4. **Recalibrar con las 5 ligas.** Ajustar los parámetros con LaLiga, Premier, Serie A, Bundesliga y Ligue 1 (y, por ser
    un modelo nuevo, con todas las temporadas hasta 2025/26). Después, `competitions.calibration` = true en las cinco y
    ya no quedan ligas de control: la única prueba es 2026/27.
+
+5. **Líneas alrededor de lo esperado** (pedido del usuario, 2026-12-04). Hoy las líneas son fijas (`modelo.lineas`;
+   goles 1.5 a 3.5 en `MercadosDeGoles`) y a veces quedan lejos del esperado (Frosinone – Inter: 36.1 remates
+   esperados y líneas 20.5 a 24.5, todas de 93 a 98 %). Mientras tanto, el reporte muestra el rango completo solo para
+   ver (`RangoDeLineas`, sin nivel, no se guarda). Para la 2.7:
+   - Líneas que se acomodan alrededor del esperado (rangos como los de `presentacion.rango_de_lineas`).
+   - Generalizar "lo normal" (`LoNormal`), el historial (`Eventos::catalogo`, `CorrectorDeOpciones`) y los controles
+     (`ControlDeConfianza`, `ControlDeCalibracion`) a cualquier línea, no solo a las de `modelo.lineas`.
+   - Que `confianza.pueden_subir` sea por línea probada, no por lado (hoy una línea nueva de un lado que pasó heredaría
+     el permiso sin examen).
+   - Examen con datos de 2026/27 (walk-forward, como el resto de la 2.7): calibración por distancia al esperado, no por
+     línea fija. Hasta tener datos suficientes, sin nivel o máximo Media.
 
 También candidatos (si hay tiempo): el tipo de cambio entre divisiones del mismo país se queda corto (paso 6) y el
 goleador puede estar inflado (paso 11, `historial:vigilar`).

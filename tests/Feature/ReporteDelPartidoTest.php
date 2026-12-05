@@ -113,6 +113,20 @@ it('"Lo que se espera" muestra lo guardado en el pronóstico y solo las filas co
             'Cuántos se esperan en promedio. El % de cada opción dice qué tan seguro es pasar esa línea.']);
 });
 
+it('muestra el rango completo de líneas, sin nivel en las que el modelo no guarda, y no guarda nada', function () {
+    $filas = Prediction::sole()->markets()->count();
+
+    $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")
+        ->assertOk()
+        ->assertSeeInOrder(['Más datos del partido', 'Goles · todas las líneas',
+            'Las líneas sin nivel son solo para ver el rango: el modelo no las ha probado.',
+            'Total del partido', '0.5', 'sin nivel', '1.5', '2.5', '3.5', '4.5', 'sin nivel', '5.5',
+            // 6 líneas: en el celular se ven 5 y un botón
+            'Ver todas las líneas (6)', 'Arsenal', 'Chelsea']);
+
+    expect(Prediction::sole()->markets()->count())->toBe($filas);
+});
+
 it('la cuota no cambia el pronóstico', function () {
     $antes = Prediction::sole()->markets()->orderBy('id')->pluck('probability')->all();
     OddsReference::query()->update(['odd' => 9.5]);

@@ -253,9 +253,25 @@
                     </x-tarjeta>
                 @endif
 
+                {{-- Rango completo de líneas (RangoDeLineas): solo para ver, no se guarda ni tiene nivel si el modelo no la guarda --}}
+                @php($rango = \App\Services\Presentacion\RangoDeLineas::de($p))
+                @php($notaRango = 'Las líneas sin nivel son solo para ver el rango: el modelo no las ha probado.')
+                <x-tarjeta titulo="Goles · todas las líneas" class="min-w-0">
+                    <p class="text-sm text-secundario">
+                        Esperados: <b class="text-texto">{{ $local }} {{ number_format($rango['goles']['local']['esperado'], 1) }}</b> ·
+                        <b class="text-texto">{{ $visita }} {{ number_format($rango['goles']['visita']['esperado'], 1) }}</b> ·
+                        total {{ number_format($rango['goles']['total']['esperado'], 1) }}
+                    </p>
+                    <p class="mt-2 text-xs text-secundario">{{ $notaRango }}</p>
+                    @include('partidos._rango_de_lineas', ['tabla' => $rango['goles']['total'], 'titulo' => 'Total del partido', 'mercado' => 'goles'])
+                    @foreach ($lados as $lado => $equipo)
+                        @include('partidos._rango_de_lineas', ['tabla' => $rango['goles'][$lado], 'titulo' => $equipo, 'mercado' => "goles_{$lado}"])
+                    @endforeach
+                </x-tarjeta>
+
                 @foreach ($conteos as $dato => $titulo)
                     <x-tarjeta :titulo="$titulo" class="min-w-0">
-                        @if (! isset($m["{$dato}_total"]))
+                        @if (! isset($m["{$dato}_total"], $rango[$dato]))
                             <p class="text-sm text-secundario">Sin datos.</p>
                         @else
                             <p class="text-sm text-secundario">
@@ -263,45 +279,14 @@
                                 <b class="text-texto">{{ $visita }} {{ number_format($d['conteos'][$dato]['visita'], 1) }}</b> ·
                                 total {{ number_format($d['conteos'][$dato]['local'] + $d['conteos'][$dato]['visita'], 1) }}
                             </p>
-                            <table class="mt-2 w-full text-sm text-center tabular-nums">
-                                <thead>
-                                    <tr><th class="text-left py-1 {{ $th }}">Total del partido</th><th class="{{ $th }}">Más</th><th class="{{ $th }}">Menos</th></tr>
-                                </thead>
-                                <tbody class="divide-y divide-borde">
-                                    @foreach (config("modelo.lineas.{$dato}.total") as $linea)
-                                        @php($mas = \App\Services\Presentacion\LineaDeBet365::traducir("{$dato}_total", "mas_{$linea}"))
-                                        @php($menos = \App\Services\Presentacion\LineaDeBet365::traducir("{$dato}_total", "menos_{$linea}"))
-                                        <tr>
-                                            <td class="text-left py-2 text-secundario">{{ $linea }}</td>
-                                            <td class="py-2">
-                                                <span class="font-semibold text-texto">{{ $pct($m["{$dato}_total"]["mas_{$linea}"] ?? null) }}</span>
-                                                @if ($mas)
-                                                    <span class="block text-[11px] text-secundario">({{ $mas['rango'] }})</span>
-                                                    <span class="block text-[11px] font-semibold text-ambar">En alternativos: <span class="whitespace-nowrap">{{ $mas['alternativo'] }}</span></span>
-                                                @endif
-                                            </td>
-                                            <td class="py-2">
-                                                <span class="font-semibold text-texto">{{ $pct($m["{$dato}_total"]["menos_{$linea}"] ?? null) }}</span>
-                                                @if ($menos)
-                                                    <span class="block text-[11px] text-secundario">({{ $menos['rango'] }})</span>
-                                                    <span class="block text-[11px] font-semibold text-ambar">En alternativos: <span class="whitespace-nowrap">{{ $menos['alternativo'] }}</span></span>
-                                                @endif
-                                            </td>
-                                        </tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
-                            <p class="mt-1 text-xs text-ambar">En Bet365: la línea principal es la misma .5; en los alternativos (líneas enteras, con "Exactamente" aparte), como dice en ámbar.</p>
-                            <table class="mt-3 w-full text-sm text-center tabular-nums">
-                                <thead>
-                                    <tr><th class="text-left py-1 {{ $th }}">Más de</th><th class="{{ $th }}">{{ $local }}</th><th class="{{ $th }}">{{ $visita }}</th></tr>
-                                </thead>
-                                <tbody class="divide-y divide-borde">
-                                    @foreach (config("modelo.lineas.{$dato}.equipo") as $linea)
-                                        <tr><td class="text-left py-2 text-secundario">{{ $linea }}</td><td class="font-semibold text-texto">{{ $pct($m["{$dato}_local"]["mas_{$linea}"] ?? null) }}</td><td class="font-semibold text-texto">{{ $pct($m["{$dato}_visita"]["mas_{$linea}"] ?? null) }}</td></tr>
-                                    @endforeach
-                                </tbody>
-                            </table>
+                            <p class="mt-2 text-xs text-secundario">{{ $notaRango }}</p>
+                            @include('partidos._rango_de_lineas', ['tabla' => $rango[$dato]['total'], 'titulo' => 'Total del partido', 'mercado' => "{$dato}_total"])
+                            @if (in_array($dato, ['corners', 'tarjetas'], true))
+                                <p class="mt-1 text-xs text-ambar">En Bet365: la línea principal es la misma .5; en los alternativos (líneas enteras, con "Exactamente" aparte), como dice en ámbar.</p>
+                            @endif
+                            @foreach ($lados as $lado => $equipo)
+                                @include('partidos._rango_de_lineas', ['tabla' => $rango[$dato][$lado], 'titulo' => $equipo, 'mercado' => "{$dato}_{$lado}"])
+                            @endforeach
                             @if ($dato === 'tarjetas')
                                 <div class="mt-2"><x-fila-prob nombre="Ambos equipos recibirán tarjetas: Sí" :p="$m['tarjetas_ambos']['si']" /></div>
                                 @php($t = $d['conteos']['tarjetas'] ?? [])
