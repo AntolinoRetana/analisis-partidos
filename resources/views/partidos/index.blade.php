@@ -6,7 +6,7 @@
 
     // Enlace con los filtros actuales y algún cambio (mismos parámetros de siempre)
     $url = fn (array $cambios) => route('dashboard', array_filter(array_merge($filtros, $cambios), fn ($v) => $v !== null));
-    $segmento = fn (bool $activo) => 'inline-flex items-center min-h-boton px-3 2xl:px-4 text-sm font-semibold whitespace-nowrap '
+    $segmento = fn (bool $activo) => 'inline-flex items-center min-h-boton px-2.5 2xl:px-4 text-sm font-semibold whitespace-nowrap '
         .($activo ? 'bg-acento text-fondo' : 'text-secundario hover:text-texto');
     $opcionDeMenu = fn (bool $activa) => 'flex items-center min-h-boton px-4 text-sm whitespace-nowrap hover:bg-fila '
         .($activa ? 'font-semibold text-acento' : 'text-texto');
@@ -21,10 +21,17 @@
 
 <x-app-layout>
     <div class="max-w-pagina mx-auto px-4 md:px-8 py-5 space-y-4">
-        <h1 class="text-2xl font-bold text-texto">Próximos partidos</h1>
+        {{-- Título y, a la derecha, la vista (así todos los filtros caben en una fila a 1280 px) --}}
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h1 class="text-2xl font-bold text-texto">Próximos partidos</h1>
+            <div class="flex rounded-fila border border-borde bg-tarjeta overflow-hidden">
+                <a href="{{ $url(['vista' => null]) }}" class="{{ $segmento($vista === 'partidos') }}">Partidos</a>
+                <a href="{{ $url(['vista' => 'opciones']) }}" class="{{ $segmento($vista === 'opciones') }}">Mejores opciones</a>
+            </div>
+        </div>
 
         {{-- Filtros en una sola fila (en el celular se acomodan en varias) --}}
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-1.5 2xl:gap-2">
             <div class="flex rounded-fila border border-borde bg-tarjeta overflow-hidden">
                 @foreach ($opcionesDias as $d)
                     <a href="{{ $url(['dias' => $d]) }}" class="{{ $segmento($d === $dias) }}">{{ $nombreDias[$d] ?? "{$d} días" }}</a>
@@ -32,21 +39,25 @@
             </div>
 
             @foreach ([
-                ['Liga', $ligaElegida, array_merge(
+                ['Liga', e($ligaElegida), array_merge(
                     [['Todas', $url(['competicion' => null]), ! $competicion]],
                     $competiciones->map(fn ($c) => [$c->name, $url(['competicion' => $c->id]), $competicion === $c->id])->all())],
-                ['Mercado', $tipo ? TiposDeMercado::EN_PANTALLA[$tipo] : 'Todos', array_merge(
+                ['Mercado', e($tipo ? TiposDeMercado::EN_PANTALLA[$tipo] : 'Todos'), array_merge(
                     [['Todos', $url(['tipo' => null]), $tipo === null]],
                     collect(TiposDeMercado::EN_PANTALLA)->map(fn ($n, $clave) => [$n, $url(['tipo' => $clave]), $tipo === $clave])->values()->all())],
-                ['Nivel', $nivel->nombre().' o más', array_map(fn (Nivel $n) => [$n->nombre().' o más', $url(['nivel' => $n->value]), $nivel === $n], $niveles)],
+                ['Nivel', e($nivel->nombre()).'<span class="hidden 2xl:inline"> o más</span>', array_map(fn (Nivel $n) => [$n->nombre().' o más', $url(['nivel' => $n->value]), $nivel === $n], $niveles)],
+                ['Hora', e($hora ? config("presentacion.horas.{$hora}")[1] : 'Todas'), array_merge(
+                    [['Todas', $url(['hora' => null]), $hora === null]],
+                    collect(config('presentacion.horas'))->map(fn ($h, $clave) => [$h[0], $url(['hora' => $clave]), $hora === $clave])->values()->all())],
             ] as [$titulo, $elegido, $opcionesMenu])
-                <div class="relative" x-data="{ abierto: false }" @click.outside="abierto = false" @keydown.escape="abierto = false">
-                    <button type="button" @click="abierto = ! abierto" :aria-expanded="abierto" aria-haspopup="true"
-                            class="inline-flex items-center gap-1.5 min-h-boton px-3 2xl:px-4 rounded-fila border border-borde bg-tarjeta text-sm whitespace-nowrap hover:border-acento/50">
-                        <span class="text-secundario">{{ $titulo }}:</span> <span class="font-semibold text-texto">{{ $elegido }}</span> <span aria-hidden="true" class="text-secundario">▾</span>
+                {{-- Si el menú no cabe a la derecha del botón (celular), se abre hacia la izquierda --}}
+                <div class="relative" x-data="{ abierto: false, izquierda: false }" @click.outside="abierto = false" @keydown.escape="abierto = false">
+                    <button type="button" @click="izquierda = $el.getBoundingClientRect().left + 250 > window.innerWidth; abierto = ! abierto" :aria-expanded="abierto" aria-haspopup="true"
+                            class="inline-flex items-center gap-1.5 min-h-boton px-2.5 2xl:px-4 rounded-fila border border-borde bg-tarjeta text-sm whitespace-nowrap hover:border-acento/50">
+                        <span class="text-secundario">{{ $titulo }}:</span> <span class="font-semibold text-texto truncate max-w-[7.5rem] 2xl:max-w-none">{!! $elegido !!}</span> <span aria-hidden="true" class="text-secundario">▾</span>
                     </button>
-                    <div x-show="abierto" x-transition style="display: none"
-                         class="absolute left-0 top-full z-30 mt-1 min-w-[12rem] max-h-80 overflow-y-auto rounded-tarjeta border border-borde bg-tarjeta py-1 shadow-xl">
+                    <div x-show="abierto" x-transition style="display: none" :class="izquierda ? 'right-0' : 'left-0'"
+                         class="absolute top-full z-30 mt-1 min-w-[12rem] max-h-80 overflow-y-auto rounded-tarjeta border border-borde bg-tarjeta py-1 shadow-xl">
                         @foreach ($opcionesMenu as [$texto, $enlace, $activa])
                             <a href="{{ $enlace }}" class="{{ $opcionDeMenu($activa) }}" @if ($activa) aria-current="true" @endif>{{ $texto }}</a>
                         @endforeach
@@ -55,16 +66,20 @@
             @endforeach
 
             <a href="{{ $url(['casi' => $ocultar ? '0' : null]) }}" role="checkbox" aria-checked="{{ $ocultar ? 'true' : 'false' }}"
-               class="inline-flex items-center gap-2 min-h-boton px-2 text-sm text-texto whitespace-nowrap">
+               class="inline-flex items-center gap-2 min-h-boton px-1 2xl:px-2 text-sm text-texto whitespace-nowrap">
                 <span @class(['inline-flex items-center justify-center w-5 h-5 rounded border text-xs font-bold',
                     'bg-acento border-acento text-fondo' => $ocultar, 'border-secundario bg-fila' => ! $ocultar])>{{ $ocultar ? '✓' : '' }}</span>
                 Ocultar casi seguras
             </a>
 
-            <div class="flex rounded-fila border border-borde bg-tarjeta overflow-hidden lg:ml-auto">
-                <a href="{{ $url(['vista' => null]) }}" class="{{ $segmento($vista === 'partidos') }}">Partidos</a>
-                <a href="{{ $url(['vista' => 'opciones']) }}" class="{{ $segmento($vista === 'opciones') }}">Mejores opciones</a>
-            </div>
+            {{-- Esconde los partidos que ya empezaron --}}
+            <a href="{{ $url(['faltan' => $faltan ? null : '1']) }}" role="checkbox" aria-checked="{{ $faltan ? 'true' : 'false' }}"
+               class="inline-flex items-center gap-2 min-h-boton px-1 2xl:px-2 text-sm text-texto whitespace-nowrap">
+                <span @class(['inline-flex items-center justify-center w-5 h-5 rounded border text-xs font-bold',
+                    'bg-acento border-acento text-fondo' => $faltan, 'border-secundario bg-fila' => ! $faltan])>{{ $faltan ? '✓' : '' }}</span>
+                Solo los que faltan
+            </a>
+
         </div>
 
         @if ($vista === 'opciones')

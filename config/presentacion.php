@@ -9,6 +9,14 @@ return [
     // Nivel mínimo de la lista por defecto
     'nivel_por_defecto' => 'media_alta',
 
+    // Filtro "Hora" de la lista, en hora de El Salvador: [nombre en el menú, nombre corto, desde, hasta) ('HH:MM';
+    // null = sin límite)
+    'horas' => [
+        'temprano' => ['Temprano (antes de 9:00)', 'Temprano', null, '09:00'],
+        'media_manana' => ['Media mañana (9:00 a 12:00)', 'Media mañana', '09:00', '12:00'],
+        'tarde' => ['Mediodía y tarde (desde 12:00)', 'Mediodía y tarde', '12:00', null],
+    ],
+
     // Tarjeta de la lista: "Favorito: X (77 %)" si un equipo pasa de este tanto; si no, "Partido parejo"
     'favorito_minimo' => 0.45,
 

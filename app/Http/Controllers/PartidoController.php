@@ -42,6 +42,9 @@ class PartidoController extends Controller
         $tipo = array_key_exists((string) $request->query('tipo'), TiposDeMercado::TIPOS) ? (string) $request->query('tipo') : null;
         $nivel = Nivel::tryFrom((string) $request->query('nivel')) ?? Nivel::from(config('presentacion.nivel_por_defecto'));
         $ocultar = $request->query('casi') !== '0';
+        // Hora del partido (en hora de El Salvador) y "Solo los que faltan" (sin los que ya empezaron)
+        $hora = array_key_exists((string) $request->query('hora'), config('presentacion.horas')) ? (string) $request->query('hora') : null;
+        $faltan = $request->query('faltan') === '1';
         $desde = now()->local()->startOfDay()->utc();
 
         $partidos = Fixture::with(['homeTeam', 'awayTeam', 'season.competition', 'predictions.markets'])
@@ -52,7 +55,9 @@ class PartidoController extends Controller
             ->get();
 
         $competiciones = $partidos->pluck('season.competition')->unique('id')->sortBy('name')->values();
-        $partidos = $partidos->when($competicion, fn ($c) => $c->filter(fn (Fixture $f) => $f->season->competition_id === $competicion));
+        $partidos = $partidos->when($competicion, fn ($c) => $c->filter(fn (Fixture $f) => $f->season->competition_id === $competicion))
+            ->when($hora, fn ($c) => $c->filter(fn (Fixture $f) => self::enLaHora($f, $hora)))
+            ->when($faltan, fn ($c) => $c->filter(fn (Fixture $f) => $f->kickoff_at->isFuture()));
         $pronosticos = $partidos->mapWithKeys(fn (Fixture $f) => [$f->id => PronosticoVigente::de($f)]);
         // Con "Todos", sin los tipos ocultos por defecto (remates): se ven con su propio filtro
         $ocultos = array_flip($tipo ? [] : config('presentacion.ocultos_por_defecto'));
@@ -100,7 +105,9 @@ class PartidoController extends Controller
             'nivel' => $nivel,
             'ocultar' => $ocultar,
             'filtros' => ['dias' => $dias, 'competicion' => $competicion, 'vista' => $vista, 'tipo' => $tipo,
-                'nivel' => $nivel->value, 'casi' => $ocultar ? null : '0'],
+                'nivel' => $nivel->value, 'casi' => $ocultar ? null : '0', 'hora' => $hora, 'faltan' => $faltan ? '1' : null],
+            'hora' => $hora,
+            'faltan' => $faltan,
             'porDia' => $partidos
                 ->groupBy(fn (Fixture $f) => $f->kickoff_at->local()->toDateString())
                 ->map(fn ($dia) => $dia->sort(fn ($a, $b) => $orden($b) <=> $orden($a))->values()),
@@ -177,6 +184,15 @@ class PartidoController extends Controller
         CalcularPronostico::dispatch($partido->id);
 
         return back()->with('aviso', 'Árbitro guardado. El pronóstico se recalcula en unos segundos: recarga la página.');
+    }
+
+    // ¿Empieza dentro del rango de horas elegido? (hora de El Salvador; 'desde' incluido, 'hasta' no)
+    private static function enLaHora(Fixture $f, string $hora): bool
+    {
+        [, , $desde, $hasta] = config("presentacion.horas.{$hora}");
+        $inicio = $f->kickoff_at->local()->format('H:i');
+
+        return ($desde === null || $inicio >= $desde) && ($hasta === null || $inicio < $hasta);
     }
 
     private function porJugar(Fixture $partido): bool

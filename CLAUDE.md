@@ -57,9 +57,14 @@ de las cuotas. No copiar colores ni logos de Bet365.
   `FoldEnArmado::cuantas`); a la derecha, el usuario con "▾" (perfil, administración, salir). En el celular, las
   pestañas van en el menú fijo de abajo con iconos SVG (`x-icono`), no en una hamburguesa.
 - **Filtros de la lista (en una fila; en el celular se acomodan en varias):** segmentado "Hoy y mañana / 7 días /
-  14 días" (`dias` = 2, 7 o 14), menús Alpine "Liga: Todas ▾", "Mercado: Todos ▾" y "Nivel: Media-alta o más ▾", casilla
-  "Ocultar casi seguras" y, a la derecha, segmentado "Partidos / Mejores opciones". Mismos parámetros de la URL. Debajo de
-  1536 px los botones tienen menos relleno (`px-3`) para que todo quepa en una fila a 1280.
+  14 días" (`dias` = 2, 7 o 14), menús Alpine "Liga: Todas ▾", "Mercado: Todos ▾", "Nivel: Media-alta o más ▾" y
+  "Hora: Todas ▾" (2026-12-05: Temprano antes de 9:00, Media mañana 9:00 a 12:00, Mediodía y tarde desde 12:00, en hora
+  de El Salvador; rangos en `presentacion.horas`; `hora` en la URL) y las casillas "Ocultar casi seguras" y "Solo los
+  que faltan" (esconde los que ya empezaron; apagada; `faltan=1`). Los dos filtros nuevos valen para las dos vistas y
+  no tocan "Mi fold" ni "Anotar". El segmentado "Partidos / Mejores opciones" va a la derecha del título. Debajo de
+  1536 px, menos relleno (`px-2.5`), el valor de cada menú se corta a 7.5rem y "Nivel" dice "Media-alta" (sin "o más"):
+  así todo cabe en una fila a 1280 con los valores por defecto y los normales (con todos los valores largos a la vez,
+  la última casilla baja a otra fila). Un menú que no cabe a la derecha del botón se abre hacia la izquierda.
 - **Lista:** tarjetas en cuadrícula `repeat(auto-fill, minmax(min(290px, 100%), 1fr))`: 5 a 1600 px, 4 a 1280, 1 en el
   celular. Cada tarjeta: liga y hora, equipos, "Favorito: X (74 %)" o "Partido parejo", barra 1X2 de 6 px (si no cabe,
   se corta el nombre, nunca el porcentaje), tres cuadritos Goles / Córners / Tarjetas esperados (total grande y
