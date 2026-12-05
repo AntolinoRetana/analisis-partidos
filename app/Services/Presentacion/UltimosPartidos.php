@@ -11,12 +11,14 @@ use Illuminate\Support\Carbon;
 // antes del inicio, de la versión más alta), del más nuevo al más viejo, con sus opciones y si acertaron. Solo lee.
 final class UltimosPartidos
 {
+    private const ESPERA_CONTEOS = 'esperando córners y tarjetas (llegan 1 o 2 días después)';
+
     // [día 'AAAA-MM-DD' (hora de El Salvador) => [['partido' => Fixture, 'opciones' => [...], 'espera' => [...]], ...]]
     // Opción: ['nivel' => Nivel, 'texto' => , 'p' => , 'estado' => 'acierto' | 'fallo' | 'pendiente' | 'anulada' | 'sin_datos']
     public static function de(Carbon $desde, ?int $competicion, ?string $tipo, Nivel $minimo, ?Carbon $ahora = null, bool $ocultarCasiSeguras = true): array
     {
         $cuantos = (int) config('presentacion.historial.ultimos_partidos');
-        $partidos = Fixture::with(['homeTeam', 'awayTeam', 'season.competition', 'predictions.markets'])
+        $partidos = Fixture::with(['homeTeam', 'awayTeam', 'season.competition', 'predictions.markets', 'stats'])
             ->whereHas('predictions')
             ->whereBetween('kickoff_at', [$desde, $ahora ?? now()])
             ->when($competicion, fn ($q) => $q->whereHas('season', fn ($s) => $s->where('competition_id', $competicion)))
@@ -43,8 +45,13 @@ final class UltimosPartidos
                     'estado' => $m->outcome ?? 'pendiente'])
                 ->values()->all();
 
+            // Lo real del partido al lado de lo esperado. Si aún no llega (ligas con CSV), se avisa una sola vez.
+            $numeros = NumerosDelPartido::delPartido($f, $p);
+            $faltanNumeros = $numeros === [] && $f->textoFinal() !== null && $f->season->competition->csv_code !== null;
+            $espera = array_values(array_filter(self::espera($opciones), fn ($n) => ! ($faltanNumeros && $n === self::ESPERA_CONTEOS)));
+
             $salida[$f->kickoff_at->copy()->local()->toDateString()][] = ['partido' => $f, 'opciones' => $opciones,
-                'espera' => self::espera($opciones)];
+                'espera' => $espera, 'numeros' => $numeros, 'faltan_numeros' => $faltanNumeros];
         }
 
         return $salida;
@@ -61,7 +68,7 @@ final class UltimosPartidos
             }
 
             $notas[] = match (true) {
-                (bool) preg_match('/^(corners|tarjetas|remates)/', $o['mercado']) => 'esperando córners y tarjetas (llegan 1 o 2 días después)',
+                (bool) preg_match('/^(corners|tarjetas|remates)/', $o['mercado']) => self::ESPERA_CONTEOS,
                 str_starts_with($o['mercado'], 'goleador_') => 'esperando la tabla de goleadores (llega al día siguiente)',
                 default => 'esperando el resultado final',
             };

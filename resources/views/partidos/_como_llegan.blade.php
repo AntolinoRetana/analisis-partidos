@@ -44,13 +44,23 @@
                 </div>
                 <div x-show="detalle" style="display: none" class="mt-2 space-y-1.5">
                     @foreach ($forma[$lado] as $x)
-                        <div class="flex items-center gap-2 rounded-fila bg-fila px-3 py-2 text-sm">
+                        <div class="rounded-fila bg-fila px-3 py-2 text-sm">
+                        <div class="flex items-center gap-2">
                             <span class="w-6 h-6 shrink-0 rounded text-xs font-bold flex items-center justify-center {{ $cuadrito($x['resultado']) }}">{{ $x['resultado'] }}</span>
                             <div class="min-w-0 flex-1">
                                 <div class="truncate text-texto">{{ $x['casa'] ? 'vs' : 'en' }} {{ $x['rival'] }}</div>
                                 <div class="text-xs text-secundario truncate">{{ $x['fecha']->format('d/m') }} · {{ $x['casa'] ? 'casa' : 'fuera' }} · {{ $x['competicion'] }}@if ($x['fuerza']['letra'] ?? null) · rival {{ $x['fuerza']['puesto'] }}.º de {{ $x['fuerza']['de'] }}@endif</div>
                             </div>
                             <span class="font-semibold tabular-nums text-texto">{{ $x['marcador'] }}</span>
+                        </div>
+                        {{-- Córners, tarjetas, remates y al arco: a favor – en contra (se parte en dos líneas si no cabe) --}}
+                        <p class="mt-1 flex flex-wrap gap-x-1.5 text-xs text-secundario tabular-nums">
+                            @forelse ($x['numeros'] ?? [] as $n)
+                                <span class="whitespace-nowrap">{{ $n['nombre'] }} <b class="text-texto">{{ $n['favor'] }}–{{ $n['contra'] }}</b>{{ $loop->last ? '' : ' ·' }}</span>
+                            @empty
+                                <span>—</span>
+                            @endforelse
+                        </p>
                         </div>
                     @endforeach
                 </div>
@@ -59,6 +69,6 @@
             @endif
         </div>
     @endforeach
-    <p class="mt-3 text-xs text-apagado">G ganó · E empató · P perdió. El más reciente, a la derecha.</p>
+    <p class="mt-3 text-xs text-apagado">G ganó · E empató · P perdió. El más reciente, a la derecha. En "Ver partidos", córners, tarjetas, remates y al arco: a favor – en contra.</p>
     <p class="mt-1 text-xs text-apagado">F fuerte · M medio · D débil (puesto del rival en la tabla antes de ese partido)</p>
 </x-tarjeta>

@@ -89,7 +89,8 @@ de las cuotas. No copiar colores ni logos de Bet365.
     cuadros G/E/P, el más reciente a la derecha; debajo de cada uno F / M / D = puesto del rival en el tercio de arriba,
     del medio o de abajo de su tabla de liga justo antes de ese partido, `FuerzaDelRival` con `TablaDeLiga::enFechas`;
     en copa, su propia liga; "—" sin tabla o con menos de 5 partidos jugados; al pasar el mouse o tocar: rival,
-    marcador, local o visita y "puesto 3 de 20"). Centro: "Confianza por mercado". Derecha: tabla "Goles · Más/Menos
+    marcador, local o visita y "puesto 3 de 20"). En "Ver partidos", debajo de cada uno, córners, tarjetas, remates y
+    al arco a favor – en contra ("Córners 7–3 · Tarjetas 1–2 · …", "—" sin datos). Centro: "Confianza por mercado". Derecha: tabla "Goles · Más/Menos
     de" (1.5, 2.5, 3.5), "Marcador más probable" (los 3 primeros) y "Cuotas de referencia" (recuadro punteado,
     `partidos/_cuotas`). En el celular, una columna: resumen, opciones, bajas y cómo llegan, y los números (con `order`;
     la columna izquierda es `contents` hasta `xl`).
@@ -145,7 +146,10 @@ de las cuotas. No copiar colores ni logos de Bet365.
   huecos entre días; día y hora en cada tarjeta), del más nuevo al más viejo, con el final y sus opciones (chip, ✓ / ✗ /
   ⏳ y la nota de espera), en el orden de la lista (nivel y "sobre lo normal", `MejoresOpciones::puntaje`) y con
   "Ocultar casi seguras" encendido por defecto (`casi=0` las muestra; no cambia los números de arriba); toda la tarjeta
-  lleva al reporte. Lo de antes (versión, margen de error, Brier, bajas, ligas,
+  lleva al reporte. Debajo del marcador, lo real y lo esperado (`NumerosDelPartido`, de `fixture_stats` y
+  `details.conteos`): "Córners 12 (9.4) · Tarjetas 5 (4.2) · Remates 27 (24.1) · Al arco 9 (8.7)", el real en turquesa
+  si pasó de lo esperado y en gris si no (sin rojo); en copas, solo lo real; si aún no llega (ligas con CSV), "⏳
+  córners, tarjetas y remates llegan 1 o 2 días después". Lo de antes (versión, margen de error, Brier, bajas, ligas,
   últimas corregidas) va plegado en "Más detalles"; "Fuera de tiempo" queda visible abajo ("Ninguno." si está vacío).
   Los números salen de `LectorDelHistorial` (`PronosticoVigente` y el candado de fuera de tiempo), sin cambiar cómo se
   cuenta.

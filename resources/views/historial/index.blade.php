@@ -155,7 +155,7 @@
             @else
                 <div class="{{ $cuadricula }}">
                     @foreach ($ultimosPartidos as $partidos)
-                        @foreach ($partidos as ['partido' => $f, 'opciones' => $opciones, 'espera' => $espera])
+                        @foreach ($partidos as ['partido' => $f, 'opciones' => $opciones, 'espera' => $espera, 'numeros' => $numeros, 'faltan_numeros' => $faltanNumeros])
                             {{-- Toda la tarjeta lleva al reporte (enlace estirado); "Ver N más" se abre sin salir --}}
                             <article class="relative min-w-0 flex flex-col gap-2 rounded-tarjeta border border-borde bg-tarjeta p-4 hover:border-acento/50">
                                 <div class="flex items-center justify-between gap-2 text-xs text-secundario">
@@ -169,6 +169,19 @@
                                 <h4 class="font-titulo text-base font-semibold leading-tight text-texto">
                                     <a href="{{ route('partidos.show', $f) }}" class="after:absolute after:inset-0 after:rounded-tarjeta">{{ $f->homeTeam->name }} – {{ $f->awayTeam->name }}</a>
                                 </h4>
+
+                                {{-- Lo real y, entre paréntesis, lo esperado: turquesa si pasó de lo esperado, gris si no (no es un error) --}}
+                                @if ($numeros !== [])
+                                    <p class="flex flex-wrap gap-x-1.5 gap-y-0.5 text-xs text-secundario">
+                                        @foreach ($numeros as $n)
+                                            <span class="whitespace-nowrap">{{ $n['nombre'] }}
+                                                <b @class(['tabular-nums', 'text-acento' => $n['esperado'] !== null && $n['real'] > $n['esperado'],
+                                                    'text-texto' => $n['esperado'] === null])>{{ $n['real'] }}</b>@if ($n['esperado'] !== null) <span class="tabular-nums">({{ number_format($n['esperado'], 1) }})</span>@endif{{ $loop->last ? '' : ' ·' }}</span>
+                                        @endforeach
+                                    </p>
+                                @elseif ($faltanNumeros)
+                                    <p class="text-xs text-secundario">⏳ córners, tarjetas y remates llegan 1 o 2 días después</p>
+                                @endif
 
                                 @if ($opciones === [])
                                     <p class="text-sm text-secundario">Ninguna opción de {{ mb_strtolower($nombreNivel($nivel)) }} con estos filtros.</p>

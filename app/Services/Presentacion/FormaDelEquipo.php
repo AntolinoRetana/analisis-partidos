@@ -17,7 +17,7 @@ class FormaDelEquipo
     {
         return $this->deEquipo($equipo)->where('kickoff_at', '<', $antes)
             ->whereIn('status', Fixture::TERMINADO)->whereNotNull('home_goals')
-            ->with(['homeTeam', 'awayTeam', 'season.competition'])
+            ->with(['homeTeam', 'awayTeam', 'season.competition', 'stats'])
             ->orderByDesc('kickoff_at')->limit($cuantos)->get()
             ->map(function (Fixture $f) use ($equipo) {
                 $casa = $f->home_team_id === $equipo->id;
@@ -30,6 +30,8 @@ class FormaDelEquipo
                     'marcador' => "{$favor}-{$contra}",
                     'resultado' => $favor > $contra ? 'G' : ($favor === $contra ? 'E' : 'P'),
                     'competicion' => $f->season->competition->name,
+                    // Córners, tarjetas, remates y al arco: a favor y en contra ([] si no hay datos)
+                    'numeros' => NumerosDelPartido::aFavorYEnContra($f, $equipo->id),
                     // Para medir al rival (FuerzaDelRival)
                     'rival_id' => $casa ? $f->away_team_id : $f->home_team_id,
                     'inicio' => $f->kickoff_at,
