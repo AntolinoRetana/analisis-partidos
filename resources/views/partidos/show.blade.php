@@ -120,7 +120,7 @@
                         <div class="mt-3 grid grid-cols-3 gap-2 text-center text-xs text-secundario">
                             @foreach (['1x' => "{$local} o Empate", '12' => "{$local} o {$visita}", 'x2' => "Empate o {$visita}"] as $clave => $etiqueta)
                                 <div class="min-w-0 rounded-fila bg-fila px-1.5 py-2">
-                                    <div class="truncate">{{ $etiqueta }}</div>
+                                    <div class="break-words leading-tight">{{ $etiqueta }}</div>
                                     <div class="font-titulo text-base font-bold text-texto">{{ $pct($m['doble_oportunidad'][$clave]) }}</div>
                                 </div>
                             @endforeach
@@ -232,14 +232,14 @@
                                                 <span class="font-semibold text-texto">{{ $pct($m["{$dato}_total"]["mas_{$linea}"] ?? null) }}</span>
                                                 @if ($mas)
                                                     <span class="block text-[11px] text-secundario">({{ $mas['rango'] }})</span>
-                                                    <span class="block text-[11px] font-semibold text-ambar">En Bet365: {{ $mas['bet365'] }}</span>
+                                                    <span class="block text-[11px] font-semibold text-ambar">En Bet365: <span class="whitespace-nowrap">{{ $mas['bet365'] }}</span></span>
                                                 @endif
                                             </td>
                                             <td class="py-2">
                                                 <span class="font-semibold text-texto">{{ $pct($m["{$dato}_total"]["menos_{$linea}"] ?? null) }}</span>
                                                 @if ($menos)
                                                     <span class="block text-[11px] text-secundario">({{ $menos['rango'] }})</span>
-                                                    <span class="block text-[11px] font-semibold text-ambar">En Bet365: {{ $menos['bet365'] }}</span>
+                                                    <span class="block text-[11px] font-semibold text-ambar">En Bet365: <span class="whitespace-nowrap">{{ $menos['bet365'] }}</span></span>
                                                 @endif
                                             </td>
                                         </tr>

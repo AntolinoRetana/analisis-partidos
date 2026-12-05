@@ -134,8 +134,8 @@
             @csrf
             <x-input-label for="descripcion" value="Agregar una selección sin pronóstico (solo para real)" />
             <div class="flex gap-2">
-                <x-text-input id="descripcion" name="descripcion" maxlength="200" required class="flex-1" placeholder="Por ejemplo: Boca - River, gana Boca" />
-                <x-secondary-button type="submit">Agregar</x-secondary-button>
+                <x-text-input id="descripcion" name="descripcion" maxlength="200" required class="flex-1 min-w-0" placeholder="Por ejemplo: Boca - River, gana Boca" />
+                <x-secondary-button type="submit" class="shrink-0">Agregar</x-secondary-button>
             </div>
         </form>
     </div>

@@ -31,6 +31,48 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
 3. **Nunca subir secretos.** La API key va en `.env`. `.env` está en `.gitignore`. Nunca escribir claves en el código ni en commits.
 4. **Respetar la cuota de la API.** Toda llamada pasa por un solo servicio que cuenta consultas y bloquea al llegar al límite.
 
+## Guía de estilo de la interfaz (2026-12-04)
+
+Tema oscuro propio (aprobado por el usuario). Solo presentación: no toca el modelo, los niveles, las tareas ni la regla
+de las cuotas. No copiar colores ni logos de Bet365.
+
+- **Colores** (`tailwind.config.js`): `fondo` #0E1116, `tarjeta` #171B22 con borde `borde` #222832, `fila` #1F242D,
+  `menu` #12161C; texto `texto` #E8EAED, `secundario` #9AA3AE, `apagado` #7C8591; acento `acento` #5EEAD4 (turquesa);
+  `ambar` #FBBF24 (avisos, ✗, "En Bet365"); `peligro` #F87171 (borrar, quitar). Barra 1X2: local #5EEAD4, empate
+  #4B5563, visita #F59E0B.
+- **Contraste 4.5:1 como mínimo.** `apagado` solo sobre `fondo`, `tarjeta` o `menu`: sobre `fila` o la insignia Baja no
+  llega (4.2 y 3.8); ahí va `secundario`.
+- **Niveles** (`x-nivel`): Alta fondo turquesa y texto `fondo`; Media-alta turquesa al 14 % con borde al 50 % y texto
+  turquesa; Media fondo #3A2F14 y texto ámbar; Baja fondo #262B33 y texto `secundario`. Mayúsculas, 11 px, negrita,
+  ancho mínimo 78 px.
+- **Letras:** Inter para el texto y Space Grotesk para los títulos (`font-titulo`; h1 y h2 la llevan solos), de Google
+  Fonts (`layouts/_fuentes`). Radios: 14 px las tarjetas (`rounded-tarjeta`), 10 px las filas (`rounded-fila`).
+  Botones y enlaces que se tocan: 44 px de alto como mínimo (`min-h-boton`).
+- **Formularios:** `resources/css/app.css` pone oscuros todos los campos aunque la vista no les ponga clases. En una fila
+  con campo y botón: `flex-1 min-w-0` al campo y `shrink-0` al botón (si no, la página se sale en el celular).
+- **Menú:** Partidos, Historial, Apuestas y Mi fold (con su número), con iconos SVG (`x-icono`). En el celular, fijo
+  abajo; en PC, arriba. La cuenta (perfil, administración, salir) va en el menú de arriba a la derecha.
+- **Lista:** tarjetas en cuadrícula `repeat(auto-fill, minmax(340px, 1fr))` (3 columnas en PC, 2 en tableta, 1 en el
+  celular): liga y hora, equipos, "Favorito: X (74 %)" o "Partido parejo", barra 1X2, mejores opciones y aviso de bajas.
+  Partido terminado: insignia blanca "Final: 2-1" y cada opción con ✓ (turquesa) o ✗ (ámbar).
+- **Reporte:** cabecera (liga, jornada, fecha, equipos), botones "Anotar apuesta" (turquesa lleno) y "Agregar al fold"
+  (borde turquesa), "En resumen", bajas (el formulario del administrador va plegado en "Marcar una baja"), "Confianza
+  por mercado" agrupada por mercado (3 por grupo y "Ver N más"), "Cómo llegan" (últimos 5 en cuadros G/E/P, el más
+  reciente a la derecha) y al final la cuota Bet365 en un recuadro punteado ("Solo referencia: el modelo nunca las usa").
+  En PC, dos columnas.
+- **Nivel Baja oculto** detrás de "Ver también las de nivel Baja (N)" (reporte, anotar en real y agregar al fold).
+- **Opción** (`x-opcion`, datos de `ConfianzaDelPartido::fila`): nivel, mercado (pequeño), opción, nota, "sobre lo
+  normal", porcentaje y ✓/✗. Los nombres salen de `NombreDeOpcion::partes` (los códigos internos no cambian):
+  Resultado final (equipo o Empate); Doble oportunidad "A o Empate" / "Empate o B" / "A o B" con la nota de cuándo se
+  pierde; Goles · Más/Menos de; Ambos equipos anotarán (Sí/No); "{equipo} · Anotará"; "{equipo} · Goles Más/Menos de";
+  Tiros de esquina, Tarjetas, Remates y Remates al arco (total, "{equipo} · dato" y "dato · Mayor número", con Empate);
+  Ambos equipos reciben tarjeta; Goleador en cualquier momento; Marca 2 o más goles; Marcador correcto.
+- **Líneas de Bet365** (`Services/Presentacion/LineaDeBet365`, con pruebas): solo córners y tarjetas **totales del
+  partido** (Bet365 usa líneas enteras con "Exactamente"). "Más de X.5" → "(X+1 o más)" y en ámbar "En Bet365: Más de
+  X"; "Menos de X.5" → "(X o menos)" y "En Bet365: Menos de X+1". Goles, remates y córners o tarjetas por equipo no se
+  traducen (hasta confirmarlo).
+- Revisión en el navegador: a 390 y 1280 px, nada se sale de la pantalla (Playwright, base de prueba aparte).
+
 ## Estilo de código
 
 - Comentarios cortos, en español sencillo y fáciles de entender.
@@ -174,7 +216,8 @@ Más adelante se agregan NBA, NFL y UFC como módulos.
   llama "ventaja" (suena a cuotas). El interruptor "Ocultar casi seguras" (encendido) esconde las opciones que pasan
   el 85 % o más de las veces en la liga (`config/presentacion.php`), para que remates y "menos de 3.5" no tapen el resto.
 - Tipos de mercado (`Services/Presentacion/TiposDeMercado`): Ganador, Doble oportunidad, Goles totales, Ambos marcan,
-  Goles por equipo, Remates, Córners, Tarjetas, Goleador.
+  Goles por equipo, Remates, Córners, Tarjetas, Goleador. Esos nombres (`TIPOS`) siguen en los comandos, `/historial` y
+  la regla `dinero_real`; en la web, los filtros y grupos usan `EN_PANTALLA` (nombres como Bet365, ver "Guía de estilo").
 - `/partidos/{id}`: reporte con el último pronóstico **guardado** (no recalcula). Diseño propio mobile-first;
   **pendiente ajustarlo cuando el usuario mande las capturas de Previa90**.
 - Las cuotas solo las lee `Services/Presentacion/CuotasDeReferencia`, para la última tarjeta del reporte

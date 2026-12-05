@@ -16,7 +16,7 @@
             </p>
 
             <form method="GET" class="flex gap-2">
-                <x-text-input name="buscar" :value="$buscar" placeholder="Buscar nombre" class="flex-1" />
+                <x-text-input name="buscar" :value="$buscar" placeholder="Buscar nombre" class="flex-1 min-w-0" />
                 <x-primary-button>Buscar</x-primary-button>
             </form>
 

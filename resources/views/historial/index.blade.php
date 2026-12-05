@@ -55,7 +55,7 @@
                 {{ $filtros['version'] ? "Solo la versión {$filtros['version']}." : 'Total: solo la última versión de cada partido.' }}
                 Se corrige el pronóstico que quedó fijo al empezar el partido, con el marcador de los 90 minutos.
                 <b>Dijo</b>: promedio de lo que dio el modelo. <b>Pasó</b>: cuántas se cumplieron. <b>Diferencia</b>: pasó − dijo,
-                en puntos; ± es el margen de error (las opciones de un mismo partido cuentan juntas). En rojo: falla más de lo que dijo.
+                en puntos; ± es el margen de error (las opciones de un mismo partido cuentan juntas). En ámbar: falla más de lo que dijo.
             </p>
         </x-tarjeta>
 

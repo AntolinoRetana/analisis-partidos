@@ -12,11 +12,11 @@
         @apply font-titulo;
     }
 
-    [type='text'], [type='email'], [type='password'], [type='number'], [type='date'], [type='search'], select, textarea {
+    input:not([type]), [type='text'], [type='email'], [type='password'], [type='number'], [type='date'], [type='datetime-local'], [type='time'], [type='search'], [type='url'], [type='tel'], select, textarea {
         @apply bg-fila border-borde text-texto rounded-fila min-h-boton;
     }
 
-    [type='text']:focus, [type='email']:focus, [type='password']:focus, [type='number']:focus, [type='date']:focus, select:focus, textarea:focus {
+    input:not([type]):focus, [type='text']:focus, [type='email']:focus, [type='password']:focus, [type='number']:focus, [type='date']:focus, [type='datetime-local']:focus, [type='time']:focus, [type='search']:focus, select:focus, textarea:focus {
         @apply border-acento ring-acento;
     }
 

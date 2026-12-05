@@ -4,7 +4,7 @@
 <div {{ $attributes->class('flex items-center gap-3 rounded-fila bg-fila px-3 py-2.5') }}>
     <x-nivel :nivel="$fila['nivel']" class="shrink-0" />
     <div class="min-w-0 flex-1 leading-snug">
-        <p class="text-xs text-secundario truncate">{{ $fila['mercado'] ?? $etiqueta }}</p>
+        <p class="text-xs text-secundario break-words">{{ $fila['mercado'] ?? $etiqueta }}</p>
         <p class="text-sm font-semibold text-texto">{{ $fila['opcion'] ?? $fila['texto'] }}</p>
         @if (! empty($fila['nota']))
             <p class="text-xs text-secundario">{{ $fila['nota'] }}</p>

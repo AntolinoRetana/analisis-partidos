@@ -23,8 +23,8 @@
                     <td class="text-left py-1.5 px-1">{{ $nombres[$nombre] ?? $nombre }}</td>
                     <td class="px-1">{{ $g['opciones'] }}</td>
                     <td class="px-1">{{ $g['partidos'] }}</td>
-                    <td class="px-1">{{ $pct($g['dijo']) }}</td>
-                    <td class="px-1">{{ $pct($g['paso']) }}</td>
+                    <td class="px-1 whitespace-nowrap">{{ $pct($g['dijo']) }}</td>
+                    <td class="px-1 whitespace-nowrap">{{ $pct($g['paso']) }}</td>
                     <td @class(['px-1 whitespace-nowrap', 'text-secundario' => $g['pocos'],
                         'text-ambar font-semibold' => ! $g['pocos'] && $g['diferencia'] + $g['margen'] < 0])>
                         {{ $puntos($g['diferencia']) }} <span class="text-xs">± {{ number_format(100 * $g['margen'], 1) }}</span>

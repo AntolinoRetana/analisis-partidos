@@ -60,40 +60,44 @@
                 </ul>
             @endif
 
-            @foreach (['local' => $local, 'visita' => $visita] as $lado => $equipo)
-                <form method="POST" action="{{ route('partidos.bajas.store', $partido) }}" class="mt-3 space-y-2 border-t border-borde pt-3">
-                    @csrf
-                    <input type="hidden" name="equipo" value="{{ $lado }}">
-                    <p class="text-sm font-medium text-texto">Baja de {{ $equipo }}</p>
-                    <input name="jugador" list="jugadores-{{ $lado }}" required placeholder="Nombre del jugador"
-                           class="w-full text-sm">
-                    <datalist id="jugadores-{{ $lado }}">
-                        @foreach ($jugadores[$lado] ?? [] as $nombre => $j)
-                            <option value="{{ $nombre }}">{{ number_format(100 * $j['parte'], 1) }} % de G+A ({{ $j['goles'] }} G, {{ $j['asistencias'] }} A)</option>
-                        @endforeach
-                    </datalist>
-                    <div class="flex gap-2">
-                        <select name="puesto" class="flex-1 min-w-0 text-sm">
-                            @foreach ($puestos as $valor => $texto)
-                                <option value="{{ $valor }}">{{ $texto }}</option>
+            {{-- El formulario va plegado: en el celular no tapa la confianza por mercado --}}
+            <details class="mt-3 border-t border-borde pt-1" @if ($errors->any()) open @endif>
+                <summary class="flex items-center min-h-boton cursor-pointer text-sm font-semibold text-acento">Marcar una baja</summary>
+                @foreach (['local' => $local, 'visita' => $visita] as $lado => $equipo)
+                    <form method="POST" action="{{ route('partidos.bajas.store', $partido) }}" class="mt-3 space-y-2 border-t border-borde pt-3">
+                        @csrf
+                        <input type="hidden" name="equipo" value="{{ $lado }}">
+                        <p class="text-sm font-medium text-texto">Baja de {{ $equipo }}</p>
+                        <input name="jugador" list="jugadores-{{ $lado }}" required placeholder="Nombre del jugador"
+                               class="w-full text-sm">
+                        <datalist id="jugadores-{{ $lado }}">
+                            @foreach ($jugadores[$lado] ?? [] as $nombre => $j)
+                                <option value="{{ $nombre }}">{{ number_format(100 * $j['parte'], 1) }} % de G+A ({{ $j['goles'] }} G, {{ $j['asistencias'] }} A)</option>
                             @endforeach
-                        </select>
-                        <select name="impacto" class="flex-1 min-w-0 text-sm">
-                            <option value="">Por su parte (goleadores)</option>
-                            <option value="bajo">Impacto bajo</option>
-                            <option value="medio">Impacto medio</option>
-                            <option value="alto">Impacto alto</option>
-                        </select>
-                    </div>
-                    <x-primary-button>Marcar baja</x-primary-button>
-                </form>
-            @endforeach
+                        </datalist>
+                        <div class="flex gap-2">
+                            <select name="puesto" class="flex-1 min-w-0 text-sm">
+                                @foreach ($puestos as $valor => $texto)
+                                    <option value="{{ $valor }}">{{ $texto }}</option>
+                                @endforeach
+                            </select>
+                            <select name="impacto" class="flex-1 min-w-0 text-sm">
+                                <option value="">Por su parte (goleadores)</option>
+                                <option value="bajo">Impacto bajo</option>
+                                <option value="medio">Impacto medio</option>
+                                <option value="alto">Impacto alto</option>
+                            </select>
+                        </div>
+                        <x-primary-button>Marcar baja</x-primary-button>
+                    </form>
+                @endforeach
 
-            <p class="mt-2 text-xs text-apagado">
-                Atacante de la tabla de goleadores: cuenta su parte de goles + asistencias (deja "Por su parte").
-                Defensa o portero, o atacante fuera de la tabla: elige el impacto. Medio o alto, o 15 % o más de G+A con al menos {{ config('modelo.bajas.clave_minimo_ga') }} G+A, es baja clave.
-                El pronóstico se recalcula al guardar.
-            </p>
+                <p class="mt-2 text-xs text-apagado">
+                    Atacante de la tabla de goleadores: cuenta su parte de goles + asistencias (deja "Por su parte").
+                    Defensa o portero, o atacante fuera de la tabla: elige el impacto. Medio o alto, o 15 % o más de G+A con al menos {{ config('modelo.bajas.clave_minimo_ga') }} G+A, es baja clave.
+                    El pronóstico se recalcula al guardar.
+                </p>
+            </details>
 
             @if ($estado === 'sin_revisar')
                 <form method="POST" action="{{ route('partidos.bajas.revisadas', $partido) }}" class="mt-3">
