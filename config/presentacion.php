@@ -18,6 +18,20 @@ return [
     // Tipos de mercado que la lista no muestra con "Todos" (solo con su propio filtro)
     'ocultos_por_defecto' => ['remates'],
 
+    // Mercados que se pueden apostar en Bet365 tal cual (confirmados con capturas): van primero en la lista y en el
+    // reporte. Los demás (lo de un solo equipo y el doblete) van después, en "Otros datos". Solo cambia el orden en
+    // pantalla: no toca probabilidades ni niveles.
+    'en_bet365' => [
+        '1x2', 'doble_oportunidad', 'goles', 'ambos_marcan',
+        'corners_total', 'tarjetas_total', 'remates_total', 'remates_a_puerta_total',
+        // "Mayor número"
+        'corners_quien_mas', 'tarjetas_quien_mas', 'remates_quien_mas', 'remates_a_puerta_quien_mas',
+        'tarjetas_ambos', 'goleador_local', 'goleador_visita', 'marcador',
+    ],
+
+    // Mercados que la tarjeta de la lista no muestra (siguen en el reporte)
+    'fuera_de_la_tarjeta' => ['corners_quien_mas'],
+
     // Rachas del reporte: solo las que pasan este tanto o más sobre lo esperado (el modelo o lo normal) y con al
     // menos estos partidos (con 5 es casi pura suerte). La lista guardada en el pronóstico no se filtra.
     'rachas' => ['sobre_minimo' => 0.15, 'partidos_minimo' => 10, 'mostrar' => 8],

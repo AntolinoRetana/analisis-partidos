@@ -53,10 +53,20 @@ de las cuotas. No copiar colores ni logos de Bet365.
 - **Menú:** Partidos, Historial, Apuestas y Mi fold (con su número), con iconos SVG (`x-icono`). En el celular, fijo
   abajo; en PC, arriba. La cuenta (perfil, administración, salir) va en el menú de arriba a la derecha.
 - **Lista:** tarjetas en cuadrícula `repeat(auto-fill, minmax(340px, 1fr))` (3 columnas en PC, 2 en tableta, 1 en el
-  celular): liga y hora, equipos, "Favorito: X (74 %)" o "Partido parejo", barra 1X2, mejores opciones y aviso de bajas.
-  Partido terminado: insignia blanca "Final: 2-1" y cada opción con ✓ (turquesa) o ✗ (ámbar).
+  celular): liga y hora, equipos, "Favorito: X (74 %)" o "Partido parejo", barra 1X2, goles esperados, córners y
+  tarjetas esperados ("Córners esperados: A 7.1 – B 3.2 (total 10.3)", solo si están guardados en `details.conteos`; en
+  copas no hay), mejores opciones y aviso de bajas. La tarjeta no muestra "Mayor número" de córners
+  (`presentacion.fuera_de_la_tarjeta`; sigue en el reporte). Partido terminado: insignia blanca "Final: 2-1" y cada
+  opción con ✓ (turquesa) o ✗ (ámbar).
+- **Primero lo que se apuesta en Bet365** (2026-12-04, `presentacion.en_bet365`, `TiposDeMercado::enBet365`): resultado
+  final, doble oportunidad, goles totales, ambos anotarán, córners, tarjetas, remates y remates al arco totales, "Mayor
+  número" (córners, tarjetas, remates y remates al arco), ambos recibirán tarjetas, goleador y marcador correcto. Lo de
+  un solo equipo (goles, córners, tarjetas, remates y remates al arco) y el doblete van después, en "Otros datos", con
+  "Bet365 ofrece una sola línea por equipo (la elige la casa): revisa si coincide." Vale para la tarjeta, la vista
+  "Opciones" y "Confianza por mercado" del reporte; dentro de cada parte, el orden de siempre (nivel y sobre lo normal).
+  Solo cambia el orden en pantalla.
 - **Reporte:** cabecera (liga, jornada, fecha, equipos), botones "Anotar apuesta" (turquesa lleno) y "Agregar al fold"
-  (borde turquesa), "En resumen", bajas (el formulario del administrador va plegado en "Marcar una baja"), "Confianza
+  (borde turquesa), "En resumen" (también córners y tarjetas esperados), bajas (el formulario del administrador va plegado en "Marcar una baja"), "Confianza
   por mercado" agrupada por mercado (3 por grupo y "Ver N más"), "Cómo llegan" (últimos 5 en cuadros G/E/P, el más
   reciente a la derecha) y al final la cuota Bet365 en un recuadro punteado ("Solo referencia: el modelo nunca las usa").
   En PC, dos columnas.
@@ -66,11 +76,13 @@ de las cuotas. No copiar colores ni logos de Bet365.
   Resultado final (equipo o Empate); Doble oportunidad "A o Empate" / "Empate o B" / "A o B" con la nota de cuándo se
   pierde; Goles · Más/Menos de; Ambos equipos anotarán (Sí/No); "{equipo} · Anotará"; "{equipo} · Goles Más/Menos de";
   Tiros de esquina, Tarjetas, Remates y Remates al arco (total, "{equipo} · dato" y "dato · Mayor número", con Empate);
-  Ambos equipos reciben tarjeta; Goleador en cualquier momento; Marca 2 o más goles; Marcador correcto.
+  Ambos equipos recibirán tarjetas; Anotará en cualquier momento (goleador); Marca 2 o más goles; Marcador correcto.
 - **Líneas de Bet365** (`Services/Presentacion/LineaDeBet365`, con pruebas): solo córners y tarjetas **totales del
-  partido** (Bet365 usa líneas enteras con "Exactamente"). "Más de X.5" → "(X+1 o más)" y en ámbar "En Bet365: Más de
-  X"; "Menos de X.5" → "(X o menos)" y "En Bet365: Menos de X+1". Goles, remates y córners o tarjetas por equipo no se
-  traducen (hasta confirmarlo).
+  partido**. Bet365 tiene una línea principal con .5 ("Tiros de esquina - 2 opciones", "Número de tarjetas en el
+  partido") y alternativos con líneas enteras y "Exactamente" aparte. "Más de 9.5" → "(10 o más)" y en ámbar "En Bet365:
+  9.5 si es la línea principal; en alternativos: Más de 9"; "Menos de X.5" → "(X o menos)" y "... en alternativos: Menos
+  de X+1". En las tablas del reporte (celdas estrechas): "En alternativos: Más de 9" y una nota debajo. Goles, remates y
+  todo lo de un solo equipo no se traducen (Bet365 usa .5).
 - Revisión en el navegador: a 390 y 1280 px, nada se sale de la pantalla (Playwright, base de prueba aparte).
 
 ## Estilo de código

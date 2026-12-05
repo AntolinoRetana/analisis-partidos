@@ -24,6 +24,13 @@ class ResumenDelPartido
 
         $frases[] = sprintf('Goles esperados: %s %.1f y %s %.1f.', $local, $p->expected_home, $visita, $p->expected_away);
 
+        // Córners y tarjetas esperados, solo si están guardados (en copas no hay)
+        foreach (['corners' => 'Córners esperados', 'tarjetas' => 'Tarjetas esperadas'] as $dato => $titulo) {
+            if ($e = CabeceraDelPartido::esperados($p, $dato)) {
+                $frases[] = "{$titulo}: ".CabeceraDelPartido::textoEsperados($e, $local, $visita).'.';
+            }
+        }
+
         $mas = $p->probabilidad('goles', 'mas_2.5');
         $ambos = $p->probabilidad('ambos_marcan', 'si');
         $frases[] = ($mas >= 0.5 ? 'Es más probable que haya más de 2.5 goles ('.$pct($mas).')' : 'Es más probable que haya menos de 2.5 goles ('.$pct(1 - $mas).')')

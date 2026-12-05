@@ -23,28 +23,31 @@ class ConfianzaDelPartido
         return $this->p->absences === 'sin_revisar' && in_array('lesionados', $this->p->missing ?? [], true);
     }
 
-    // Para el reporte: todas las opciones con nivel, agrupadas por tipo de mercado (nombres de Bet365), de la mejor a
-    // la peor. Las de nivel Baja van aparte para esconderlas detrás de un botón.
-    // [tipo => ['nombre' => , 'opciones' => [fila, ...], 'bajas' => [fila, ...]]]
+    // Para el reporte: todas las opciones con nivel, primero las que se apuestan tal cual en Bet365 y después "Otros
+    // datos"; en cada parte, agrupadas por tipo de mercado (nombres de Bet365), de la mejor a la peor. Las de nivel Baja
+    // van aparte para esconderlas detrás de un botón.
+    // ['bet365' => [tipo => ['nombre' => , 'opciones' => [fila, ...], 'bajas' => [fila, ...]]], 'otros' => [...]]
     public function porMercado(): array
     {
-        $grupos = [];
+        $grupos = ['bet365' => [], 'otros' => []];
 
         foreach (MejoresOpciones::visibles($this->p, Nivel::Baja, null, false) as $m) {
-            $grupos[TiposDeMercado::de($m->market)][] = $m;
+            $grupos[TiposDeMercado::enBet365($m->market) ? 'bet365' : 'otros'][TiposDeMercado::de($m->market)][] = $m;
         }
 
-        $salida = [];
+        $salida = ['bet365' => [], 'otros' => []];
 
-        foreach (TiposDeMercado::EN_PANTALLA as $tipo => $nombre) {
-            if (isset($grupos[$tipo])) {
-                usort($grupos[$tipo], fn ($a, $b) => MejoresOpciones::puntaje($b) <=> MejoresOpciones::puntaje($a));
-                $filas = array_map($this->fila(...), $grupos[$tipo]);
-                $salida[$tipo] = [
-                    'nombre' => $nombre,
-                    'opciones' => array_values(array_filter($filas, fn ($f) => $f['nivel'] !== Nivel::Baja)),
-                    'bajas' => array_values(array_filter($filas, fn ($f) => $f['nivel'] === Nivel::Baja)),
-                ];
+        foreach ($grupos as $parte => $porTipo) {
+            foreach (TiposDeMercado::EN_PANTALLA as $tipo => $nombre) {
+                if (isset($porTipo[$tipo])) {
+                    usort($porTipo[$tipo], fn ($a, $b) => MejoresOpciones::puntaje($b) <=> MejoresOpciones::puntaje($a));
+                    $filas = array_map($this->fila(...), $porTipo[$tipo]);
+                    $salida[$parte][$tipo] = [
+                        'nombre' => $nombre,
+                        'opciones' => array_values(array_filter($filas, fn ($f) => $f['nivel'] !== Nivel::Baja)),
+                        'bajas' => array_values(array_filter($filas, fn ($f) => $f['nivel'] === Nivel::Baja)),
+                    ];
+                }
             }
         }
 

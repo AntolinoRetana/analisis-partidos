@@ -76,28 +76,25 @@
                     @include('partidos._bajas')
 
                     @php($porMercado = $confianza->porMercado())
-                    @php($cuantasBaja = array_sum(array_map(fn ($g) => count($g['bajas']), $porMercado)))
+                    @php($cuantasBaja = array_sum(array_map(fn ($g) => count($g['bajas']), [...array_values($porMercado['bet365']), ...array_values($porMercado['otros'])])))
+                    @php($otrosConNivel = array_filter($porMercado['otros'], fn ($g) => $g['opciones'] !== []) !== [])
                     <x-tarjeta titulo="Confianza por mercado" x-data="{ bajas: false }">
-                        @forelse ($porMercado as $grupo)
-                            <div @class(['space-y-2', 'mt-4' => ! $loop->first]) @if (! $grupo['opciones']) x-show="bajas" style="display: none" @endif>
-                                <h4 class="text-xs font-semibold uppercase tracking-wide text-secundario">{{ $grupo['nombre'] }}</h4>
-                                <div x-data="{ todas: false }" class="space-y-2">
-                                    @foreach ($grupo['opciones'] as $fila)
-                                        <x-opcion :fila="$fila" x-show="todas || {{ $loop->index }} < 3" />
-                                    @endforeach
-                                    @if (count($grupo['opciones']) > 3)
-                                        <button type="button" x-show="! todas" @click="todas = true" class="min-h-boton text-sm font-semibold text-acento">
-                                            Ver {{ count($grupo['opciones']) - 3 }} más de este mercado
-                                        </button>
-                                    @endif
-                                    @foreach ($grupo['bajas'] as $fila)
-                                        <x-opcion :fila="$fila" x-show="bajas" style="display: none" />
-                                    @endforeach
-                                </div>
-                            </div>
-                        @empty
+                        @if ($porMercado['bet365'] === [] && $porMercado['otros'] === [])
                             <p class="text-sm text-secundario">Sin opciones con nivel.</p>
-                        @endforelse
+                        @endif
+
+                        @include('partidos._grupos_de_mercado', ['grupos' => $porMercado['bet365']])
+
+                        {{-- Lo de un solo equipo: Bet365 tiene una sola línea por equipo y la elige la casa --}}
+                        @if ($porMercado['otros'] !== [])
+                            <div class="mt-5 border-t border-borde pt-4 space-y-3" @if (! $otrosConNivel) x-show="bajas" style="display: none" @endif>
+                                <div>
+                                    <h3 class="font-titulo text-sm font-semibold uppercase tracking-wide text-texto">Otros datos</h3>
+                                    <p class="text-xs text-secundario">Bet365 ofrece una sola línea por equipo (la elige la casa): revisa si coincide.</p>
+                                </div>
+                                @include('partidos._grupos_de_mercado', ['grupos' => $porMercado['otros']])
+                            </div>
+                        @endif
 
                         @if ($cuantasBaja)
                             <button type="button" @click="bajas = ! bajas" class="mt-4 w-full min-h-boton rounded-fila border border-borde text-sm font-semibold text-secundario hover:text-texto">
@@ -108,7 +105,8 @@
                         <p class="mt-3 text-xs text-apagado">
                             El nivel sale de la probabilidad y los topes. "Sobre lo normal": la probabilidad menos lo que pasa en un partido
                             cualquiera de la liga. Casi segura: pasa en el {{ round(config('presentacion.casi_segura') * 100) }} % o más de los
-                            partidos de la liga. "En Bet365": cómo aparece esa línea allí (tiros de esquina y tarjetas del partido).
+                            partidos de la liga. "En Bet365": cómo aparece esa línea allí (tiros de esquina y tarjetas del partido: la principal es la misma .5;
+                            los alternativos usan líneas enteras).
                         </p>
                     </x-tarjeta>
                 </div>
@@ -232,20 +230,21 @@
                                                 <span class="font-semibold text-texto">{{ $pct($m["{$dato}_total"]["mas_{$linea}"] ?? null) }}</span>
                                                 @if ($mas)
                                                     <span class="block text-[11px] text-secundario">({{ $mas['rango'] }})</span>
-                                                    <span class="block text-[11px] font-semibold text-ambar">En Bet365: <span class="whitespace-nowrap">{{ $mas['bet365'] }}</span></span>
+                                                    <span class="block text-[11px] font-semibold text-ambar">En alternativos: <span class="whitespace-nowrap">{{ $mas['alternativo'] }}</span></span>
                                                 @endif
                                             </td>
                                             <td class="py-2">
                                                 <span class="font-semibold text-texto">{{ $pct($m["{$dato}_total"]["menos_{$linea}"] ?? null) }}</span>
                                                 @if ($menos)
                                                     <span class="block text-[11px] text-secundario">({{ $menos['rango'] }})</span>
-                                                    <span class="block text-[11px] font-semibold text-ambar">En Bet365: <span class="whitespace-nowrap">{{ $menos['bet365'] }}</span></span>
+                                                    <span class="block text-[11px] font-semibold text-ambar">En alternativos: <span class="whitespace-nowrap">{{ $menos['alternativo'] }}</span></span>
                                                 @endif
                                             </td>
                                         </tr>
                                     @endforeach
                                 </tbody>
                             </table>
+                            <p class="mt-1 text-xs text-ambar">En Bet365: la línea principal es la misma .5; en los alternativos (líneas enteras, con "Exactamente" aparte), como dice en ámbar.</p>
                             <table class="mt-3 w-full text-sm text-center tabular-nums">
                                 <thead>
                                     <tr><th class="text-left py-1 {{ $th }}">Más de</th><th class="{{ $th }}">{{ $local }}</th><th class="{{ $th }}">{{ $visita }}</th></tr>
@@ -257,7 +256,7 @@
                                 </tbody>
                             </table>
                             @if ($dato === 'tarjetas')
-                                <div class="mt-2"><x-fila-prob nombre="Ambos equipos reciben tarjeta: Sí" :p="$m['tarjetas_ambos']['si']" /></div>
+                                <div class="mt-2"><x-fila-prob nombre="Ambos equipos recibirán tarjetas: Sí" :p="$m['tarjetas_ambos']['si']" /></div>
                                 @php($t = $d['conteos']['tarjetas'] ?? [])
                                 <p class="mt-1 text-xs text-apagado">
                                     {{-- Desde la 2.6.1 el árbitro no entra en las tarjetas: solo se muestra su historial --}}
@@ -287,7 +286,7 @@
                             @endforelse
                         </div>
                     @endforeach
-                    <p class="mt-2 text-xs text-apagado">Goleador en cualquier momento, si juega como hasta ahora en la temporada.</p>
+                    <p class="mt-2 text-xs text-apagado">Anotará en cualquier momento, si juega como hasta ahora en la temporada.</p>
                 </x-tarjeta>
 
                 @php($patrones = $confianza->patrones())

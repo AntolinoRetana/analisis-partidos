@@ -4,13 +4,15 @@ namespace App\Services\Presentacion;
 
 use App\Models\Prediction;
 
-// Lo de arriba de cada tarjeta de la lista: quién es el favorito, la barra 1 / X / 2 y los goles esperados.
+// Lo de arriba de cada tarjeta de la lista: quién es el favorito, la barra 1 / X / 2 y los goles, córners y tarjetas
+// esperados.
 // Solo lee el pronóstico guardado: no cambia ninguna probabilidad.
 class CabeceraDelPartido
 {
     // ['favorito' => ['equipo' => nombre, 'probabilidad' => p] o null (partido parejo),
     //  'unox2' => ['local' => p, 'empate' => p, 'visita' => p] o null,
-    //  'goles' => ['local' => λ, 'visita' => λ, 'total' => λ, 'frase' => texto]]
+    //  'goles' => ['local' => λ, 'visita' => λ, 'total' => λ, 'frase' => texto],
+    //  'corners' y 'tarjetas' => ['local' => , 'visita' => , 'total' => ] o null (sin datos, como en las copas)]
     public static function de(Prediction $p, string $local, string $visita): array
     {
         $unox2 = $p->markets->where('market', '1x2')->pluck('probability', 'selection')->map(fn ($x) => (float) $x)->all();
@@ -22,7 +24,27 @@ class CabeceraDelPartido
             'favorito' => $unox2 ? self::favorito($unox2, $local, $visita) : null,
             'unox2' => $unox2,
             'goles' => self::goles((float) $p->expected_home, (float) $p->expected_away),
+            'corners' => self::esperados($p, 'corners'),
+            'tarjetas' => self::esperados($p, 'tarjetas'),
         ];
+    }
+
+    // Córners o tarjetas esperados, tal como quedaron guardados en el pronóstico (details.conteos); null si no están
+    public static function esperados(Prediction $p, string $dato): ?array
+    {
+        $c = $p->details['conteos'][$dato] ?? null;
+
+        if (! is_array($c) || ! is_numeric($c['local'] ?? null) || ! is_numeric($c['visita'] ?? null)) {
+            return null;
+        }
+
+        return ['local' => (float) $c['local'], 'visita' => (float) $c['visita'], 'total' => (float) $c['local'] + (float) $c['visita']];
+    }
+
+    // "Bayern 7.1 – Paderborn 3.2 (total 10.3)"
+    public static function textoEsperados(array $e, string $local, string $visita): string
+    {
+        return sprintf('%s %.1f – %s %.1f (total %.1f)', $local, $e['local'], $visita, $e['visita'], $e['total']);
     }
 
     // El equipo más probable, si pasa del mínimo (el empate no cuenta como favorito)

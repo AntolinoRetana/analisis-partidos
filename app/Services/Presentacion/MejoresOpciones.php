@@ -11,12 +11,14 @@ use App\Models\PredictionMarket;
 class MejoresOpciones
 {
     // $tipo: uno de TiposDeMercado o null para todos. $ocultarCasiSeguras: fuera las que en la liga pasan casi siempre.
-    // Devuelve [tipo => PredictionMarket], en el orden de TiposDeMercado.
-    public static function de(Prediction $p, Nivel $minimo, ?string $tipo = null, bool $ocultarCasiSeguras = true): array
+    // $enBet365: true solo las que se apuestan tal cual en Bet365, false solo "Otros datos", null todas.
+    // $sinMercados: códigos de mercado que no entran. Devuelve [tipo => PredictionMarket], en el orden de TiposDeMercado.
+    public static function de(Prediction $p, Nivel $minimo, ?string $tipo = null, bool $ocultarCasiSeguras = true,
+        ?bool $enBet365 = null, array $sinMercados = []): array
     {
         $mejores = [];
 
-        foreach (self::visibles($p, $minimo, $tipo, $ocultarCasiSeguras) as $m) {
+        foreach (self::visibles($p, $minimo, $tipo, $ocultarCasiSeguras, $enBet365, $sinMercados) as $m) {
             $t = TiposDeMercado::de($m->market);
 
             if (! isset($mejores[$t]) || self::puntaje($m) > self::puntaje($mejores[$t])) {
@@ -28,13 +30,16 @@ class MejoresOpciones
     }
 
     // Opciones con nivel que pasan los filtros
-    public static function visibles(Prediction $p, Nivel $minimo, ?string $tipo = null, bool $ocultarCasiSeguras = true): array
+    public static function visibles(Prediction $p, Nivel $minimo, ?string $tipo = null, bool $ocultarCasiSeguras = true,
+        ?bool $enBet365 = null, array $sinMercados = []): array
     {
-        return $p->markets->filter(function (PredictionMarket $m) use ($minimo, $tipo, $ocultarCasiSeguras) {
+        return $p->markets->filter(function (PredictionMarket $m) use ($minimo, $tipo, $ocultarCasiSeguras, $enBet365, $sinMercados) {
             $t = TiposDeMercado::de($m->market);
 
             return $t !== null && $m->confidence !== null
                 && ($tipo === null || $t === $tipo)
+                && ($enBet365 === null || TiposDeMercado::enBet365($m->market) === $enBet365)
+                && ! in_array($m->market, $sinMercados, true)
                 && Nivel::from($m->confidence)->orden() >= $minimo->orden()
                 && ! ($ocultarCasiSeguras && self::casiSegura($m));
         })->values()->all();

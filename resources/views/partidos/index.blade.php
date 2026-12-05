@@ -13,6 +13,7 @@
     $fila = fn ($f, $m) => (new ConfianzaDelPartido($pronosticos[$f->id], $f->homeTeam->name, $f->awayTeam->name))->fila($m);
     // Tarjetas: 3 columnas en PC, 2 en tableta y 1 en el celular
     $cuadricula = 'grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(340px,100%),1fr))]';
+    $notaOtros = 'Bet365 ofrece una sola línea por equipo (la elige la casa): revisa si coincide.';
 @endphp
 
 <x-app-layout>
@@ -57,23 +58,33 @@
         </div>
 
         @if ($vista === 'opciones')
-            @if ($opciones->isEmpty())
+            @if ($opciones['bet365']->isEmpty() && $opciones['otros']->isEmpty())
                 <x-tarjeta><p class="text-sm text-secundario">Ninguna opción con estos filtros.</p></x-tarjeta>
             @else
-                <div class="{{ $cuadricula }}">
-                    @foreach ($opciones as $o)
-                        @php($f = $o['partido'])
-                        <a href="{{ route('partidos.show', $f) }}" class="min-w-0 block rounded-tarjeta border border-borde bg-tarjeta p-3 hover:border-acento/50">
-                            <p class="mb-2 text-xs text-secundario truncate">
-                                {{ $f->homeTeam->name }} – {{ $f->awayTeam->name }} · {{ $f->season->competition->name }} ·
-                                {{ $f->kickoff_at->local()->translatedFormat('D d/m H:i') }}
-                            </p>
-                            <x-opcion :fila="$fila($f, $o['m'])" />
-                        </a>
-                    @endforeach
-                </div>
+                {{-- Primero lo que se apuesta tal cual en Bet365; después "Otros datos" (lo de un solo equipo) --}}
+                @foreach (['bet365', 'otros'] as $grupo)
+                    @continue($opciones[$grupo]->isEmpty())
+                    @if ($grupo === 'otros')
+                        <div class="pt-2">
+                            <h2 class="font-titulo text-sm font-semibold uppercase tracking-wide text-texto">Otros datos</h2>
+                            <p class="text-xs text-secundario">{{ $notaOtros }}</p>
+                        </div>
+                    @endif
+                    <div class="{{ $cuadricula }}">
+                        @foreach ($opciones[$grupo] as $o)
+                            @php($f = $o['partido'])
+                            <a href="{{ route('partidos.show', $f) }}" class="min-w-0 block rounded-tarjeta border border-borde bg-tarjeta p-3 hover:border-acento/50">
+                                <p class="mb-2 text-xs text-secundario truncate">
+                                    {{ $f->homeTeam->name }} – {{ $f->awayTeam->name }} · {{ $f->season->competition->name }} ·
+                                    {{ $f->kickoff_at->local()->translatedFormat('D d/m H:i') }}
+                                </p>
+                                <x-opcion :fila="$fila($f, $o['m'])" />
+                            </a>
+                        @endforeach
+                    </div>
+                @endforeach
             @endif
-            <p class="text-xs text-apagado">Una opción por partido y tipo de mercado, solo partidos por jugar. Para un fold, una sola opción por partido.</p>
+            <p class="text-xs text-apagado">Una opción por partido y tipo de mercado (y aparte, en "Otros datos"), solo partidos por jugar. Para un fold, una sola opción por partido.</p>
         @else
             @forelse ($porDia as $partidos)
                 <section class="space-y-2">
@@ -107,23 +118,46 @@
                                             <x-barra-1x2 :local="$c['unox2']['local']" :empate="$c['unox2']['empate']" :visita="$c['unox2']['visita']"
                                                          :nombres="['local' => $f->homeTeam->name, 'visita' => $f->awayTeam->name]" />
                                         @endif
-                                        <p class="text-xs text-secundario">
-                                            Goles esperados: <b class="text-texto tabular-nums">{{ number_format($c['goles']['local'], 1) }} – {{ number_format($c['goles']['visita'], 1) }}</b>
-                                            · {{ $c['goles']['frase'] }}
-                                        </p>
+                                        <div class="space-y-0.5 text-xs text-secundario">
+                                            <p>
+                                                Goles esperados: <b class="text-texto tabular-nums">{{ number_format($c['goles']['local'], 1) }} – {{ number_format($c['goles']['visita'], 1) }}</b>
+                                                · {{ $c['goles']['frase'] }}
+                                            </p>
+                                            {{-- Solo si están guardados en el pronóstico (en copas no hay) --}}
+                                            @foreach (['corners' => 'Córners esperados', 'tarjetas' => 'Tarjetas esperadas'] as $dato => $titulo)
+                                                @if ($c[$dato])
+                                                    <p>{{ $titulo }}: <b class="text-texto tabular-nums">{{ $f->homeTeam->name }} {{ number_format($c[$dato]['local'], 1) }} – {{ $f->awayTeam->name }} {{ number_format($c[$dato]['visita'], 1) }}
+                                                        <span class="whitespace-nowrap">(total {{ number_format($c[$dato]['total'], 1) }})</span></b></p>
+                                                @endif
+                                            @endforeach
+                                        </div>
                                     </div>
                                 @endif
 
                                 @if (! $p)
                                     <p class="text-sm text-secundario">Sin pronóstico</p>
-                                @elseif ($mejores[$f->id] === [])
+                                @elseif ($mejores[$f->id]['bet365'] === [] && $mejores[$f->id]['otros'] === [])
                                     <p class="text-sm text-secundario">Ninguna opción con estos filtros</p>
                                 @else
-                                    <div class="space-y-2">
-                                        @foreach ($mejores[$f->id] as $m)
-                                            <x-opcion :fila="$fila($f, $m)" />
-                                        @endforeach
-                                    </div>
+                                    @if ($mejores[$f->id]['bet365'] !== [])
+                                        <div class="space-y-2">
+                                            @foreach ($mejores[$f->id]['bet365'] as $m)
+                                                <x-opcion :fila="$fila($f, $m)" />
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                    {{-- Lo de un solo equipo va después --}}
+                                    @if ($mejores[$f->id]['otros'] !== [])
+                                        <div class="space-y-2">
+                                            <div>
+                                                <p class="text-xs font-semibold uppercase tracking-wide text-texto">Otros datos</p>
+                                                <p class="text-[11px] leading-snug text-secundario">{{ $notaOtros }}</p>
+                                            </div>
+                                            @foreach ($mejores[$f->id]['otros'] as $m)
+                                                <x-opcion :fila="$fila($f, $m)" />
+                                            @endforeach
+                                        </div>
+                                    @endif
                                 @endif
 
                                 @if ($p)
@@ -145,7 +179,7 @@
         @endif
 
         <p class="text-xs text-apagado">
-            Horas de El Salvador. "Todos los mercados" no muestra los remates: se ven con su filtro. Orden: nivel de confianza y después cuánto pasa "sobre lo normal" (la probabilidad del
+            Horas de El Salvador. Primero lo que se apuesta tal cual en Bet365; lo de un solo equipo va en "Otros datos". "Todos los mercados" no muestra los remates: se ven con su filtro. La tarjeta no muestra "Mayor número" de córners (sí el reporte). Orden: nivel de confianza y después cuánto pasa "sobre lo normal" (la probabilidad del
             modelo menos lo que pasa en un partido cualquiera de la liga). Casi seguras: pasan en el
             {{ round(config('presentacion.casi_segura') * 100) }} % o más de los partidos de la liga.
             ✓ acertó · ✗ falló.

@@ -51,7 +51,8 @@ it('lista los próximos partidos con su pronóstico, en hora local y sin cuotas'
         ->assertOk()
         // 20:00 UTC = 14:00 en El Salvador
         ->assertSeeInOrder(['Premier League', '14:00', 'Arsenal – Chelsea', 'Sin datos de bajas'])
-        ->assertDontSee('Bet365')
+        // Nombra a Bet365 (qué se puede apostar allí), pero nunca muestra su cuota
+        ->assertDontSee('Cuota Bet365')
         ->assertDontSee('1.73');
 });
 

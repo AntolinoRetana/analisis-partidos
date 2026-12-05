@@ -36,7 +36,7 @@ class NombreDeOpcion
 
             if ($traduccion = LineaDeBet365::traducir($mercado, $opcion)) {
                 $texto .= " ({$traduccion['rango']})";
-                $bet365 = "En Bet365: {$traduccion['bet365']}";
+                $bet365 = "En Bet365: {$traduccion['texto']}";
             }
 
             return ['mercado' => $nombre, 'opcion' => $texto, 'nota' => null, 'bet365' => $bet365];
@@ -50,8 +50,8 @@ class NombreDeOpcion
             in_array($mercado, ['goles_local', 'goles_visita'], true) => in_array($opcion, ['marca', 'no_marca'], true)
                 ? [$equipo(substr($mercado, 6)).' · Anotará', $opcion === 'marca' ? 'Sí' : 'No']
                 : [$equipo(substr($mercado, 6)).' · Goles Más/Menos de', $linea($opcion)],
-            $mercado === 'tarjetas_ambos' => ['Ambos equipos reciben tarjeta', $opcion === 'si' ? 'Sí' : 'No'],
-            str_starts_with($mercado, 'goleador_') => ['Goleador en cualquier momento', $opcion],
+            $mercado === 'tarjetas_ambos' => ['Ambos equipos recibirán tarjetas', $opcion === 'si' ? 'Sí' : 'No'],
+            str_starts_with($mercado, 'goleador_') => ['Anotará en cualquier momento', $opcion],
             str_starts_with($mercado, 'doblete_') => ['Marca 2 o más goles', $opcion],
             $mercado === 'marcador' => ['Marcador correcto', $opcion],
             default => [$mercado, $opcion],

@@ -51,20 +51,28 @@ class PartidoController extends Controller
         $pronosticos = $partidos->mapWithKeys(fn (Fixture $f) => [$f->id => $this->ultimoPronostico($f->predictions)]);
         // Con "Todos", sin los tipos ocultos por defecto (remates): se ven con su propio filtro
         $ocultos = array_flip($tipo ? [] : config('presentacion.ocultos_por_defecto'));
-        $mejores = $pronosticos->map(fn (?Prediction $p) => $p ? array_diff_key(MejoresOpciones::de($p, $nivel, $tipo, $ocultar), $ocultos) : []);
+        // Primero lo que se apuesta tal cual en Bet365 y después "Otros datos" (lo de un solo equipo). La tarjeta no
+        // muestra algunos mercados (config/presentacion.php, 'fuera_de_la_tarjeta'); siguen en el reporte.
+        $fuera = config('presentacion.fuera_de_la_tarjeta');
+        $mejores = $pronosticos->map(fn (?Prediction $p) => [
+            'bet365' => $p ? array_diff_key(MejoresOpciones::de($p, $nivel, $tipo, $ocultar, true, $fuera), $ocultos) : [],
+            'otros' => $p ? array_diff_key(MejoresOpciones::de($p, $nivel, $tipo, $ocultar, false, $fuera), $ocultos) : [],
+        ]);
+        $todas = fn (Fixture $f) => [...array_values($mejores[$f->id]['bet365']), ...array_values($mejores[$f->id]['otros'])];
 
         // Dentro de cada día, primero los partidos con la mejor opción
-        $orden = function (Fixture $f) use ($mejores) {
-            $puntajes = array_map(MejoresOpciones::puntaje(...), $mejores[$f->id]);
+        $orden = function (Fixture $f) use ($todas) {
+            $puntajes = array_map(MejoresOpciones::puntaje(...), $todas($f));
 
             return $puntajes === [] ? [0, 0, 0, 0, -$f->kickoff_at->getTimestamp()] : [1, ...max($puntajes), -$f->kickoff_at->getTimestamp()];
         };
 
-        // Vista de opciones: solo partidos por jugar
-        $opciones = $partidos->filter(fn (Fixture $f) => $this->porJugar($f))
-            ->flatMap(fn (Fixture $f) => array_map(fn ($m) => ['partido' => $f, 'm' => $m], array_values($mejores[$f->id])))
+        // Vista de opciones: solo partidos por jugar; las de Bet365 y "Otros datos" por separado, cada una en su orden
+        $porJugar = $partidos->filter(fn (Fixture $f) => $this->porJugar($f));
+        $opciones = collect(['bet365', 'otros'])->mapWithKeys(fn (string $grupo) => [$grupo => $porJugar
+            ->flatMap(fn (Fixture $f) => array_map(fn ($m) => ['partido' => $f, 'm' => $m], array_values($mejores[$f->id][$grupo])))
             ->sort(fn ($a, $b) => MejoresOpciones::puntaje($b['m']) <=> MejoresOpciones::puntaje($a['m']))
-            ->values();
+            ->values()]);
 
         return view('partidos.index', [
             'dias' => $dias,

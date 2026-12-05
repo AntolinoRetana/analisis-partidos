@@ -31,6 +31,12 @@ class TiposDeMercado
         'goleador' => 'Goleador',
     ];
 
+    // ¿Se apuesta tal cual en Bet365? Si no, va en "Otros datos" (config/presentacion.php, 'en_bet365')
+    public static function enBet365(string $mercado): bool
+    {
+        return in_array($mercado, config('presentacion.en_bet365'), true);
+    }
+
     // null: no entra en la lista (marcador exacto, doblete)
     public static function de(string $mercado): ?string
     {
