@@ -1,7 +1,7 @@
 <x-app-layout>
-    <div class="max-w-2xl mx-auto px-3 py-4 space-y-3">
-        <h1 class="text-xl font-semibold text-gray-900">Ingresar un partido</h1>
-        <p class="text-sm text-gray-600">Para partidos que ninguna fuente trae. Si ya existe el mismo cruce en esos días, se actualiza.</p>
+    <div class="max-w-3xl mx-auto px-4 py-5 space-y-4">
+        <h1 class="text-2xl font-bold text-texto">Ingresar un partido</h1>
+        <p class="text-sm text-secundario">Para partidos que ninguna fuente trae. Si ya existe el mismo cruce en esos días, se actualiza.</p>
 
         <x-input-error :messages="$errors->all()" />
 
@@ -11,11 +11,11 @@
             @endforeach
         </datalist>
 
-        <form method="POST" action="{{ route('admin.partidos.store') }}" class="bg-white rounded-xl shadow-sm p-4 space-y-3">
+        <form method="POST" action="{{ route('admin.partidos.store') }}" class="bg-tarjeta border border-borde rounded-tarjeta p-4 space-y-3">
             @csrf
             <div>
                 <x-input-label for="competicion" value="Competición" />
-                <select id="competicion" name="competicion" required class="mt-1 w-full border-gray-300 rounded-md shadow-sm">
+                <select id="competicion" name="competicion" required class="mt-1 w-full border-borde rounded-fila">
                     <option value="">Elige</option>
                     @foreach ($competiciones as $c)
                         <option value="{{ $c->id }}" @selected((int) old('competicion') === $c->id)>{{ $c->name }} ({{ $c->country }})</option>
@@ -38,8 +38,8 @@
                 <x-input-label for="ronda" value="Ronda o jornada (opcional)" />
                 <x-text-input id="ronda" name="ronda" :value="old('ronda')" class="mt-1 w-full" />
             </div>
-            <label class="flex items-center gap-2 text-sm text-gray-700">
-                <input type="checkbox" name="neutral" value="1" @checked(old('neutral')) class="rounded border-gray-300"> Campo neutral
+            <label class="flex items-center gap-2 text-sm text-secundario">
+                <input type="checkbox" name="neutral" value="1" @checked(old('neutral')) class="rounded border-borde"> Campo neutral
             </label>
             <div class="grid grid-cols-2 gap-3">
                 <div>
@@ -51,7 +51,7 @@
                     <x-text-input id="goles_visita" name="goles_visita" type="number" min="0" inputmode="numeric" :value="old('goles_visita')" class="mt-1 w-full" />
                 </div>
             </div>
-            <p class="text-xs text-gray-500">Deja los goles vacíos si aún no se juega. El marcador es el de los 90 minutos.</p>
+            <p class="text-xs text-secundario">Deja los goles vacíos si aún no se juega. El marcador es el de los 90 minutos.</p>
             <x-primary-button>Guardar</x-primary-button>
         </form>
     </div>

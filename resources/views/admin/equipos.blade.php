@@ -1,16 +1,16 @@
 <x-app-layout>
     <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">Nombres de equipos</h2>
+        <h2 class="font-semibold text-xl text-texto leading-tight">Nombres de equipos</h2>
     </x-slot>
 
     <div class="py-6">
         <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 space-y-4">
             @if (session('aviso'))
-                <p class="p-3 rounded-md bg-green-100 text-green-800">{{ session('aviso') }}</p>
+                <p class="p-3 rounded-fila bg-acento/[.14] border border-acento/50 text-acento">{{ session('aviso') }}</p>
             @endif
             <x-input-error :messages="$errors->get('equipo')" />
 
-            <p class="text-sm text-gray-600">
+            <p class="text-sm text-secundario">
                 Cada fila es un nombre que usa una fuente. Si es el mismo club que otro de la lista, elígelo y guarda.
                 Si ya está bien, guarda sin cambiar.
             </p>
@@ -20,7 +20,7 @@
                 <x-primary-button>Buscar</x-primary-button>
             </form>
 
-            <a class="text-sm underline text-gray-700" href="{{ route('admin.equipos', $todas ? [] : ['todas' => 1]) }}">
+            <a class="text-sm underline text-secundario" href="{{ route('admin.equipos', $todas ? [] : ['todas' => 1]) }}">
                 {{ $todas ? 'Ver solo los que faltan revisar' : 'Ver todos' }}
             </a>
 
@@ -31,11 +31,11 @@
             </datalist>
 
             @forelse ($alias as $fila)
-                <form method="POST" action="{{ route('admin.equipos.update', $fila) }}" class="bg-white shadow-sm rounded-lg p-4 space-y-2">
+                <form method="POST" action="{{ route('admin.equipos.update', $fila) }}" class="bg-tarjeta border border-borde rounded-fila p-4 space-y-2">
                     @csrf
                     @method('PATCH')
-                    <div class="text-gray-900 font-medium">{{ $fila->name }}</div>
-                    <div class="text-xs text-gray-500">
+                    <div class="text-texto font-medium">{{ $fila->name }}</div>
+                    <div class="text-xs text-secundario">
                         {{ $fila->source === 'api_football' ? 'API-Football' : 'football-data.org' }} ·
                         {{ ['nuevo' => 'por revisar', 'auto' => 'emparejado solo', 'manual' => 'revisado'][$fila->status] }}
                     </div>
@@ -45,7 +45,7 @@
                     </div>
                 </form>
             @empty
-                <p class="text-gray-600">No hay nombres por revisar.</p>
+                <p class="text-secundario">No hay nombres por revisar.</p>
             @endforelse
 
             {{ $alias->links() }}
