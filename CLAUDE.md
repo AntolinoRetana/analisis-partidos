@@ -85,12 +85,18 @@ de las cuotas. No copiar colores ni logos de Bet365.
     solo Goles). Nota: "Cuántos se esperan en promedio. El % de cada opción dice qué tan seguro es pasar esa línea." En
     el celular la misma tabla va en una tarjeta justo arriba de "Confianza por mercado".
   - En `xl` tres columnas (`320px | flexible | 330px`). Izquierda: "En resumen" (también córners y tarjetas
-    esperados), Bajas (el formulario del administrador va plegado en "Marcar una baja") y "Cómo llegan" (últimos 5 en
-    cuadros G/E/P, el más reciente a la derecha; debajo de cada uno F / M / D = puesto del rival en el tercio de arriba,
-    del medio o de abajo de su tabla de liga justo antes de ese partido, `FuerzaDelRival` con `TablaDeLiga::enFechas`;
-    en copa, su propia liga; "—" sin tabla o con menos de 5 partidos jugados; al pasar el mouse o tocar: rival,
-    marcador, local o visita y "puesto 3 de 20"). En "Ver partidos", debajo de cada uno, córners, tarjetas, remates y
-    al arco a favor – en contra ("Córners 7–3 · Tarjetas 1–2 · …", "—" sin datos). Centro: "Confianza por mercado". Derecha: tabla "Goles · Más/Menos
+    esperados), Bajas (el formulario del administrador va plegado en "Marcar una baja") y "Cómo llegan" (2026-12-05,
+    maqueta "Cómo llegan · pasó contra esperado"): una tabla por equipo con sus últimos 5 (el más reciente arriba).
+    "Partido": cuadrito G/E/P, marcador y rival; debajo F / M / D (puesto del rival en el tercio de arriba, del medio o
+    de abajo de su tabla de liga justo antes de ese partido, `FuerzaDelRival` con `TablaDeLiga::enFechas`; en copa, su
+    propia liga; "—" sin tabla o con menos de 5 partidos jugados), casa o visita y MT (medio tiempo). Córners, Tarj.,
+    Rem. y Al arco con el total del partido: grande lo que pasó (`fixture_stats`) y chico lo que esperaba el modelo
+    (`EsperadosPasados`); turquesa si pasó más, si no normal; "—" sin datos. Abajo, "Hoy se espera" (del pronóstico
+    vigente). Lo esperado de un partido pasado: su pronóstico guardado antes del inicio (`PronosticoVigente`); si no
+    tiene, el modelo vigente con corte al inicio del día del partido (solo datos de antes, como los exámenes), guardado
+    en `esperados_pasados` (aparte de `predictions`; no lo leen el historial, el fantasma, `dinero_real` ni la lista:
+    `EsperadosPasadosTest`). `esperados:pasados` lo llena (607 partidos de esta temporada en ~4 min la primera vez;
+    después solo los nuevos) y corre cada día con `ponerse-al-dia`, al final. Centro: "Confianza por mercado". Derecha: tabla "Goles · Más/Menos
     de" (1.5, 2.5, 3.5), "Marcador más probable" (los 3 primeros) y "Cuotas de referencia" (recuadro punteado,
     `partidos/_cuotas`). En el celular, una columna: resumen, opciones, bajas y cómo llegan, y los números (con `order`;
     la columna izquierda es `contents` hasta `xl`).
@@ -183,8 +189,8 @@ de las cuotas. No copiar colores ni logos de Bet365.
   contenedor `scheduler`, con `--al-arrancar`, que suelta el candado de una corrida cortada por un apagado). En orden: `csv:importar` (semanal, desde el martes 00:00), `datos:actualizar`,
   `csv:proximos`, `csv:recientes` (diaria, desde las 6:00), `pronosticos:generar`, `historial:marcar` y
   `apuestas:liquidar` (diarias, desde las 00:00) y
-  `practica:automatica` (semanal; vuelve a correr si `csv:importar` termina bien después) y `resultados:recientes`
-  (cada hora), en hora de El Salvador. Lista y dependencias en `config/tareas.php`; no toca el modelo ni la huella.
+  `practica:automatica` (semanal; vuelve a correr si `csv:importar` termina bien después), `resultados:recientes`
+  (cada hora) y `esperados:pasados` (diaria, al final; solo para "Cómo llegan"), en hora de El Salvador. Lista y dependencias en `config/tareas.php`; no toca el modelo ni la huella.
 - **Arranque seguro (2026-12-04):** antes de correr nada, `ponerse-al-dia` espera a que la base responda (reintenta cada
   3 segundos, máximo 90; `tareas.espera_base`). Si no responde, avisa y la corrida de la hora siguiente lo intenta otra
   vez. Lo pidió un corte de luz: PostgreSQL aún arrancaba cuando corrió `--al-arrancar`.

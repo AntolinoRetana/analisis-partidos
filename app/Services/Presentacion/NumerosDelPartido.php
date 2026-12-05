@@ -40,6 +40,20 @@ final class NumerosDelPartido
         return $salida;
     }
 
+    // Total del partido por dato del pronóstico: ['corners' => 12, 'tarjetas' => null, ...]
+    public static function totales(Fixture $f): array
+    {
+        $salida = [];
+
+        foreach (self::DATOS as $dato => [, $columnas]) {
+            $local = self::valor($f, $f->home_team_id, $columnas);
+            $visita = self::valor($f, $f->away_team_id, $columnas);
+            $salida[$dato] = $local === null || $visita === null ? null : $local + $visita;
+        }
+
+        return $salida;
+    }
+
     // Desde un equipo: lista de ['nombre' => , 'favor' => , 'contra' => ], o [] si no hay datos
     public static function aFavorYEnContra(Fixture $f, int $equipo): array
     {

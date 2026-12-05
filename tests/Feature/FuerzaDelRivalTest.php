@@ -67,5 +67,5 @@ it('el reporte muestra la letra, el detalle (rival, marcador, local o visita, pu
 
     // El último partido del 1: de visita contra el 6 (sexto de 6)
     expect($html)->toContain('Equipo 6 · 2-0 · visita · puesto 6 de 6')
-        ->toMatch('/w-8 h-8[^>]*>G<\/span>\s*<span[^>]*>D<\/span>/');
+        ->toMatch('/>\s*D · visita/');
 });

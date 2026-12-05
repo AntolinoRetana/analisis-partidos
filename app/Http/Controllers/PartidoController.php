@@ -13,6 +13,7 @@ use App\Services\Historial\PronosticoVigente;
 use App\Services\Presentacion\CabeceraDelPartido;
 use App\Services\Presentacion\ConfianzaDelPartido;
 use App\Services\Presentacion\CuotasDeReferencia;
+use App\Services\Presentacion\EsperadosPasados;
 use App\Services\Presentacion\FormaDelEquipo;
 use App\Services\Presentacion\FuerzaDelRival;
 use App\Services\Presentacion\MejoresOpciones;
@@ -144,6 +145,8 @@ class PartidoController extends Controller
             'frases' => $p ? $resumen->frases($p, $ultimos, $local, $visita) : [],
             'nombres' => ['local' => $local, 'visita' => $visita],
             'forma' => $ultimos,
+            // "Cómo llegan": lo que se espera hoy (total del partido, del pronóstico vigente)
+            'hoySeEspera' => $p ? EsperadosPasados::totales($p->details['conteos'] ?? []) : null,
             'descanso' => array_map(fn ($e) => $forma->descanso($e, $partido->kickoff_at), $equipos),
             'tabla' => $tabla,
             'ligas' => $p?->model === 'cruzado' ? Competition::whereIn('id', [$p->details['local']['liga'], $p->details['visita']['liga']])->get()->keyBy('id') : collect(),

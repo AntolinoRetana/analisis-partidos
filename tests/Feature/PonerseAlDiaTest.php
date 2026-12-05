@@ -28,6 +28,8 @@ beforeEach(function () {
         }
     });
 
+    // esperados:pasados (solo presentación, al final de la lista) se prueba aparte, abajo
+    config(['tareas.lista' => array_diff_key(config('tareas.lista'), ['esperados:pasados' => true])]);
     $this->tareas = app(TareasProgramadas::class);
     $this->correr = function () {
         $this->corridas = [];
@@ -251,4 +253,11 @@ it('con la base de verdad responde al primer intento, sin esperar', function () 
 
     expect(app(EsperaDeLaBase::class)->esperar())->toBeTrue();
     Sleep::assertNeverSlept();
+});
+
+it('esperados:pasados corre cada día, al final, y otra vez si llegan datos nuevos', function () {
+    $lista = require base_path('config/tareas.php');
+
+    expect(array_key_last($lista['lista']))->toBe('esperados:pasados')
+        ->and($lista['lista']['esperados:pasados'])->toBe(['cada' => 'dia', 'depende' => ['csv:importar', 'datos:actualizar', 'csv:recientes']]);
 });

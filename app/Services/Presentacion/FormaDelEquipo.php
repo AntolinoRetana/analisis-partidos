@@ -17,7 +17,7 @@ class FormaDelEquipo
     {
         return $this->deEquipo($equipo)->where('kickoff_at', '<', $antes)
             ->whereIn('status', Fixture::TERMINADO)->whereNotNull('home_goals')
-            ->with(['homeTeam', 'awayTeam', 'season.competition', 'stats'])
+            ->with(['homeTeam', 'awayTeam', 'season.competition', 'stats', 'predictions'])
             ->orderByDesc('kickoff_at')->limit($cuantos)->get()
             ->map(function (Fixture $f) use ($equipo) {
                 $casa = $f->home_team_id === $equipo->id;
@@ -30,8 +30,14 @@ class FormaDelEquipo
                     'marcador' => "{$favor}-{$contra}",
                     'resultado' => $favor > $contra ? 'G' : ($favor === $contra ? 'E' : 'P'),
                     'competicion' => $f->season->competition->name,
+                    // Medio tiempo, visto desde el equipo (null si no está guardado)
+                    'mt' => $f->home_goals_ht === null || $f->away_goals_ht === null ? null
+                        : ($casa ? "{$f->home_goals_ht}-{$f->away_goals_ht}" : "{$f->away_goals_ht}-{$f->home_goals_ht}"),
                     // Córners, tarjetas, remates y al arco: a favor y en contra ([] si no hay datos)
                     'numeros' => NumerosDelPartido::aFavorYEnContra($f, $equipo->id),
+                    // Total del partido: lo que pasó y lo que esperaba el modelo antes ([dato => número o null])
+                    'reales' => NumerosDelPartido::totales($f),
+                    'esperados' => EsperadosPasados::de($f),
                     // Para medir al rival (FuerzaDelRival)
                     'rival_id' => $casa ? $f->away_team_id : $f->home_team_id,
                     'inicio' => $f->kickoff_at,

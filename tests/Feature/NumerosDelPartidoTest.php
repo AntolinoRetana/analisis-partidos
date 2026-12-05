@@ -60,13 +60,33 @@ it('historial: lo real y lo esperado, turquesa si pasó de lo esperado y gris si
         ->and(substr_count($html, 'llegan 1 o 2 días después'))->toBe(1);
 });
 
-it('reporte: en "Ver partidos", córners, tarjetas, remates y al arco a favor – en contra, o "—"', function () {
-    $anterior = ($this->partido)($this->temporada, 'Sevilla', 'Betis', '2026-12-01 20:00');
+it('reporte: "Cómo llegan" con el total que pasó (grande) y lo esperado antes (chico), MT y "Hoy se espera"', function () {
+    $anterior = ($this->partido)($this->temporada, 'Sevilla', 'Betis', '2026-12-01 20:00', $this->esperado);
+    $anterior->update(['home_goals_ht' => 1, 'away_goals_ht' => 0]);
     ($this->stats)($anterior, [7, 1, 0, 15, 6], [3, 2, 0, 8, 2]);
     ($this->partido)($this->temporada, 'Getafe', 'Sevilla', '2026-12-04 20:00');
     $proximo = Fixture::create(['season_id' => $this->temporada->id, 'home_team_id' => Team::where('name', 'Sevilla')->value('id'),
         'away_team_id' => Team::firstOrCreate(['name' => 'Celta'])->id, 'kickoff_at' => '2026-12-14 20:00', 'status' => 'NS']);
+    $hoy = Prediction::create(['fixture_id' => $proximo->id, 'model_version' => config('modelo.version'), 'fingerprint' => 'x', 'model' => 'liga',
+        'data_until' => '2026-12-10', 'expected_home' => 1.5, 'expected_away' => 1.0, 'missing' => [], 'details' => [
+            'localia' => 1.1, 'local' => ['ataque' => 1.0, 'recibe' => 1.0, 'partidos' => 10], 'visita' => ['ataque' => 1.0, 'recibe' => 1.0, 'partidos' => 10],
+            'conteos' => [
+                'corners' => ['local' => 5.0, 'visita' => 4.4], 'tarjetas' => ['local' => 2.0, 'visita' => 2.2],
+                'remates' => ['local' => 14.0, 'visita' => 12.4], 'remates_a_puerta' => ['local' => 5.0, 'visita' => 4.9]]]]);
+    foreach (['local' => 0.5, 'empate' => 0.27, 'visita' => 0.23] as $o => $prob) {
+        $hoy->markets()->create(['market' => '1x2', 'selection' => $o, 'probability' => $prob, 'confidence' => 'baja', 'usual' => 0.4]);
+    }
+    $hoy->markets()->create(['market' => 'ambos_marcan', 'selection' => 'si', 'probability' => 0.5, 'confidence' => 'baja', 'usual' => 0.5]);
 
     $html = $this->actingAs($this->usuario)->get("/partidos/{$proximo->id}")->assertOk()->getContent();
-    expect(($this->texto)($html))->toMatch(($this->enOrden)(['en Getafe', '1-2', '—', 'vs Betis', '2-1', 'Córners 7–3 · Tarjetas 1–2 · Remates 15–8 · Al arco 6–2']));
+
+    // El más reciente arriba: Getafe sin datos ("—"); Betis con 10 córners (esperaba 9.4), 3 tarjetas (4.2), 23 remates
+    // (24.1) y 8 al arco (9.7), de local y 1-0 al medio tiempo
+    expect(($this->texto)($html))->toMatch(($this->enOrden)(['Partido', 'Córners', 'Tarj.', 'Rem.', 'Al arco',
+        '1-2 Getafe', 'visita', '— — — —', '2-1 Betis', 'casa · MT 1-0', '10 esperado 9.4 3 esperado 4.2 23 esperado 24.1 8 esperado 9.7',
+        'Hoy se espera 9.4 córn. · 4.2 tarj. · 26.4 rem. · 9.9 arco',
+        'Chico = lo que esperaba el modelo antes de ese partido (calculado solo con datos de antes).']))
+        // Turquesa solo cuando pasó más de lo esperado
+        ->and($html)->toMatch('/text-acento">10<\/span>/')
+        ->toMatch('/text-texto">3<\/span>/');
 });
