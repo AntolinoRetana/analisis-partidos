@@ -150,7 +150,7 @@
 
                                 @if (! $p)
                                     {{-- Solo se muestra el pronóstico de la versión vigente: los de versiones viejas no --}}
-                                    <p class="text-sm text-secundario">{{ $f->kickoff_at->isFuture() ? 'Pronóstico en camino' : 'Sin pronóstico' }}</p>
+                                    <p class="text-sm text-secundario">{{ $sinPronostico[$f->id] ?? ($f->kickoff_at->isFuture() ? 'Pronóstico en camino' : 'Sin pronóstico') }}</p>
                                 @elseif ($t['bet365'] === [] && $t['otros'] === [])
                                     <p class="text-sm text-secundario">Ninguna opción con estos filtros</p>
                                 @else

@@ -85,12 +85,14 @@
         </section>
 
         @if (! $p)
-            <x-tarjeta :titulo="$porJugar ? 'Pronóstico en camino' : 'Sin pronóstico'">
+            <x-tarjeta :titulo="$porJugar && ! $sinPronostico ? 'Pronóstico en camino' : 'Sin pronóstico'">
                 <p class="text-sm text-secundario">
-                    @if ($porJugar)
+                    @if ($sinPronostico)
+                        {{ $sinPronostico }}. En las copas, el modelo mide a cada equipo con sus partidos de liga, y de
+                        su liga no hay partidos guardados: no se puede calcular.
+                    @elseif ($porJugar)
                         Se calcula cada mañana para los partidos de los próximos 7 días, con la versión vigente del
-                        modelo ({{ config('modelo.version') }}). Si ya debería estar, a alguno de los dos equipos le
-                        faltan partidos de liga y el modelo no puede calcularlo.
+                        modelo ({{ config('modelo.version') }}).
                     @else
                         No se guardó un pronóstico antes de que empezara.
                     @endif

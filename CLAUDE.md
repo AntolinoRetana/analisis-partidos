@@ -283,6 +283,11 @@ de las cuotas. No copiar colores ni logos de Bet365.
   anotar y fold), solo el de la versión vigente (`modelo.version`); si no hay, "Pronóstico en camino" y nada de una
   versión vieja. Partido empezado (reporte, total de `/historial`, fantasma y avance hacia `dinero_real` con
   `PronosticosEnVivo`), el último guardado antes del inicio, de la versión más alta. Las versiones viejas no se borran.
+- **Sin pronóstico, con motivo** (2026-12-05, `Services/Presentacion/SinPronostico`): un partido por jugar de copa sin
+  pronóstico vigente hace la misma comprobación del modelo cruzado (`FuerzaEnSuLiga::ligaDe` con el corte al inicio del
+  día del partido). Si a un equipo le falta su liga, la lista y el reporte dicen "Sin pronóstico: Sabah FK no tiene datos
+  de su liga" (los dos: "X y Y no tienen datos de su liga"); si no, "Pronóstico en camino". Solo lee: no calcula
+  fuerzas ni cambia el modelo.
 - **Candado del historial** (2026-12-05): solo cuentan los pronósticos con `updated_at` antes del inicio. Si uno quedó
   después (por ejemplo, el inicio se adelantó), `historial:marcar` marca sus opciones `fuera_de_tiempo`: no cuentan en
   ningún número de `/historial` (aunque aún no estén marcadas), se muestran aparte en la tarjeta "Fuera de tiempo", la

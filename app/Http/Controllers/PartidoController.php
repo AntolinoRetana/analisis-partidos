@@ -16,6 +16,7 @@ use App\Services\Presentacion\CuotasDeReferencia;
 use App\Services\Presentacion\FormaDelEquipo;
 use App\Services\Presentacion\MejoresOpciones;
 use App\Services\Presentacion\ResumenDelPartido;
+use App\Services\Presentacion\SinPronostico;
 use App\Services\Presentacion\TiposDeMercado;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,7 @@ class PartidoController extends Controller
     // Próximos partidos, desde el inicio de hoy (hora de El Salvador), con la mejor opción de cada tipo de mercado.
     // Vista "partidos": una tarjeta por partido. Vista "opciones": todas juntas, para armar folds.
     // Orden: nivel de confianza y después "sobre lo normal" en la liga.
-    public function index(Request $request): View
+    public function index(Request $request, SinPronostico $sinPronostico): View
     {
         $dias = in_array((int) $request->query('dias'), self::DIAS, true) ? (int) $request->query('dias') : self::DIAS[1];
         $competicion = (int) $request->query('competicion') ?: null;
@@ -103,6 +104,10 @@ class PartidoController extends Controller
                 ->map(fn ($dia) => $dia->sort(fn ($a, $b) => $orden($b) <=> $orden($a))->values()),
             'pronosticos' => $pronosticos,
             // Favorito, barra 1 / X / 2 y goles esperados de cada tarjeta
+            // Partidos por jugar sin pronóstico: si el modelo no lo va a poder calcular, se dice por qué
+            'sinPronostico' => $partidos->mapWithKeys(fn (Fixture $f) => [$f->id => ! $pronosticos[$f->id] && $f->kickoff_at->isFuture()
+                ? $sinPronostico->motivo($f)
+                : null]),
             'cabeceras' => $partidos->mapWithKeys(fn (Fixture $f) => [$f->id => $pronosticos[$f->id]
                 ? CabeceraDelPartido::de($pronosticos[$f->id], $f->homeTeam->name, $f->awayTeam->name)
                 : null]),
@@ -145,6 +150,7 @@ class PartidoController extends Controller
             // Nivel de cada opción, patrones y rachas (los dos últimos, solo información)
             'confianza' => $p ? new ConfianzaDelPartido($p, $local, $visita) : null,
             'porJugar' => $this->porJugar($partido),
+            'sinPronostico' => ! $p && $this->porJugar($partido) ? app(SinPronostico::class)->motivo($partido) : null,
             'bajas' => $partido->absences()->orderBy('id')->get(),
             // Para el formulario del administrador: jugadores de la tabla de goleadores con su parte
             'jugadores' => request()->user()->esAdmin() && $this->porJugar($partido)
