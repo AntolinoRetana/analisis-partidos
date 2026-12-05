@@ -138,8 +138,11 @@ de las cuotas. No copiar colores ni logos de Bet365.
   mercado" (`historial/_aciertos`, `ResumenDelHistorial`): Opciones, Acertó, % real, % esperado y Diferencia con color
   (turquesa igual o arriba, ámbar hasta 5 puntos abajo, `peligro` más abajo; "pocos datos" en gris con menos de 30
   opciones; `presentacion.historial`); en el celular el nombre va en su propia línea para que la tabla quepa.
-  "Últimos partidos" (`UltimosPartidos`): una tarjeta por partido, por día, con el final y sus opciones (chip, ✓ / ✗ /
-  ⏳ y la nota de espera); toda la tarjeta lleva al reporte. Lo de antes (versión, margen de error, Brier, bajas, ligas,
+  "Últimos partidos" (`UltimosPartidos`): una sola rejilla como la lista (5 a 1600, 4 a 1280, 1 en el celular, sin
+  huecos entre días; día y hora en cada tarjeta), del más nuevo al más viejo, con el final y sus opciones (chip, ✓ / ✗ /
+  ⏳ y la nota de espera), en el orden de la lista (nivel y "sobre lo normal", `MejoresOpciones::puntaje`) y con
+  "Ocultar casi seguras" encendido por defecto (`casi=0` las muestra; no cambia los números de arriba); toda la tarjeta
+  lleva al reporte. Lo de antes (versión, margen de error, Brier, bajas, ligas,
   últimas corregidas) va plegado en "Más detalles"; "Fuera de tiempo" queda visible abajo ("Ninguno." si está vacío).
   Los números salen de `LectorDelHistorial` (`PronosticoVigente` y el candado de fuera de tiempo), sin cambiar cómo se
   cuenta.

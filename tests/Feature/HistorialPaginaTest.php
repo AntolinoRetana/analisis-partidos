@@ -72,7 +72,7 @@ it('arriba responde si le atina: cuadros, tablas por nivel y por mercado y últi
         ->assertSeeTextInOrder(['Temporada', 'Liga:', 'Mercado:', 'Nivel:', 'Por nivel', 'Opciones', 'Acertó', '% real', '% esperado', 'Diferencia',
             'Alta', '40', '34', '85.0 %', '80.0 %', '+5.0', 'Media-alta', '1', '0', '0.0 %', '70.0 %', '−70.0', 'pocos datos',
             'Por mercado', 'Resultado final', '40', 'Goles · Más/Menos de', '1',
-            'Últimos partidos', 'Miércoles 9 de diciembre', 'Final: 2-0', 'Sevilla – Betis', 'Más de 2.5', '✗',
+            'Últimos partidos', 'Mié. 9/12 14:00 · La Liga', 'Final: 2-0', 'Sevilla – Betis', 'Más de 2.5', '✗',
             'esperando córners y tarjetas (llegan 1 o 2 días después)'])
         ->assertSee(route('partidos.show', $ultimo))
         // La Baja y la versión vieja no se ven
@@ -103,4 +103,24 @@ it('filtra por periodo, liga, mercado y nivel', function () {
     // Liga: otra liga sin partidos
     $otra = Competition::create(['name' => 'Premier League', 'country' => 'England', 'type' => 'liga', 'active' => true]);
     $ver("?competicion={$otra->id}")->assertSeeText('Todavía no hay partidos jugados con pronóstico en este periodo.');
+});
+
+it('últimos partidos: orden de la lista (nivel y sobre lo normal) y casi seguras escondidas, sin cambiar los números', function () {
+    // Misma Media-alta: la de más "sobre lo normal" va primero aunque tenga menos %. La casi segura (lo normal 90 %) se esconde.
+    $f = ($this->partido)('Sevilla', 'Betis', '2026-12-09 20:00', []);
+    $p = $f->predictions()->first();
+    foreach ([['goles', 'menos_3.5', 0.72, 0.70], ['1x2', 'local', 0.68, 0.45], ['doble_oportunidad', '1x', 0.95, 0.90], ['goles', 'mas_1.5', 0.80, 0.70]] as [$m, $o, $prob, $usual]) {
+        $p->markets()->create(['market' => $m, 'selection' => $o, 'probability' => $prob, 'confidence' => $prob >= 0.75 ? 'alta' : 'media_alta', 'outcome' => 'acierto', 'usual' => $usual]);
+    }
+
+    $r = $this->actingAs($this->usuario)->get('/historial')->assertOk()
+        ->assertSeeTextInOrder(['Últimos partidos', 'Ocultar casi seguras', 'Sevilla – Betis', 'Más de 1.5', 'Sevilla', '68 %', 'Menos de 3.5']);
+    // Solo en las tarjetas (en "Más detalles", las últimas corregidas siguen mostrando todo)
+    $tarjetas = fn ($r) => str($r->getContent())->after('>Últimos partidos<')->before('>Más detalles<')->toString();
+    expect($tarjetas($r))->not->toContain('Sevilla o Empate');
+    // Los números de arriba cuentan la casi segura igual
+    $r->assertSeeTextInOrder(['Opciones marcadas', '4']);
+
+    $todas = $this->actingAs($this->usuario)->get('/historial?casi=0')->assertOk()->assertSeeTextInOrder(['Opciones marcadas', '4']);
+    expect($tarjetas($todas))->toMatch('/Sevilla – Betis.*Más de 1\.5.*Sevilla o Empate.*Sevilla.*68 %.*Menos de 3\.5/s');
 });

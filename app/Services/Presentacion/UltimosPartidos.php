@@ -7,13 +7,13 @@ use App\Models\Fixture;
 use App\Services\Historial\PronosticoVigente;
 use Illuminate\Support\Carbon;
 
-// "Últimos partidos" de /historial: los partidos ya empezados con su pronóstico (PronosticoVigente: el último guardado
+// "Últimos partidos" de /historial (solo lo que se muestra; los números de arriba no lo usan): los partidos ya empezados con su pronóstico (PronosticoVigente: el último guardado
 // antes del inicio, de la versión más alta), del más nuevo al más viejo, con sus opciones y si acertaron. Solo lee.
 final class UltimosPartidos
 {
     // [día 'AAAA-MM-DD' (hora de El Salvador) => [['partido' => Fixture, 'opciones' => [...], 'espera' => [...]], ...]]
     // Opción: ['nivel' => Nivel, 'texto' => , 'p' => , 'estado' => 'acierto' | 'fallo' | 'pendiente' | 'anulada' | 'sin_datos']
-    public static function de(Carbon $desde, ?int $competicion, ?string $tipo, Nivel $minimo, ?Carbon $ahora = null): array
+    public static function de(Carbon $desde, ?int $competicion, ?string $tipo, Nivel $minimo, ?Carbon $ahora = null, bool $ocultarCasiSeguras = true): array
     {
         $cuantos = (int) config('presentacion.historial.ultimos_partidos');
         $partidos = Fixture::with(['homeTeam', 'awayTeam', 'season.competition', 'predictions.markets'])
@@ -35,11 +35,9 @@ final class UltimosPartidos
 
             $n++;
 
-            $opciones = $p->markets
-                ->filter(fn ($m) => $m->confidence !== null && Nivel::from($m->confidence)->orden() >= $minimo->orden()
-                    && ($t = TiposDeMercado::de($m->market)) !== null && ($tipo === null || $t === $tipo))
-                ->sortBy([fn ($a, $b) => Nivel::from($b->confidence)->orden() <=> Nivel::from($a->confidence)->orden(),
-                    fn ($a, $b) => $b->probability <=> $a->probability])
+            // Mismos filtros y mismo orden que la lista: nivel y después "sobre lo normal" (MejoresOpciones)
+            $opciones = collect(MejoresOpciones::visibles($p, $minimo, $tipo, $ocultarCasiSeguras))
+                ->sort(fn ($a, $b) => MejoresOpciones::puntaje($b) <=> MejoresOpciones::puntaje($a))
                 ->map(fn ($m) => ['nivel' => Nivel::from($m->confidence), 'p' => (float) $m->probability, 'mercado' => $m->market,
                     'texto' => NombreDeOpcion::texto($m->market, $m->selection, $f->homeTeam->name, $f->awayTeam->name),
                     'estado' => $m->outcome ?? 'pendiente'])

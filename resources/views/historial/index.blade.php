@@ -139,16 +139,27 @@
 
         {{-- 5. ¿Qué pasó en los últimos partidos? --}}
         <section class="space-y-3">
-            <h2 class="font-titulo text-lg font-semibold text-texto">Últimos partidos</h2>
-            @forelse ($ultimosPartidos as $dia => $partidos)
-                <div class="space-y-2">
-                    <h3 class="text-sm font-semibold uppercase tracking-wide text-secundario">{{ ucfirst(\Illuminate\Support\Carbon::parse($dia)->translatedFormat('l j \d\e F')) }}</h3>
-                    <div class="{{ $cuadricula }}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="font-titulo text-lg font-semibold text-texto">Últimos partidos</h2>
+                {{-- El mismo interruptor de la lista: solo cambia estas tarjetas, no los números de arriba --}}
+                <a href="{{ $url(['casi' => $ocultar ? '0' : null]) }}" role="checkbox" aria-checked="{{ $ocultar ? 'true' : 'false' }}"
+                   class="inline-flex items-center gap-2 min-h-boton px-2 text-sm text-texto whitespace-nowrap">
+                    <span @class(['inline-flex items-center justify-center w-5 h-5 rounded border text-xs font-bold',
+                        'bg-acento border-acento text-fondo' => $ocultar, 'border-secundario bg-fila' => ! $ocultar])>{{ $ocultar ? '✓' : '' }}</span>
+                    Ocultar casi seguras
+                </a>
+            </div>
+            {{-- Una sola rejilla, como la lista (sin huecos entre días): el día va en cada tarjeta, del más nuevo al más viejo --}}
+            @if ($ultimosPartidos === [])
+                <x-tarjeta><p class="text-sm text-secundario">Todavía no hay partidos jugados con pronóstico en este periodo.</p></x-tarjeta>
+            @else
+                <div class="{{ $cuadricula }}">
+                    @foreach ($ultimosPartidos as $partidos)
                         @foreach ($partidos as ['partido' => $f, 'opciones' => $opciones, 'espera' => $espera])
                             {{-- Toda la tarjeta lleva al reporte (enlace estirado); "Ver N más" se abre sin salir --}}
                             <article class="relative min-w-0 flex flex-col gap-2 rounded-tarjeta border border-borde bg-tarjeta p-4 hover:border-acento/50">
                                 <div class="flex items-center justify-between gap-2 text-xs text-secundario">
-                                    <span class="truncate">{{ $f->season->competition->name }} · {{ $f->kickoff_at->local()->format('H:i') }}</span>
+                                    <span class="truncate">{{ ucfirst($f->kickoff_at->local()->translatedFormat('D j/n H:i')) }} · {{ $f->season->competition->name }}</span>
                                     @if ($final = $f->textoFinal())
                                         <span class="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-fondo tabular-nums whitespace-nowrap">{{ $final }}</span>
                                     @else
@@ -195,11 +206,14 @@
                                 @endforeach
                             </article>
                         @endforeach
-                    </div>
+                    @endforeach
                 </div>
-            @empty
-                <x-tarjeta><p class="text-sm text-secundario">Todavía no hay partidos jugados con pronóstico en este periodo.</p></x-tarjeta>
-            @endforelse
+            @endif
+            <p class="text-xs text-apagado">
+                Orden, como en la lista: nivel de confianza y después cuánto pasa "sobre lo normal". Casi seguras: pasan en el
+                {{ round(config('presentacion.casi_segura') * 100) }} % o más de los partidos de la liga. El interruptor solo
+                cambia estas tarjetas: los números de arriba cuentan todas las opciones.
+            </p>
         </section>
 
         {{-- 6. Todo lo demás, plegado --}}

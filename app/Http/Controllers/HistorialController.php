@@ -28,6 +28,8 @@ class HistorialController extends Controller
         // Nivel mínimo: por defecto Media o más; "todos" incluye Baja
         $nivel = $request->query('nivel') === 'todos' ? Nivel::Baja : (Nivel::tryFrom((string) $request->query('nivel')) ?? Nivel::Media);
         $desde = ResumenDelHistorial::desde($periodo, now());
+        // Como en la lista: las casi seguras se esconden por defecto (solo en "Últimos partidos")
+        $ocultar = $request->query('casi') !== '0';
 
         // Del periodo, con todos los niveles (Más detalles) y desde el nivel elegido (lo de arriba)
         $enElPeriodo = fn (array $filas) => array_values(array_filter($filas, fn ($f) => Carbon::parse($f['inicio'], 'UTC')->gte($desde)));
@@ -46,7 +48,8 @@ class HistorialController extends Controller
 
         return view('historial.index', [
             'filtros' => ['periodo' => $periodo === 'temporada' ? null : $periodo, 'competicion' => $competicion, 'tipo' => $tipo,
-                'nivel' => $nivel === Nivel::Media ? null : ($nivel === Nivel::Baja ? 'todos' : $nivel->value), 'version' => $version],
+                'nivel' => $nivel === Nivel::Media ? null : ($nivel === Nivel::Baja ? 'todos' : $nivel->value), 'version' => $version,
+                'casi' => $ocultar ? null : '0'],
             'periodo' => $periodo,
             'nivel' => $nivel,
             'tipo' => $tipo,
@@ -63,7 +66,8 @@ class HistorialController extends Controller
             'nivelesArriba' => ResumenDelHistorial::porNivel($elegidas),
             'mercadosArriba' => ResumenDelHistorial::porMercado($elegidas),
             // ¿Qué pasó en los últimos partidos?
-            'ultimosPartidos' => UltimosPartidos::de($desde, $competicion, $tipo, $nivel),
+            'ocultar' => $ocultar,
+            'ultimosPartidos' => UltimosPartidos::de($desde, $competicion, $tipo, $nivel, null, $ocultar),
             // Más detalles (lo de siempre, con el periodo, la liga, el mercado y la versión)
             'estados' => $lector->estados($competicion),
             'porNivel' => $tablas->porNivel($filas),
