@@ -32,5 +32,11 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Las pruebas nunca usan las claves reales del .env (force: ganan aunque estén en el entorno) -->
+        <env name="TELEGRAM_BOT_TOKEN" value="" force="true"/>
+        <env name="TELEGRAM_CHAT_ID" value="" force="true"/>
+        <env name="TELEGRAM_CANAL_ID" value="" force="true"/>
+        <env name="FOOTBALL_DATA_ORG_KEY" value="" force="true"/>
+        <env name="API_FOOTBALL_KEY" value="" force="true"/>
     </php>
 </phpunit>

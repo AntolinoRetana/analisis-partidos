@@ -218,6 +218,10 @@ de las cuotas. No copiar colores ni logos de Bet365.
 - No poner nombres de personas (autor, integrantes) en el código ni en comentarios.
 - Código claro antes que ingenioso. Servicios pequeños con una sola responsabilidad.
 - Tests (Pest o PHPUnit) para el motor de cálculo: Poisson, confianza, folds.
+- Las pruebas nunca usan claves reales ni salen a internet (2026-12-06): `phpunit.xml` deja vacías (con `force`) las
+  claves de Telegram, football-data.org y API-Football; `tests/TestCase.php` pone `Http::preventStrayRequests()` y
+  se niega a correr con la configuración en caché (`php artisan config:clear`). Lo que necesita HTTP usa `Http::fake`
+  (`AislamientoDePruebasTest`).
 
 ## Fuentes de datos
 
