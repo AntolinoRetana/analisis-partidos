@@ -98,7 +98,9 @@ de las cuotas. No copiar colores ni logos de Bet365.
     propia liga; "—" sin tabla o con menos de 5 partidos jugados), casa o visita y MT (medio tiempo). Córners, Tarj.,
     Rem. y Al arco con el total del partido: grande lo que pasó (`fixture_stats`) y chico lo que esperaba el modelo
     (`EsperadosPasados`); turquesa si pasó más, si no normal; "—" sin datos. Abajo, "Hoy se espera" (del pronóstico
-    vigente). Al tocar una fila (o clic, Enter o espacio; Alpine, sin depender del mouse) se abre debajo el detalle:
+    vigente). Debajo de cada equipo, "Después: Real Madrid (Champions) en 3 días" (2026-12-05, `FormaDelEquipo::despues`;
+    solo hay calendario de ligas y Champions, y la leyenda lo dice); si es de otra competición en 4 días o menos, chip
+    ámbar "posibles rotaciones" (`presentacion.calendario`). Al tocar una fila (o clic, Enter o espacio; Alpine, sin depender del mouse) se abre debajo el detalle:
     rival, "puesto 6 de 20", local o visita, competición y los números del equipo a favor – en contra ("Córners 7–3 ·
     Tarjetas 1–2 · …", "—" sin datos); tocar otra vez lo cierra. Lo esperado de un partido pasado: su pronóstico guardado antes del inicio (`PronosticoVigente`); si no
     tiene, el modelo vigente con corte al inicio del día del partido (solo datos de antes, como los exámenes), guardado

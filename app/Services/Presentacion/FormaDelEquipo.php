@@ -59,6 +59,31 @@ class FormaDelEquipo
         ] : null;
     }
 
+    // Próximo partido guardado después de este (solo hay calendario de ligas y Champions). "Posibles rotaciones" si es
+    // de otra competición y llega en pocos días.
+    public function despues(Team $equipo, Fixture $partido): ?array
+    {
+        $siguiente = $this->deEquipo($equipo)->where('kickoff_at', '>', $partido->kickoff_at)
+            ->whereNotIn('status', self::SIN_JUGAR)
+            ->with('season.competition', 'homeTeam', 'awayTeam')->orderBy('kickoff_at')->first();
+
+        if (! $siguiente) {
+            return null;
+        }
+
+        $dias = (int) $partido->kickoff_at->local()->startOfDay()->diffInDays($siguiente->kickoff_at->local()->startOfDay());
+        $competicion = $siguiente->season->competition;
+        $otra = $competicion->id !== $partido->season->competition_id;
+
+        return [
+            'dias' => $dias,
+            'rival' => ($siguiente->home_team_id === $equipo->id ? $siguiente->awayTeam : $siguiente->homeTeam)->name,
+            'competicion' => config("presentacion.calendario.nombres_cortos.{$competicion->name}", $competicion->name),
+            'otra' => $otra,
+            'rotaciones' => $otra && $dias <= config('presentacion.calendario.dias_rotaciones'),
+        ];
+    }
+
     private function deEquipo(Team $equipo)
     {
         return Fixture::query()->where(fn ($q) => $q->where('home_team_id', $equipo->id)->orWhere('away_team_id', $equipo->id));

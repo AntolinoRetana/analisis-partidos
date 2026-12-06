@@ -161,6 +161,8 @@ class PartidoController extends Controller
             // Esta temporada: el local en casa y la visita fuera (solo liga, antes del partido)
             'casaYFuera' => CasaYFuera::de($partido),
             'descanso' => array_map(fn ($e) => $forma->descanso($e, $partido->kickoff_at), $equipos),
+            // Próximo partido de cada equipo (solo ligas y Champions)
+            'despues' => array_map(fn ($e) => $forma->despues($e, $partido), $equipos),
             'tabla' => $tabla,
             'ligas' => $p?->model === 'cruzado' ? Competition::whereIn('id', [$p->details['local']['liga'], $p->details['visita']['liga']])->get()->keyBy('id') : collect(),
             'faltan' => $p ? array_map(fn ($c) => config("modelo.faltan.{$c}", $c), $p->missing) : [],

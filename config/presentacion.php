@@ -64,6 +64,17 @@ return [
 
     // Página /historial (solo presentación: no cambia cómo se cuentan los aciertos)
     // "Cómo llegan": fuerza de cada rival (F / M / D) por su puesto en la tabla antes del partido
+    // Reporte, "Cómo llegan": próximo partido de cada equipo (solo hay calendario de ligas y Champions). Si es de otra
+    // competición y llega en estos días o menos, chip ámbar "posibles rotaciones".
+    'calendario' => [
+        'dias_rotaciones' => 4,
+        'nombres_cortos' => [
+            'UEFA Champions League' => 'Champions',
+            'UEFA Europa League' => 'Europa League',
+            'UEFA Europa Conference League' => 'Conference',
+        ],
+    ],
+
     // Reporte, "Lo destacado": frases armadas con reglas fijas (LoDestacado). El puntaje ordena de la más llamativa a
     // la menos; sin ninguna, el cuadro no sale.
     'destacado' => [
