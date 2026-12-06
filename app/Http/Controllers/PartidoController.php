@@ -17,6 +17,7 @@ use App\Services\Presentacion\CuotasDeReferencia;
 use App\Services\Presentacion\EsperadosPasados;
 use App\Services\Presentacion\FormaDelEquipo;
 use App\Services\Presentacion\FuerzaDelRival;
+use App\Services\Presentacion\LoDestacado;
 use App\Services\Presentacion\MejoresOpciones;
 use App\Services\Presentacion\ResumenDelPartido;
 use App\Services\Presentacion\SinPronostico;
@@ -155,6 +156,8 @@ class PartidoController extends Controller
             'forma' => $ultimos,
             // "Cómo llegan": lo que se espera hoy (total del partido, del pronóstico vigente)
             'hoySeEspera' => $p ? EsperadosPasados::totales($p->details['conteos'] ?? []) : null,
+            // Lo destacado: frases con reglas fijas, de partidos ya jugados
+            'destacado' => LoDestacado::de($partido),
             // Esta temporada: el local en casa y la visita fuera (solo liga, antes del partido)
             'casaYFuera' => CasaYFuera::de($partido),
             'descanso' => array_map(fn ($e) => $forma->descanso($e, $partido->kickoff_at), $equipos),

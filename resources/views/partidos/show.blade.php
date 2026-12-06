@@ -99,6 +99,8 @@
                 </p>
             </x-tarjeta>
 
+            @include('partidos._lo_destacado')
+
             <div class="grid gap-4 lg:grid-cols-3 lg:items-start">
                 <div class="space-y-4 min-w-0">
                     @include('partidos._como_llegan')
@@ -129,12 +131,13 @@
                     </div>
                 </div>
 
-                <div class="order-2 space-y-4 min-w-0 xl:order-none xl:space-y-0">
+                <div class="order-2 flex flex-col gap-4 min-w-0 xl:order-none">
                     @if ($c)
                         <x-tarjeta titulo="Lo que se espera" class="xl:hidden">
                             @include('partidos._lo_que_se_espera', ['local' => $local, 'visita' => $visita])
                         </x-tarjeta>
                     @endif
+                    @include('partidos._lo_destacado')
                     @php($porMercado = $confianza->porMercado())
                     @php($cuantasBaja = array_sum(array_map(fn ($g) => count($g['bajas']), [...$porMercado['bet365'], ...$porMercado['otros']])))
                     @php($cuantasOtros = array_sum(array_map(fn ($g) => count($g['opciones']), $porMercado['otros'])))

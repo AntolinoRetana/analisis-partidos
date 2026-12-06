@@ -108,7 +108,13 @@ de las cuotas. No copiar colores ni logos de Bet365.
     vs Visita fuera" (2026-12-05, `CasaYFuera`, `partidos/_casa_y_fuera`): partidos de liga de la temporada actual antes
     de este; promedio por partido a favor – en contra de goles, remates, al arco, córners, tarjetas y faltas
     (`fixture_stats.fouls`, solo aquí: el modelo no las usa), 1 decimal; número chico si un dato tiene menos partidos;
-    con menos de 4, "pocos datos" en gris (`presentacion.casa_y_fuera`). Centro: "Confianza por mercado". Derecha: tabla "Goles · Más/Menos
+    con menos de 4, "pocos datos" en gris (`presentacion.casa_y_fuera`). Centro: "Lo destacado" (2026-12-05,
+    `LoDestacado`, `partidos/_lo_destacado`): hasta 5 frases armadas con reglas fijas (`presentacion.destacado`), cada
+    una con su número de partidos; sin ninguna, no sale. Frecuencia en casa o fuera con las líneas por equipo de
+    `rango_de_lineas` (75 % o más, o 25 % o menos, 6 partidos, 20 puntos o más lejos de la liga), puesto en la liga
+    por promedio (top 3, top 5 o los 3 con menos), xG por remate (3 más altos o más bajos), racha actual de 4 o más
+    (todas las competiciones) y medio tiempo perdiendo o ganando (liga, esta temporada y la anterior, 8 casos, 15
+    puntos lejos de la liga). Una por tipo y equipo, máximo 2 por tipo. Después, "Confianza por mercado". Derecha: tabla "Goles · Más/Menos
     de" (1.5, 2.5, 3.5), "Marcador más probable" (los 3 primeros) y "Cuotas de referencia" (recuadro punteado,
     `partidos/_cuotas`). En el celular, una columna: resumen, opciones, bajas y cómo llegan, y los números (con `order`;
     la columna izquierda es `contents` hasta `xl`).

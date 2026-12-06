@@ -64,6 +64,24 @@ return [
 
     // Página /historial (solo presentación: no cambia cómo se cuentan los aciertos)
     // "Cómo llegan": fuerza de cada rival (F / M / D) por su puesto en la tabla antes del partido
+    // Reporte, "Lo destacado": frases armadas con reglas fijas (LoDestacado). El puntaje ordena de la más llamativa a
+    // la menos; sin ninguna, el cuadro no sale.
+    'destacado' => [
+        'maximo' => 5,
+        'maximo_por_tipo' => 2,
+        // "X hizo 16 remates o más en 6 de sus 8 partidos fuera" (líneas de rango_de_lineas, por equipo): pasa en 75 % o
+        // más, o en 25 % o menos, y se aleja 20 puntos o más de lo que pasa en la liga en la misma condición
+        'frecuencia' => ['partidos_minimo' => 6, 'alto' => 0.75, 'bajo' => 0.25, 'sobre_liga' => 0.20],
+        // Puesto en la liga por promedio por partido: solo top 3, top 5 o los 3 últimos
+        'ranking' => ['partidos_minimo' => 6, 'puntaje' => ['top_3' => 0.35, 'top_5' => 0.25, 'ultimos_3' => 0.30]],
+        // Goles esperados por remate: solo los 3 más altos o los 3 más bajos de la liga
+        'xg' => ['partidos_minimo' => 6, 'puntaje' => 0.30],
+        // Racha actual (victorias, sin perder, derrotas o sin ganar), todas las competiciones, de 4 o más
+        'racha' => ['minimo' => 4, 'puntaje' => 0.20, 'por_partido' => 0.03, 'por_condicion' => 0.02, 'puntaje_maximo' => 0.45],
+        // Al descanso perdiendo o ganando (liga, esta temporada y la anterior): 8 casos o más y 15 puntos o más lejos de la liga
+        'medio_tiempo' => ['casos_minimo' => 8, 'sobre_liga' => 0.15],
+    ],
+
     // Reporte, "Esta temporada · local en casa vs visita fuera": con menos partidos, "pocos datos" en gris
     'casa_y_fuera' => [
         'partidos_minimo' => 4,
