@@ -123,7 +123,12 @@
                             {{-- Toda la tarjeta lleva al reporte (enlace estirado); "Otros datos" se abre sin salir de la lista --}}
                             <article class="relative min-w-0 flex flex-col gap-3 rounded-tarjeta border border-borde bg-tarjeta p-4 hover:border-acento/50">
                                 <div class="flex items-center justify-between gap-2 text-xs text-secundario">
-                                    <span class="truncate">{{ $f->season->competition->name }}</span>
+                                    <span class="flex min-w-0 items-center gap-2">
+                                        <span class="truncate">{{ $f->season->competition->name }}</span>
+                                        @if (\App\Services\Presentacion\DueloDirecto::esDerbi($f->homeTeam->name, $f->awayTeam->name))
+                                            <span class="shrink-0 rounded-full bg-ambar/15 px-2 py-0.5 text-[11px] font-semibold text-ambar">Derbi</span>
+                                        @endif
+                                    </span>
                                     @if ($final = $f->textoFinal())
                                         <span class="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-fondo tabular-nums whitespace-nowrap">{{ $final }}</span>
                                     @else

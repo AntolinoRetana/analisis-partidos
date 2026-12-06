@@ -14,6 +14,7 @@ use App\Services\Presentacion\CabeceraDelPartido;
 use App\Services\Presentacion\CasaYFuera;
 use App\Services\Presentacion\ConfianzaDelPartido;
 use App\Services\Presentacion\CuotasDeReferencia;
+use App\Services\Presentacion\DueloDirecto;
 use App\Services\Presentacion\EsperadosPasados;
 use App\Services\Presentacion\FormaDelEquipo;
 use App\Services\Presentacion\FuerzaDelRival;
@@ -156,6 +157,9 @@ class PartidoController extends Controller
             'forma' => $ultimos,
             // "Cómo llegan": lo que se espera hoy (total del partido, del pronóstico vigente)
             'hoySeEspera' => $p ? EsperadosPasados::totales($p->details['conteos'] ?? []) : null,
+            // Duelo directo (desde 2021/22): a la vista en los derbis, plegado en los demás
+            'derbi' => DueloDirecto::esDerbi($local, $visita),
+            'duelo' => DueloDirecto::de($partido),
             // Lo destacado: frases con reglas fijas, de partidos ya jugados
             'destacado' => LoDestacado::de($partido),
             // Esta temporada: el local en casa y la visita fuera (solo liga, antes del partido)

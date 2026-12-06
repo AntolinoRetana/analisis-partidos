@@ -6,6 +6,7 @@ use App\Evaluacion\AvanceHaciaDineroReal;
 use App\Futbol\Confianza\Nivel;
 use App\Services\Historial\LectorDelHistorial;
 use App\Services\Historial\TablasDelHistorial;
+use App\Services\Presentacion\DueloDirecto;
 use App\Services\Presentacion\ResumenDelHistorial;
 use App\Services\Presentacion\TiposDeMercado;
 use App\Services\Presentacion\UltimosPartidos;
@@ -73,6 +74,8 @@ class HistorialController extends Controller
             'porNivel' => $tablas->porNivel($filas),
             'porTipo' => $tablas->por($filas, 'tipo'),
             'porLiga' => $tablas->por($filas, 'liga'),
+            // Derbis (lista de config/presentacion.php) contra los demás: solo para medir
+            'porDerbi' => $tablas->por(array_map(fn ($f) => $f + ['derbi' => DueloDirecto::esDerbi($f['local'], $f['visita']) ? 'Derbis' : 'Otros'], $filas), 'derbi'),
             'porVersion' => $tablas->por($todasLasVersiones, 'version'),
             'sobre' => $tablas->sobreLoNormal($filas),
             'brier' => $tablas->brierContraLoNormal($filas),

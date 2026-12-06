@@ -75,6 +75,26 @@ return [
         ],
     ],
 
+    // Derbis y clásicos (nombres como están guardados; se puede editar). En ellos: chip "Derbi" en la lista y "Duelo
+    // directo" a la vista en el reporte; en los demás partidos, plegado en "Más datos". Solo presentación.
+    'derbis' => [
+        ['Arsenal', 'Tottenham'],
+        ['Real Madrid', 'Ath Madrid'],
+        ['Barcelona', 'Real Madrid'],
+        ['AC Milan', 'Inter'],
+        ['AS Roma', 'Lazio'],
+        ['Dortmund', 'Schalke 04'],
+        ['Bayern Munich', 'Dortmund'],
+        ['Paris SG', 'Marseille'],
+        ['Liverpool', 'Everton'],
+        ['Man City', 'Man United'],
+        ['Sevilla', 'Betis'],
+        ['Ath Bilbao', 'Sociedad'],
+    ],
+
+    // Duelo directo: cuántos enfrentamientos se ven y desde cuántos seguidos sin perder se dice "no pierde desde"
+    'duelo_directo' => ['mostrar' => 10, 'racha_minima' => 3],
+
     // Reporte, "Lo destacado": frases armadas con reglas fijas (LoDestacado). El puntaje ordena de la más llamativa a
     // la menos; sin ninguna, el cuadro no sale.
     'destacado' => [

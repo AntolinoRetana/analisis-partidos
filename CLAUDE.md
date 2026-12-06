@@ -128,6 +128,13 @@ de las cuotas. No copiar colores ni logos de Bet365.
     cualquier momento y, al final, los "Mayor número" (en "Otros datos", por tipo de mercado y mejor opción); 2 recuadros por fila desde `2xl`
     (1536 px; a 1280 quedaban de ~250 px y las opciones se partían), uno por fila debajo. 3 filas por recuadro y "Ver N
     más"; las Baja, detrás de su botón.
+  - **Derbis y duelo directo** (2026-12-05, `DueloDirecto`, `partidos/_duelo_directo`): lista editable de derbis y
+    clásicos en `presentacion.derbis` (nombres como están guardados). En ellos, chip ámbar "Derbi" en la tarjeta de la
+    lista y "Duelo directo" a la vista debajo de "En resumen"; en los demás, plegado en "Más datos" ("Duelo directo
+    (N)"). Últimos 10 enfrentamientos de todas las competiciones guardadas, desde 2021/22 (fecha, marcador, MT, en
+    negrita el ganador), rachas ("5 victorias seguidas de Arsenal", "Arsenal no pierde desde mayo de 2022 (8 duelos)",
+    empates seguidos) y promedios de goles, córners y tarjetas del partido. En `/historial`, "Más detalles": "Derbis y
+    los demás" (Derbis contra Otros, las columnas de "Por nivel"); solo para medir, el modelo no los trata distinto.
   - Debajo, "Más datos del partido" (en PC, 3 columnas): xG, tabla, fuerza o tipo de cambio, goles, córners, tarjetas,
     remates, remates al arco, goleadores, patrones, rachas, datos que faltan y árbitro (administrador).
   - **Rango completo de líneas** (2026-12-04, `Services/Presentacion/RangoDeLineas`, parcial `partidos/_rango_de_lineas`):

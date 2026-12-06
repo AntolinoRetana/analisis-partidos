@@ -107,6 +107,7 @@
                     @include('partidos._casa_y_fuera')
                 </div>
                 @include('partidos._tabla')
+                @include('partidos._duelo_directo', ['plegado' => ! $derbi])
                 @include('partidos._cuotas')
             </div>
         @else
@@ -114,7 +115,7 @@
             {{-- En el celular (una columna): resumen, opciones y después bajas, cómo llegan y los números. En PC, tres columnas. --}}
             <div class="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)_330px] xl:items-start">
                 <div class="contents xl:block xl:space-y-4 xl:min-w-0">
-                    <div class="order-1 min-w-0">
+                    <div class="order-1 space-y-4 min-w-0">
                         <x-tarjeta titulo="En resumen">
                             <ul class="space-y-2 text-sm text-texto">
                                 @foreach ($frases as $frase)
@@ -122,6 +123,10 @@
                                 @endforeach
                             </ul>
                         </x-tarjeta>
+                        {{-- En los derbis, el duelo directo a la vista --}}
+                        @if ($derbi)
+                            @include('partidos._duelo_directo', ['plegado' => false])
+                        @endif
                     </div>
 
                     <div class="order-3 space-y-4 min-w-0">
@@ -236,6 +241,11 @@
                 @endif
 
                 @include('partidos._tabla')
+
+                {{-- Fuera de los derbis, el duelo directo va plegado --}}
+                @if (! $derbi)
+                    @include('partidos._duelo_directo', ['plegado' => true])
+                @endif
 
                 @if ($p->model === 'liga')
                     <x-tarjeta titulo="Fuerza de cada equipo" class="min-w-0">
