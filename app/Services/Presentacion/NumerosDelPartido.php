@@ -54,13 +54,14 @@ final class NumerosDelPartido
         return $salida;
     }
 
-    // Desde un equipo: lista de ['nombre' => , 'favor' => , 'contra' => ], o [] si no hay datos
+    // Desde un equipo: lista de ['nombre' => , 'favor' => , 'contra' => ], o [] si no hay datos. Lleva también las
+    // faltas (solo aquí, en el detalle de "Cómo llegan": el modelo no las calcula)
     public static function aFavorYEnContra(Fixture $f, int $equipo): array
     {
         $rival = $f->home_team_id === $equipo ? $f->away_team_id : $f->home_team_id;
         $salida = [];
 
-        foreach (self::DATOS as [$nombre, $columnas]) {
+        foreach ([...self::DATOS, 'faltas' => ['Faltas', ['fouls']]] as [$nombre, $columnas]) {
             $favor = self::valor($f, $equipo, $columnas);
             $contra = self::valor($f, $rival, $columnas);
 

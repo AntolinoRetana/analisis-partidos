@@ -320,6 +320,7 @@
                                         Árbitro: {{ $t['arbitro'] }}, saca ×{{ number_format($t['factor_arbitro'], 2) }} lo normal ({{ $t['partidos_arbitro'] }} partidos). Solo información: no cambia estas probabilidades.
                                     @endif
                                 </p>
+                                @include('partidos._arbitro_temporada')
                             @else
                                 <p class="mt-2 text-xs text-apagado">Mayor número: {{ $local }} {{ $pct($m["{$dato}_quien_mas"]['local']) }} · empate {{ $pct($m["{$dato}_quien_mas"]['iguales']) }} · {{ $visita }} {{ $pct($m["{$dato}_quien_mas"]['visita']) }}</p>
                             @endif

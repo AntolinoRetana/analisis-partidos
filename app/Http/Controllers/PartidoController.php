@@ -10,6 +10,7 @@ use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Prediction;
 use App\Services\Historial\PronosticoVigente;
+use App\Services\Presentacion\ArbitroDeLaTemporada;
 use App\Services\Presentacion\CabeceraDelPartido;
 use App\Services\Presentacion\CasaYFuera;
 use App\Services\Presentacion\ConfianzaDelPartido;
@@ -160,6 +161,8 @@ class PartidoController extends Controller
             // Duelo directo (desde 2021/22): a la vista en los derbis, plegado en los demás
             'derbi' => DueloDirecto::esDerbi($local, $visita),
             'duelo' => DueloDirecto::de($partido),
+            // Árbitro designado: sus tarjetas por partido esta temporada (solo información)
+            'arbitroTemporada' => ArbitroDeLaTemporada::de($partido),
             // Lo destacado: frases con reglas fijas, de partidos ya jugados
             'destacado' => LoDestacado::de($partido),
             // Esta temporada: el local en casa y la visita fuera (solo liga, antes del partido)

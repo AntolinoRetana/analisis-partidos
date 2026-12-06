@@ -102,7 +102,7 @@ de las cuotas. No copiar colores ni logos de Bet365.
     solo hay calendario de ligas y Champions, y la leyenda lo dice); si es de otra competición en 4 días o menos, chip
     ámbar "posibles rotaciones" (`presentacion.calendario`). Al tocar una fila (o clic, Enter o espacio; Alpine, sin depender del mouse) se abre debajo el detalle:
     rival, "puesto 6 de 20", local o visita, competición y los números del equipo a favor – en contra ("Córners 7–3 ·
-    Tarjetas 1–2 · …", "—" sin datos); tocar otra vez lo cierra. Lo esperado de un partido pasado: su pronóstico guardado antes del inicio (`PronosticoVigente`); si no
+    Tarjetas 1–2 · …", "—" sin datos; también "· Faltas 15–11": las faltas solo van aquí y en "Esta temporada", el modelo no las calcula); tocar otra vez lo cierra. Lo esperado de un partido pasado: su pronóstico guardado antes del inicio (`PronosticoVigente`); si no
     tiene, el modelo vigente con corte al inicio del día del partido (solo datos de antes, como los exámenes), guardado
     en `esperados_pasados` (aparte de `predictions`; no lo leen el historial, el fantasma, `dinero_real` ni la lista:
     `EsperadosPasadosTest`). `esperados:pasados` lo llena (607 partidos de esta temporada en ~4 min la primera vez;
@@ -318,6 +318,9 @@ de las cuotas. No copiar colores ni logos de Bet365.
   cada equipo, localía por liga), con sus propios parámetros (`config/modelo.php`, calibrados con 2022/23 y 2023/24).
 - Distribución: córners, remates y remates a puerta con binomial negativa (necesitan más variación que Poisson);
   tarjetas (amarillas + rojas) con Poisson, porque la calibración no pidió variación extra.
+- Árbitro en el reporte (2026-12-05, `ArbitroDeLaTemporada`, `partidos/_arbitro_temporada`): en la tarjeta de
+  Tarjetas, sus amarillas y rojas por partido esta temporada (los dos equipos, partidos con datos) y cuántos partidos.
+  Solo información.
 - Árbitro: desde la versión 2.6.1 **no cambia las tarjetas** (`modelo.arbitro_en_tarjetas` = false): en los exámenes
   no mejoró la Premier y LaLiga nunca se examinó (Fase 4, paso 8). Su factor (historial acercado a la media con 80
   partidos imaginarios) se calcula, se guarda y se muestra solo como información.
