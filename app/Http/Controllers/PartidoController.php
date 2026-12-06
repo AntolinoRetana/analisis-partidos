@@ -16,6 +16,7 @@ use App\Services\Presentacion\Calendario;
 use App\Services\Presentacion\CasaYFuera;
 use App\Services\Presentacion\ConfianzaDelPartido;
 use App\Services\Presentacion\CuotasDeReferencia;
+use App\Services\Presentacion\DiasDeLaLista;
 use App\Services\Presentacion\DueloDirecto;
 use App\Services\Presentacion\EsperadosPasados;
 use App\Services\Presentacion\FormaDelEquipo;
@@ -100,6 +101,9 @@ class PartidoController extends Controller
             'otros' => $mejorPrimero(array_values($m['otros'])),
         ]);
 
+        // Un bloque por día (hora de El Salvador); dentro, primero los partidos con la mejor opción
+        $porDia = DiasDeLaLista::agrupar($partidos)->map(fn ($dia) => $dia->sort(fn ($a, $b) => $orden($b) <=> $orden($a))->values());
+
         return view('partidos.index', [
             'dias' => $dias,
             'opcionesDias' => self::DIAS,
@@ -113,9 +117,12 @@ class PartidoController extends Controller
                 'nivel' => $nivel->value, 'casi' => $ocultar ? null : '0', 'hora' => $hora, 'faltan' => $faltan ? '1' : null],
             'hora' => $hora,
             'faltan' => $faltan,
-            'porDia' => $partidos
-                ->groupBy(fn (Fixture $f) => $f->kickoff_at->local()->toDateString())
-                ->map(fn ($dia) => $dia->sort(fn ($a, $b) => $orden($b) <=> $orden($a))->values()),
+            'porDia' => $porDia,
+            // Encabezado, chip, conteos y si viene abierto cada día. Alta: partidos con alguna opción Alta de las que
+            // se apuestan en Bet365 (lo de "Otros datos" casi siempre tiene una y no diría nada)
+            'diasDeLaLista' => DiasDeLaLista::de($porDia, $partidos
+                ->filter(fn (Fixture $f) => collect($mejores[$f->id]['bet365'])->contains(fn ($m) => $m->confidence === Nivel::Alta->value))
+                ->pluck('id')->all()),
             'pronosticos' => $pronosticos,
             // Favorito, barra 1 / X / 2 y goles esperados de cada tarjeta
             // Partidos por jugar sin pronóstico: si el modelo no lo va a poder calcular, se dice por qué

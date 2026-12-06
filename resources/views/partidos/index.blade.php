@@ -111,11 +111,45 @@
             @endif
             <p class="text-xs text-apagado">Una opción por partido y tipo de mercado (y aparte, en "Otros datos"), solo partidos por jugar. Para un fold, una sola opción por partido.</p>
         @else
-            @forelse ($porDia as $partidos)
-                <section class="space-y-2">
-                    <h2 class="text-sm font-semibold uppercase tracking-wide text-secundario">{{ ucfirst($partidos->first()->kickoff_at->local()->translatedFormat('l j \d\e F')) }}</h2>
+            @if ($diasDeLaLista === [])
+                <x-tarjeta><p class="text-secundario">No hay partidos guardados en esos días.</p></x-tarjeta>
+            @else
+            {{-- Días desplegables (Alpine, resources/js/app.js): lo abierto se recuerda solo durante el día de hoy --}}
+            <div x-data="diasDeLaLista(@js(now()->local()->toDateString()), @js(collect($diasDeLaLista)->where('abierto')->pluck('fecha')->values()))" class="space-y-3">
+                {{-- Barra de días fija debajo del menú; en el celular se desliza de lado --}}
+                <nav aria-label="Días" class="sticky top-12 z-30 -mx-4 md:-mx-8 px-4 md:px-8 py-1.5 bg-fondo/95 backdrop-blur border-b border-borde">
+                    <div x-ref="chips" class="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
+                        @foreach ($diasDeLaLista as $d)
+                            <button type="button" data-chip="{{ $d['fecha'] }}" @click="ir('{{ $d['fecha'] }}')"
+                                    :aria-current="activo === '{{ $d['fecha'] }}' ? 'true' : null"
+                                    :class="activo === '{{ $d['fecha'] }}' ? 'bg-acento border-acento text-fondo' : 'bg-tarjeta border-borde text-secundario hover:text-texto'"
+                                    class="shrink-0 inline-flex items-center min-h-boton px-3.5 rounded-full border text-sm font-semibold whitespace-nowrap">{{ $d['chip'] }}</button>
+                        @endforeach
+                    </div>
+                </nav>
 
-                    <div class="{{ $cuadricula }}">
+                <div class="flex justify-end gap-1.5">
+                    <button type="button" @click="abrirTodos()" class="inline-flex items-center min-h-boton px-3 rounded-fila border border-borde bg-tarjeta text-xs font-semibold text-secundario hover:text-texto">Abrir todos</button>
+                    <button type="button" @click="cerrarTodos()" class="inline-flex items-center min-h-boton px-3 rounded-fila border border-borde bg-tarjeta text-xs font-semibold text-secundario hover:text-texto">Cerrar todos</button>
+                </div>
+
+            @foreach ($diasDeLaLista as $d)
+                @php($partidos = $porDia[$d['fecha']])
+                <section id="dia-{{ $d['fecha'] }}" data-dia="{{ $d['fecha'] }}" class="scroll-mt-28 space-y-2">
+                    {{-- Todo el encabezado abre y cierra el día --}}
+                    <h2>
+                        <button type="button" @click="alternar('{{ $d['fecha'] }}')" :aria-expanded="abierto('{{ $d['fecha'] }}') ? 'true' : 'false'"
+                                aria-expanded="{{ $d['abierto'] ? 'true' : 'false' }}" aria-controls="partidos-{{ $d['fecha'] }}"
+                                class="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-0.5 min-h-boton px-3 rounded-fila border border-borde bg-tarjeta text-left hover:border-acento/50">
+                            <span class="flex items-center gap-2 text-base font-semibold text-texto">
+                                <span aria-hidden="true" class="w-3 text-xs text-acento" x-text="abierto('{{ $d['fecha'] }}') ? '▼' : '▶'">{{ $d['abierto'] ? '▼' : '▶' }}</span>
+                                {{ $d['etiqueta'] }}
+                            </span>
+                            <span class="pl-5 text-xs font-normal tabular-nums text-secundario">{{ $d['conteo'] }}</span>
+                        </button>
+                    </h2>
+
+                    <div id="partidos-{{ $d['fecha'] }}" x-show="abierto('{{ $d['fecha'] }}')" @if (! $d['abierto']) style="display: none" @endif class="{{ $cuadricula }}">
                         @foreach ($partidos as $f)
                             @php($p = $pronosticos[$f->id])
                             @php($c = $cabeceras[$f->id])
@@ -222,9 +256,9 @@
                         @endforeach
                     </div>
                 </section>
-            @empty
-                <x-tarjeta><p class="text-secundario">No hay partidos guardados en esos días.</p></x-tarjeta>
-            @endforelse
+            @endforeach
+            </div>
+            @endif
         @endif
 
         <p class="text-xs text-apagado">

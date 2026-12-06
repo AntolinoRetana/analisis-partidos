@@ -68,7 +68,7 @@ it('muestra en cada tarjeta las 2 mejores de Bet365, ordenando por nivel y despu
         // Casi segura oculta por defecto; nivel mínimo Media-alta por defecto (córners es Media)
         ->assertDontSee('Celta · Goles Más/Menos de')
         ->assertDontSee('En Bet365')
-        ->assertDontSee('2-0')
+        ->assertDontSee('Marcador correcto')->assertDontSee('>2-0<', false)
         ->assertSee('Sin datos de bajas');
 });
 
