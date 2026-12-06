@@ -318,7 +318,7 @@ de las cuotas. No copiar colores ni logos de Bet365.
     las liquidadas en los últimos 3 días aún sin avisar (clave = id de la apuesta), en un solo mensaje, reales y
     práctica aparte ("🏁 Resultados de tus apuestas", "💵 Reales · 1 ✅ 1 ❌", "🧪 Práctica · 1 ✅"): sencilla
     "✅ **Leeds 2-1 Wolves**" con la opción debajo; fold "❌ **Fold de 3** · 2 de 3" (acertadas de todas) con cada
-    selección (✅ / ❌ / ↩️, ⏳ si aún espera), partido con marcador y opción. Un solo chat:
+    selección (✅ / ❌ / ↩️, ⏳ si aún espera), partido con marcador y opción; las anuladas no cuentan en el total. Un solo chat:
     son las apuestas del administrador (el primero por id), porque cada usuario ve solo las suyas.
   - **Fallos** (`FallosDelSistema`, uno por día y motivo): `base:copia` falló; la última copia tiene más de 36 horas o
     no hay ninguna (al final de cada `ponerse-al-dia`); una tarea de `ponerse-al-dia` terminó con error (nombre y el

@@ -95,8 +95,10 @@ final class ResultadosDeApuestas
             ]));
         }
 
+        // "2 de 3": ganadas de las que cuentan (las anuladas no cuentan en el total)
         $ganadas = $selecciones->where('outcome', 'ganada')->count();
-        $renglones = ["{$icono} <b>Fold de {$selecciones->count()}</b> · {$ganadas} de {$selecciones->count()}"];
+        $cuentan = $selecciones->where('outcome', '!=', 'anulada')->count();
+        $renglones = ["{$icono} <b>Fold de {$selecciones->count()}</b> · {$ganadas} de {$cuentan}"];
 
         foreach ($selecciones as $s) {
             [$partido, $opcion] = self::partes($s);
@@ -116,8 +118,9 @@ final class ResultadosDeApuestas
         }
 
         $marcador = $f->home_goals === null || $f->away_goals === null ? 'vs' : "{$f->home_goals}-{$f->away_goals}";
+        // "Goles: Más de 1.5" se lee mejor que "Goles · Más/Menos de: Más de 1.5" (como en el resumen)
         $opcion = $s->market && $s->selection
-            ? NombreDeOpcion::texto($s->market, $s->selection, $f->homeTeam->name, $f->awayTeam->name)
+            ? str_replace(' · Más/Menos de', '', NombreDeOpcion::texto($s->market, $s->selection, $f->homeTeam->name, $f->awayTeam->name))
             : $s->description;
 
         return ["{$f->homeTeam->name} {$marcador} {$f->awayTeam->name}", (string) $opcion];

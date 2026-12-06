@@ -368,29 +368,38 @@ it('avisa las apuestas liquidadas en un solo mensaje, reales y práctica aparte,
         ->and($mensajes[0])->not->toContain('1.87')->not->toContain('1,87')->not->toMatch('/cuota/i');
 });
 
-it('un fold lleva cuántas acertó y cada selección con su resultado', function () {
-    $resultados = ['acierto', 'fallo', 'anulada'];
+it('un fold lleva cuántas ganó (sin contar las anuladas) y cada selección con su resultado', function () {
+    // [local, visita, mercado, opción, resultado del historial]
+    $selecciones = [
+        ['Leeds', 'Wolves', 'doble_oportunidad', '1x', 'acierto'],
+        ['Spurs', 'Brentford', 'goles', 'mas_1.5', 'acierto'],
+        ['Everton', 'Fulham', '1x2', 'local', 'fallo'],
+        ['Burnley', 'Luton', '1x2', 'visita', 'anulada'],
+    ];
     $b = Bet::create(['user_id' => $this->admin->id, 'mode' => Bet::PRACTICA, 'units' => 1, 'unit_value' => 10, 'stake' => 10,
         'odd' => 5.2, 'status' => 'pendiente', 'placed_at' => now()->subDays(2)]);
 
-    foreach ([['Leeds', 'Wolves'], ['Spurs', 'Brentford'], ['Everton', 'Fulham']] as $i => [$l, $v]) {
-        [, $p] = ($this->partido)($l, $v, '2026-12-05 0'.($i + 7).':00', [['1x2', 'local', 0.80, 'alta', 0.45]], null, 'FT');
-        $p->markets()->update(['outcome' => $resultados[$i]]);
-        $b->selections()->create(['fixture_id' => $p->fixture_id, 'prediction_id' => $p->id, 'market' => '1x2', 'selection' => 'local',
+    foreach ($selecciones as $i => [$l, $v, $mercado, $opcion, $resultado]) {
+        [, $p] = ($this->partido)($l, $v, '2026-12-05 0'.($i + 6).':00', [[$mercado, $opcion, 0.80, 'alta', 0.45]], null, 'FT');
+        $p->markets()->update(['outcome' => $resultado]);
+        $b->selections()->create(['fixture_id' => $p->fixture_id, 'prediction_id' => $p->id, 'market' => $mercado, 'selection' => $opcion,
             'probability' => 0.8, 'confidence' => 'alta', 'model_version' => $p->model_version, 'odd' => 1.7]);
     }
 
     $this->artisan('apuestas:liquidar')->assertSuccessful();
 
-    expect(($this->mensajes)())->toBe([implode("\n", [
+    $mensaje = ($this->mensajes)();
+    expect($mensaje)->toBe([implode("\n", [
         '🏁 <b>Resultados de tus apuestas</b>',
         '',
         '🧪 <b>Práctica</b> · 1 ❌',
-        '❌ <b>Fold de 3</b> · 1 de 3',
-        '   ✅ Leeds 2-1 Wolves · Resultado final: Leeds',
-        '   ❌ Spurs 2-1 Brentford · Resultado final: Spurs',
-        '   ↩️ Everton 2-1 Fulham · Resultado final: Everton',
-    ])]);
+        '❌ <b>Fold de 4</b> · 2 de 3',
+        '   ✅ Leeds 2-1 Wolves · Doble oportunidad: Leeds o Empate',
+        '   ✅ Spurs 2-1 Brentford · Goles: Más de 1.5',
+        '   ❌ Everton 2-1 Fulham · Resultado final: Everton',
+        '   ↩️ Burnley 2-1 Luton · Resultado final: Luton',
+    ])])
+        ->and($mensaje[0])->not->toContain('5.2')->not->toContain('1.7')->not->toMatch('/\b(cuota|unidad|ganancia)/i');
 });
 
 it('si Telegram falla, liquidar termina bien y el aviso se intenta otra vez después', function () {
