@@ -139,6 +139,10 @@
                                 <h3 class="font-titulo text-lg font-semibold leading-tight text-texto">
                                     <a href="{{ route('partidos.show', $f) }}" class="after:absolute after:inset-0 after:rounded-tarjeta">{{ $f->homeTeam->name }} – {{ $f->awayTeam->name }}</a>
                                 </h3>
+                                {{-- Calendario: el anterior o el siguiente, cerca y de otra competición --}}
+                                @if ($rotaciones[$f->id] ?? false)
+                                    <x-rotaciones class="-mt-1.5" />
+                                @endif
 
                                 @if ($c)
                                     <div class="space-y-2">

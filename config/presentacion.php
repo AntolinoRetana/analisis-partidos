@@ -64,14 +64,20 @@ return [
 
     // Página /historial (solo presentación: no cambia cómo se cuentan los aciertos)
     // "Cómo llegan": fuerza de cada rival (F / M / D) por su puesto en la tabla antes del partido
-    // Reporte, "Cómo llegan": próximo partido de cada equipo (solo hay calendario de ligas y Champions). Si es de otra
-    // competición y llega en estos días o menos, chip ámbar "posibles rotaciones".
+    // Partido anterior y siguiente de cada equipo (solo hay calendario de ligas y Champions; las demás quedan listas
+    // para cuando haya datos). Chip ámbar "posibles rotaciones" en el reporte y en la lista si, a estos días o menos,
+    // el siguiente es de otra competición o el anterior fue de otra competición importante.
     'calendario' => [
         'dias_rotaciones' => 4,
+        'importantes' => ['UEFA Champions League', 'UEFA Europa League', 'UEFA Europa Conference League', 'FIFA Club World Cup'],
+        // Copas nacionales: importantes solo de cuartos en adelante (por el nombre de la ronda)
+        'copas_nacionales' => ['Copa del Rey', 'FA Cup', 'League Cup', 'DFB Pokal', 'Coppa Italia', 'Coupe de France'],
+        'rondas_desde_cuartos' => '/^(quarter-finals|semi-finals|final)\b/i',
         'nombres_cortos' => [
             'UEFA Champions League' => 'Champions',
             'UEFA Europa League' => 'Europa League',
-            'UEFA Europa Conference League' => 'Conference',
+            'UEFA Europa Conference League' => 'Conference League',
+            'FIFA Club World Cup' => 'Mundial de Clubes',
         ],
     ],
 

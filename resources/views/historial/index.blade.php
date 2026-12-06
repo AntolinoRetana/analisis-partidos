@@ -333,6 +333,11 @@
                         <p class="mt-2 text-xs text-secundario">Derbis y clásicos de la lista (config/presentacion.php). Solo para medir: el modelo no los trata distinto.</p>
                     </x-tarjeta>
 
+                    <x-tarjeta titulo="Posibles rotaciones y los demás">
+                        @include('historial._tabla', ['grupos' => $porRotaciones, 'columna' => 'Partidos', 'nombres' => []])
+                        <p class="mt-2 text-xs text-secundario">Partidos con "posibles rotaciones" por calendario (a 4 días o menos de otra competición; solo ligas y Champions). Solo para medir: el modelo no los trata distinto.</p>
+                    </x-tarjeta>
+
                     <x-tarjeta titulo="Por versión del modelo">
                         @include('historial._tabla', ['grupos' => $porVersion, 'columna' => 'Versión', 'nombres' => []])
                         <p class="mt-2 text-xs text-secundario">Cada versión con todos sus partidos.</p>

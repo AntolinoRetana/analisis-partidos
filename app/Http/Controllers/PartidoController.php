@@ -12,6 +12,7 @@ use App\Models\Prediction;
 use App\Services\Historial\PronosticoVigente;
 use App\Services\Presentacion\ArbitroDeLaTemporada;
 use App\Services\Presentacion\CabeceraDelPartido;
+use App\Services\Presentacion\Calendario;
 use App\Services\Presentacion\CasaYFuera;
 use App\Services\Presentacion\ConfianzaDelPartido;
 use App\Services\Presentacion\CuotasDeReferencia;
@@ -125,6 +126,8 @@ class PartidoController extends Controller
                 ? CabeceraDelPartido::de($pronosticos[$f->id], $f->homeTeam->name, $f->awayTeam->name)
                 : null]),
             'tarjetas' => $tarjetas,
+            // "Posibles rotaciones" por calendario (una sola consulta para todos los partidos)
+            'rotaciones' => array_map(fn (array $c) => $c['rotaciones'], Calendario::de($partidos)),
             'opciones' => $opciones,
         ]);
     }
@@ -168,8 +171,8 @@ class PartidoController extends Controller
             // Esta temporada: el local en casa y la visita fuera (solo liga, antes del partido)
             'casaYFuera' => CasaYFuera::de($partido),
             'descanso' => array_map(fn ($e) => $forma->descanso($e, $partido->kickoff_at), $equipos),
-            // Próximo partido de cada equipo (solo ligas y Champions)
-            'despues' => array_map(fn ($e) => $forma->despues($e, $partido), $equipos),
+            // Partido anterior y siguiente de cada equipo y "posibles rotaciones" (solo ligas y Champions)
+            'calendario' => Calendario::de(collect([$partido]), sinLimite: true)[$partido->id],
             'tabla' => $tabla,
             'ligas' => $p?->model === 'cruzado' ? Competition::whereIn('id', [$p->details['local']['liga'], $p->details['visita']['liga']])->get()->keyBy('id') : collect(),
             'faltan' => $p ? array_map(fn ($c) => config("modelo.faltan.{$c}", $c), $p->missing) : [],

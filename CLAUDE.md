@@ -98,9 +98,14 @@ de las cuotas. No copiar colores ni logos de Bet365.
     propia liga; "—" sin tabla o con menos de 5 partidos jugados), casa o visita y MT (medio tiempo). Córners, Tarj.,
     Rem. y Al arco con el total del partido: grande lo que pasó (`fixture_stats`) y chico lo que esperaba el modelo
     (`EsperadosPasados`); turquesa si pasó más, si no normal; "—" sin datos. Abajo, "Hoy se espera" (del pronóstico
-    vigente). Debajo de cada equipo, "Después: Real Madrid (Champions) en 3 días" (2026-12-05, `FormaDelEquipo::despues`;
-    solo hay calendario de ligas y Champions, y la leyenda lo dice); si es de otra competición en 4 días o menos, chip
-    ámbar "posibles rotaciones" (`presentacion.calendario`). Al tocar una fila (o clic, Enter o espacio; Alpine, sin depender del mouse) se abre debajo el detalle:
+    vigente). Debajo de cada equipo, "Antes: Champions hace 3 días · Después: Real Madrid (Champions) en 3 días"
+    (2026-12-05, `Calendario`; solo hay calendario de ligas y Champions, y la leyenda lo dice). Chip ámbar "posibles
+    rotaciones" (`x-rotaciones`) si, a 4 días o menos, el siguiente es de otra competición o el anterior fue de otra
+    competición importante (`presentacion.calendario`: Champions, Europa League, Conference League, Mundial de Clubes y
+    copas nacionales de cuartos en adelante, por el nombre de la ronda; las demás quedan listas para cuando haya
+    datos), con "Aviso por calendario: las rotaciones se confirman con las alineaciones (1 hora antes)" debajo. El chip
+    también va en la tarjeta de la lista (el aviso, al pasar el mouse) y en `/historial`, "Más detalles", "Posibles
+    rotaciones y los demás" (Con rotaciones contra Otros, como la de derbis; solo para medir). Al tocar una fila (o clic, Enter o espacio; Alpine, sin depender del mouse) se abre debajo el detalle:
     rival, "puesto 6 de 20", local o visita, competición y los números del equipo a favor – en contra ("Córners 7–3 ·
     Tarjetas 1–2 · …", "—" sin datos; también "· Faltas 15–11": las faltas solo van aquí y en "Esta temporada", el modelo no las calcula); tocar otra vez lo cierra. Lo esperado de un partido pasado: su pronóstico guardado antes del inicio (`PronosticoVigente`); si no
     tiene, el modelo vigente con corte al inicio del día del partido (solo datos de antes, como los exámenes), guardado

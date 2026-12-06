@@ -9,6 +9,8 @@
     $palabra = ['G' => 'ganó', 'E' => 'empató', 'P' => 'perdió'];
     $columnas = ['corners' => 'Córners', 'tarjetas' => 'Tarj.', 'remates' => 'Rem.', 'remates_a_puerta' => 'Al arco'];
     $decimal = fn (?float $x) => $x === null ? null : number_format($x, 1);
+    // Antes / después: "hace 3 días", "en 1 día", "el mismo día"
+    $cuando = fn (int $d, string $palabra) => $d === 0 ? 'el mismo día' : $palabra.' '.$d.($d === 1 ? ' día' : ' días');
 @endphp
 
 <x-tarjeta titulo="Cómo llegan" class="min-w-0">
@@ -20,14 +22,20 @@
                     <p class="text-xs text-secundario whitespace-nowrap">{{ $descanso[$lado]['dias'] }} días de descanso</p>
                 @endif
             </div>
-            {{-- Próximo partido (solo ligas y Champions): de otra competición y pronto, posibles rotaciones --}}
-            @if ($sig = $despues[$lado] ?? null)
-                <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-secundario">
-                    <span class="min-w-0">Después: {{ $sig['rival'] }} ({{ $sig['competicion'] }}) {{ $sig['dias'] === 0 ? 'el mismo día' : ($sig['dias'] === 1 ? 'en 1 día' : "en {$sig['dias']} días") }}</span>
-                    @if ($sig['rotaciones'])
-                        <span class="inline-flex items-center rounded-full bg-ambar/15 px-2 py-0.5 text-[11px] font-semibold text-ambar whitespace-nowrap">posibles rotaciones</span>
+            {{-- Partido anterior y siguiente (solo ligas y Champions) y posibles rotaciones (Calendario) --}}
+            @php($cal = $calendario[$lado] ?? ['antes' => null, 'despues' => null])
+            @if ($cal['antes'] || $cal['despues'])
+                <p class="mt-0.5 flex flex-wrap gap-x-3 text-xs text-secundario">
+                    @if ($cal['antes'])
+                        <span>Antes: {{ $cal['antes']['competicion'] }} {{ $cuando($cal['antes']['dias'], 'hace') }}</span>
+                    @endif
+                    @if ($cal['despues'])
+                        <span>Después: {{ $cal['despues']['rival'] }} ({{ $cal['despues']['competicion'] }}) {{ $cuando($cal['despues']['dias'], 'en') }}</span>
                     @endif
                 </p>
+            @endif
+            @if (($cal['antes']['rotaciones'] ?? false) || ($cal['despues']['rotaciones'] ?? false))
+                <x-rotaciones class="mt-1" aviso />
             @endif
             @if ($forma[$lado])
                 <table class="mt-1.5 w-full table-fixed tabular-nums">
@@ -117,7 +125,8 @@
         modelo antes de ese partido (calculado solo con datos de antes). En turquesa, cuando pasó más de lo esperado.
         F fuerte · M medio · D débil (puesto del rival en la tabla antes de ese partido). MT = medio tiempo. Copas o sin
         datos: "—".
-        "Después": próximo partido guardado (solo ligas y Champions; no hay calendario de Europa League, Conference ni
-        copas nacionales).
+        "Antes" y "Después": partido anterior y siguiente guardados (solo ligas y Champions; no hay calendario de Europa
+        League, Conference ni copas nacionales). "Posibles rotaciones": a 4 días o menos, el siguiente es de otra
+        competición o el anterior fue de una competición importante.
     </p>
 </x-tarjeta>

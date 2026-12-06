@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Evaluacion\AvanceHaciaDineroReal;
 use App\Futbol\Confianza\Nivel;
+use App\Models\Fixture;
 use App\Services\Historial\LectorDelHistorial;
 use App\Services\Historial\TablasDelHistorial;
+use App\Services\Presentacion\Calendario;
 use App\Services\Presentacion\DueloDirecto;
 use App\Services\Presentacion\ResumenDelHistorial;
 use App\Services\Presentacion\TiposDeMercado;
@@ -19,6 +21,15 @@ use Illuminate\View\View;
 // Solo presentación: las cuentas son las de siempre (LectorDelHistorial y TablasDelHistorial).
 class HistorialController extends Controller
 {
+    // Marca cada fila con 'Con rotaciones' u 'Otros' (Calendario, una sola consulta para todos los partidos)
+    private static function conRotaciones(array $filas): array
+    {
+        $partidos = Fixture::with('season')->whereIn('id', array_unique(array_column($filas, 'partido')))->get();
+        $rotaciones = Calendario::de($partidos);
+
+        return array_map(fn ($f) => $f + ['rotaciones' => ($rotaciones[$f['partido']]['rotaciones'] ?? false) ? 'Con rotaciones' : 'Otros'], $filas);
+    }
+
     public function index(Request $request, LectorDelHistorial $lector, AvanceHaciaDineroReal $avance): View
     {
         $versiones = $lector->versiones();
@@ -76,6 +87,8 @@ class HistorialController extends Controller
             'porLiga' => $tablas->por($filas, 'liga'),
             // Derbis (lista de config/presentacion.php) contra los demás: solo para medir
             'porDerbi' => $tablas->por(array_map(fn ($f) => $f + ['derbi' => DueloDirecto::esDerbi($f['local'], $f['visita']) ? 'Derbis' : 'Otros'], $filas), 'derbi'),
+            // Partidos con "posibles rotaciones" por calendario contra los demás: solo para medir
+            'porRotaciones' => $tablas->por(self::conRotaciones($filas), 'rotaciones'),
             'porVersion' => $tablas->por($todasLasVersiones, 'version'),
             'sobre' => $tablas->sobreLoNormal($filas),
             'brier' => $tablas->brierContraLoNormal($filas),
