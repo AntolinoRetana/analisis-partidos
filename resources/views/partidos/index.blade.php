@@ -166,6 +166,12 @@
                                 @if (! $p)
                                     {{-- Solo se muestra el pronóstico de la versión vigente: los de versiones viejas no --}}
                                     <p class="text-sm text-secundario">{{ $sinPronostico[$f->id] ?? ($f->kickoff_at->isFuture() ? 'Pronóstico en camino' : 'Sin pronóstico') }}</p>
+                                @elseif ($t['bet365'] === [] && $t['otros'] === [] && $f->season->competition->type === 'copa' && $nivel->orden() > \App\Futbol\Confianza\Nivel::Media->orden())
+                                    {{-- Copas: tope Media hasta las alineaciones; el enlace cambia solo el nivel --}}
+                                    <p class="text-sm text-secundario">
+                                        En copas el nivel máximo es Media (faltan alineaciones).
+                                        <a href="{{ $url(['nivel' => 'media']) }}" class="relative z-10 inline-flex items-center min-h-boton text-acento underline">Ver con Nivel: Media</a>
+                                    </p>
                                 @elseif ($t['bet365'] === [] && $t['otros'] === [])
                                     <p class="text-sm text-secundario">Ninguna opción con estos filtros</p>
                                 @else

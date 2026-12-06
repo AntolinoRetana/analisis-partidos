@@ -72,7 +72,8 @@ de las cuotas. No copiar colores ni logos de Bet365.
   de Bet365, "Otros datos (N) ▾" plegado (lo de un solo equipo) y el aviso de bajas. Toda la tarjeta lleva al reporte
   (enlace estirado; lo que se toca dentro va con `relative z-10`). La tarjeta no muestra "Mayor número" de córners
   (`presentacion.fuera_de_la_tarjeta`; sigue en el reporte). Partido terminado: insignia blanca "Final: 2-1" y cada
-  opción con ✓ (turquesa) o ✗ (ámbar).
+  opción con ✓ (turquesa) o ✗ (ámbar). Copa sin opciones con nivel mayor que Media (2026-12-05): "En copas el nivel máximo
+  es Media (faltan alineaciones). Ver con Nivel: Media", enlace que cambia solo ese filtro.
 - **Primero lo que se apuesta en Bet365** (2026-12-04, `presentacion.en_bet365`, `TiposDeMercado::enBet365`): resultado
   final, doble oportunidad, goles totales, ambos anotarán, córners, tarjetas, remates y remates al arco totales, "Mayor
   número" (córners, tarjetas, remates y remates al arco), ambos recibirán tarjetas, goleador y marcador correcto. Lo de
