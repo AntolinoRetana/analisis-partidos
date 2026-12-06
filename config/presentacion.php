@@ -19,6 +19,15 @@ return [
         'UEFA Champions League' => '⭐',
     ],
 
+    // Resumen del día por Telegram (solo presentación). De cada partido, la mejor opción de cada tipo de mercado, hasta
+    // 'maximo_picks'. Sin los "Mayor número" de córners y remates: solo los totales del partido. Con más de
+    // 'ligas_plegadas_desde' partidos, cada liga va en un bloque que se despliega al tocarlo.
+    'telegram' => [
+        'maximo_picks' => 4,
+        'sin_mercados' => ['corners_quien_mas', 'remates_quien_mas', 'remates_a_puerta_quien_mas'],
+        'ligas_plegadas_desde' => 7,
+    ],
+
     // Filtro "Hora" de la lista, en hora de El Salvador: [nombre en el menú, nombre corto, desde, hasta) ('HH:MM';
     // null = sin límite)
     'horas' => [

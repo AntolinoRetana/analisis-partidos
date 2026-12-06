@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Operacion\CopiaDeLaBase;
 use App\Services\Operacion\EjecutorDeTareas;
 use App\Telegram\ClienteTelegram;
+use App\Telegram\FallosDelSistema;
 use App\Telegram\ResumenDelDia;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
@@ -17,11 +18,13 @@ use Illuminate\Support\Facades\Http;
 
 // Fase 6A: avisos por Telegram (solo enviar). Sin llamadas reales: todo con Http::fake.
 const TOKEN = '123456:SECRETO-de-prueba_xyz';
+const PIE = ['', '<i>⚽ goles · 🚩 córners · 🟨 tarjetas · 👟 remates · 🎯 al arco</i>', '<i>🟢 Alta · 🟡 Media-alta · Horas de El Salvador</i>'];
 
 beforeEach(function () {
     // Domingo 6 de diciembre, 7:00 en El Salvador (13:00 UTC)
     $this->travelTo(Carbon::parse('2026-12-06 13:00', 'UTC'));
-    config(['services.telegram.token' => TOKEN, 'services.telegram.chat_id' => '999', 'services.telegram.espera_ms' => 0,
+    // Sin canal, salvo en las pruebas del canal (el .env de la máquina no cuenta)
+    config(['services.telegram.token' => TOKEN, 'services.telegram.chat_id' => '999', 'services.telegram.canal_id' => null, 'services.telegram.espera_ms' => 0,
         'services.telegram.avisos' => ['dia' => true, 'resultados' => true, 'fallos' => true]]);
     // Respuesta de Telegram, que cada prueba puede cambiar (con Http::fake gana la primera que se registró)
     $this->respuesta = fn () => Http::response(['ok' => true, 'result' => []]);
@@ -59,6 +62,9 @@ beforeEach(function () {
 
     $this->mensajes = fn () => collect(Http::recorded())->map(fn ($r) => $r[0])
         ->filter(fn (Request $r) => str_ends_with($r->url(), '/sendMessage'))->map(fn (Request $r) => $r['text'])->values()->all();
+    // [chat_id, texto] de cada mensaje
+    $this->enviados = fn () => collect(Http::recorded())->map(fn ($r) => $r[0])
+        ->filter(fn (Request $r) => str_ends_with($r->url(), '/sendMessage'))->map(fn (Request $r) => [(string) $r['chat_id'], $r['text']])->values()->all();
 });
 
 it('sin token o sin chat no envía nada y nada falla', function () {
@@ -103,14 +109,15 @@ it('el resumen trae solo Alta y Media-alta de hoy, del pronóstico vigente, agru
         '',
         '🏴󠁧󠁢󠁥󠁮󠁧󠁿 <b>Premier League</b>',
         '<code>09:00</code> · <b>Arsenal – Chelsea</b>',
+        '   ⚽ 2.6',
         '   🟢 Resultado final: Arsenal',
         '   🟡 Doble oportunidad: Arsenal o Empate',
         '',
-        '⭐ <b>UEFA Champions League</b>',
+        '⭐ <b>Champions</b>',
         '<code>08:00</code> · <b>Benfica – Ajax</b>',
+        '   ⚽ 2.6',
         '   🟡 Resultado final: Ajax',
-        '',
-        '<i>🟢 Alta · 🟡 Media-alta · Horas de El Salvador</i>',
+        ...PIE,
     ])]);
 });
 
@@ -149,19 +156,21 @@ it('los partidos que ya empezaron van al final, plegados en "Ya empezaron"', fun
         '',
         '🏴󠁧󠁢󠁥󠁮󠁧󠁿 <b>Premier League</b>',
         '<code>11:00</code> · <b>Everton – Fulham</b>',
+        '   ⚽ 2.6',
         '   🟢 Resultado final: Everton',
         '',
         '<blockquote expandable>⏱ Ya empezaron (2)',
         '',
         '🏴󠁧󠁢󠁥󠁮󠁧󠁿 <b>Premier League</b>',
         '<code>09:00</code> · <b>Arsenal – Chelsea</b>',
+        '   ⚽ 2.6',
         '   🟢 Resultado final: Arsenal',
         '',
-        '⭐ <b>UEFA Champions League</b>',
+        '⭐ <b>Champions</b>',
         '<code>08:00</code> · <b>Benfica – Ajax</b>',
+        '   ⚽ 2.6',
         '   🟢 Resultado final: Ajax</blockquote>',
-        '',
-        '<i>🟢 Alta · 🟡 Media-alta · Horas de El Salvador</i>',
+        ...PIE,
     ])]);
 });
 
@@ -181,11 +190,12 @@ it('si todos ya empezaron lo dice y van en el bloque plegado', function () {
         '',
         '🏴󠁧󠁢󠁥󠁮󠁧󠁿 <b>Premier League</b>',
         '<code>09:00</code> · <b>Arsenal – Chelsea</b>',
+        '   ⚽ 2.6',
         '   🟢 Resultado final: Arsenal',
         '<code>11:00</code> · <b>Everton – Fulham</b>',
+        '   ⚽ 2.6',
         '   🟡 Resultado final: Everton</blockquote>',
-        '',
-        '<i>🟢 Alta · 🟡 Media-alta · Horas de El Salvador</i>',
+        ...PIE,
     ]));
 });
 
@@ -202,6 +212,132 @@ it('cada liga lleva su bandera y las demás un balón', function () {
     expect(ResumenDelDia::texto('2026-12-06'))
         ->toContain('🇪🇸 <b>La Liga</b>')->toContain('🇮🇹 <b>Serie A</b>')->toContain('🇩🇪 <b>Bundesliga</b>')
         ->toContain('🇫🇷 <b>Ligue 1</b>')->toContain('⚽ <b>Eredivisie</b>');
+});
+
+it('de cada partido: la mejor opción de cada tipo (también córners y remates), hasta 4, y lo que se espera', function () {
+    [, $p] = ($this->partido)('Arsenal', 'Chelsea', '2026-12-06 09:00', [
+        ['1x2', 'local', 0.80, 'alta', 0.45], ['doble_oportunidad', '1x', 0.90, 'alta', 0.60], ['goles', 'mas_1.5', 0.80, 'alta', 0.75],
+        ['corners_total', 'mas_9.5', 0.78, 'alta', 0.40], ['remates_total', 'mas_24.5', 0.77, 'alta', 0.30],
+        ['remates_a_puerta_total', 'mas_8.5', 0.80, 'alta', 0.50], ['tarjetas_total', 'menos_5.5', 0.70, 'media_alta', 0.60],
+        // "Mayor número" de córners: no es un total del partido
+        ['corners_quien_mas', 'local', 0.80, 'alta', 0.20],
+    ]);
+    $p->forceFill(['details' => ['conteos' => [
+        'corners' => ['local' => 5.1, 'visita' => 4.2], 'tarjetas' => ['local' => 1.6, 'visita' => 1.9],
+        'remates' => ['local' => 14.0, 'visita' => 10.1], 'remates_a_puerta' => ['local' => 5.0, 'visita' => 3.2],
+    ]]])->save();
+
+    expect(ResumenDelDia::texto('2026-12-06'))->toBe(implode("\n", [
+        '☀️ <b>Resumen · domingo 6 dic</b>',
+        '1 partido · 4 picks (4 🟢)',
+        '',
+        '🏴󠁧󠁢󠁥󠁮󠁧󠁿 <b>Premier League</b>',
+        '<code>09:00</code> · <b>Arsenal – Chelsea</b>',
+        '   ⚽ 2.6 · 🚩 9.3 · 🟨 3.5 · 👟 24.1 · 🎯 8.2',
+        '   🟢 Remates: Más de 24.5',
+        '   🟢 Tiros de esquina: Más de 9.5 (10 o más)',
+        '   🟢 Resultado final: Arsenal',
+        '   🟢 Doble oportunidad: Arsenal o Empate',
+        ...PIE,
+    ]));
+});
+
+it('con más de 6 partidos cada liga va plegada; lleva la frase de Lo destacado y la línea de las copas', function () {
+    // Arsenal ganó sus últimos 4 en casa: "Lo destacado" tiene una racha
+    foreach (['Leeds', 'Wolves', 'Spurs', 'Brentford'] as $i => $rival) {
+        ($this->partido)('Arsenal', $rival, '2026-11-'.(10 + $i * 5).' 09:00', [], null, 'FT');
+    }
+
+    foreach (['Arsenal', 'Everton', 'Burnley', 'Luton', 'Watford', 'Ipswich', 'Norwich'] as $i => $local) {
+        ($this->partido)($local, "Rival {$i}", '2026-12-06 '.(9 + $i).':00', [['1x2', 'local', 0.80, 'alta', 0.45]]);
+    }
+
+    // Champions de mañana: tope Media, no trae picks pero se cuenta
+    $champions = Competition::create(['name' => 'UEFA Champions League', 'country' => 'World', 'type' => 'copa', 'active' => true]);
+    $ucl = $champions->seasons()->create(['year' => 2026, 'current' => true]);
+
+    foreach ([['Benfica', 'Ajax', 'media'], ['Porto', 'Celtic', 'media'], ['Inter', 'Lazio', 'baja']] as [$l, $v, $nivel]) {
+        [$f] = ($this->partido)($l, $v, '2026-12-07 12:00', [['1x2', 'local', 0.60, $nivel, 0.45]]);
+        $f->update(['season_id' => $ucl->id]);
+    }
+
+    $texto = ResumenDelDia::texto('2026-12-06');
+
+    expect($texto)->toStartWith(implode("\n", [
+        '☀️ <b>Resumen · domingo 6 dic</b>',
+        '7 partidos · 7 picks (7 🟢)',
+        '',
+        '<blockquote expandable>🏴󠁧󠁢󠁥󠁮󠁧󠁿 <b>Premier League</b>',
+        '<code>09:00</code> · <b>Arsenal – Rival 0</b>',
+        '   ⚽ 2.6',
+        '   🟢 Resultado final: Arsenal',
+        '   💡 <i>Arsenal: 4 victorias seguidas de local: 8 goles a favor y 4 en contra</i>',
+    ]))
+        ->toContain("   🟢 Resultado final: Norwich</blockquote>\n\n⭐ Champions (lunes): 2 partidos con opciones Media → ver en la página\n")
+        ->and(substr_count($texto, '💡'))->toBe(1);
+
+    // Con 6 partidos o menos, las ligas van sueltas
+    Fixture::whereHas('homeTeam', fn ($q) => $q->where('name', 'Norwich'))->delete();
+    expect(ResumenDelDia::texto('2026-12-06'))->not->toContain('<blockquote');
+});
+
+it('sin picks también avisa las copas del día siguiente', function () {
+    $champions = Competition::create(['name' => 'UEFA Champions League', 'country' => 'World', 'type' => 'copa', 'active' => true]);
+    [$f] = ($this->partido)('Benfica', 'Ajax', '2026-12-07 12:00', [['1x2', 'local', 0.60, 'media', 0.45]]);
+    $f->update(['season_id' => $champions->seasons()->create(['year' => 2026, 'current' => true])->id]);
+
+    expect(ResumenDelDia::texto('2026-12-06'))->toBe(implode("\n", [
+        '☀️ <b>Resumen · domingo 6 dic</b>',
+        '',
+        'Hoy no hay picks Alta ni Media-alta. 😴',
+        '',
+        '⭐ Champions (lunes): 1 partido con opciones Media → ver en la página',
+    ]));
+});
+
+it('--prueba manda el resumen sin anotarlo; --ver lo muestra con etiquetas', function () {
+    ($this->partido)('Arsenal', 'Chelsea', '2026-12-07 09:00', [['1x2', 'local', 0.80, 'alta', 0.45]]);
+
+    $this->artisan('telegram:resumen --ver --fecha=2026-12-07')->expectsOutputToContain('<code>09:00</code> · <b>Arsenal – Chelsea</b>')->assertSuccessful();
+    Http::assertNothingSent();
+
+    $this->artisan('telegram:resumen --prueba --fecha=2026-12-07')->assertSuccessful();
+
+    expect(($this->enviados)())->toHaveCount(1)
+        ->and(($this->enviados)()[0][0])->toBe('999')
+        ->and(($this->enviados)()[0][1])->toContain('Resumen · lunes 7 dic')
+        ->and(DB::table('avisos_telegram')->count())->toBe(0);
+});
+
+it('con canal, el resumen va al chat y al canal (anotados aparte); resultados y fallos nunca al canal', function () {
+    config(['services.telegram.canal_id' => '-1007777']);
+    ($this->partido)('Arsenal', 'Chelsea', '2026-12-06 09:00', [['1x2', 'local', 0.80, 'alta', 0.45]]);
+    [, $p] = ($this->partido)('Leeds', 'Wolves', '2026-12-05 09:00', [['1x2', 'local', 0.80, 'alta', 0.45]], null, 'FT');
+    $p->markets()->update(['outcome' => 'acierto']);
+    ($this->apuesta)($p);
+
+    // El canal falla la primera vez: el chat no se repite y el canal se intenta otra vez
+    $this->respuesta = fn (Request $r) => $r['chat_id'] === '-1007777'
+        ? Http::response(['ok' => false, 'description' => 'Bad Request'], 400)
+        : Http::response(['ok' => true, 'result' => []]);
+    $this->artisan('telegram:resumen')->assertFailed();
+    $this->respuesta = fn () => Http::response(['ok' => true, 'result' => []]);
+    $this->artisan('telegram:resumen')->assertSuccessful();
+    $this->artisan('telegram:resumen')->expectsOutput('El resumen de hoy ya se envió.')->assertSuccessful();
+
+    $this->artisan('apuestas:liquidar')->assertSuccessful();
+    app(FallosDelSistema::class)->tareaFallida('datos:actualizar', 'Error 500');
+    $this->artisan('telegram:probar --canal')->assertSuccessful();
+
+    $enviados = collect(($this->enviados)());
+    $resumen = $enviados->filter(fn ($e) => str_contains($e[1], 'Resumen ·'));
+    expect($resumen->where(0, '999')->count())->toBe(1)
+        ->and($resumen->where(0, '-1007777')->pluck(1)->all())->toHaveCount(2)
+        ->and($resumen->where(0, '-1007777')->last()[1])->toEndWith("\n\n<i>Solo información del modelo, no es consejo de apuesta.</i>")
+        ->and($resumen->where(0, '999')->first()[1])->not->toContain('consejo de apuesta')
+        ->and($enviados->filter(fn ($e) => str_contains($e[1], 'Resultados de tus apuestas') || str_contains($e[1], 'Falló'))->pluck(0)->unique()->all())->toBe(['999'])
+        ->and($enviados->last())->toBe(['-1007777', 'Conexión lista ✅'])
+        ->and(DB::table('avisos_telegram')->whereIn('tipo', ['dia', 'dia_canal'])->pluck('tipo')->sort()->values()->all())->toBe(['dia', 'dia_canal']);
 });
 
 it('avisa las apuestas liquidadas en un solo mensaje, reales y práctica aparte, una sola vez y sin cuotas', function () {
@@ -391,13 +527,17 @@ it('vincular muestra el chat_id sin escribir el .env; probar manda el mensaje de
     $env = file_get_contents(base_path('.env.example'));
     $this->respuesta = fn (Request $r) => Http::response(['ok' => true, 'result' => str_ends_with($r->url(), '/getUpdates') ? [
         ['update_id' => 1, 'message' => ['chat' => ['id' => 4242, 'first_name' => 'Prueba', 'type' => 'private'], 'text' => 'hola']],
+        ['update_id' => 2, 'channel_post' => ['chat' => ['id' => -100555, 'title' => 'Picks del día', 'type' => 'channel'], 'text' => 'hola']],
+        ['update_id' => 3, 'my_chat_member' => ['chat' => ['id' => -100666, 'title' => 'Otro canal', 'type' => 'channel']]],
     ] : []]);
 
-    $this->artisan('telegram:vincular')->expectsOutputToContain('4242')->assertSuccessful();
+    // Un dato por fila de la tabla (cada renglón de la salida cuenta una sola vez)
+    $this->artisan('telegram:vincular')->expectsOutputToContain('4242')->expectsOutputToContain('-100555 | Picks del día | channel')
+        ->expectsOutputToContain('Otro canal')->expectsOutputToContain('TELEGRAM_CANAL_ID')->assertSuccessful();
     $this->artisan('telegram:probar')->assertSuccessful();
 
     expect(($this->mensajes)())->toBe(['Conexión lista ✅'])
         ->and(file_get_contents(base_path('.env.example')))->toBe($env)
-        ->and($env)->toContain("TELEGRAM_BOT_TOKEN=\n")->toContain("TELEGRAM_CHAT_ID=\n")
+        ->and($env)->toContain("TELEGRAM_BOT_TOKEN=\n")->toContain("TELEGRAM_CHAT_ID=\n")->toContain("TELEGRAM_CANAL_ID=\n")
         ->toContain('TELEGRAM_AVISO_DIA=true')->toContain('TELEGRAM_AVISO_RESULTADOS=true')->toContain('TELEGRAM_AVISO_FALLOS=true');
 });

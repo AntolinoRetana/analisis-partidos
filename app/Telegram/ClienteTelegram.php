@@ -16,23 +16,30 @@ final class ClienteTelegram
     // Telegram acepta hasta 4096 caracteres por mensaje; se deja un poco de margen
     public const MAXIMO = 4000;
 
-    public function configurado(): bool
+    // Destinos: el chat personal o el canal de solo lectura
+    public const CHAT = 'chat';
+
+    public const CANAL = 'canal';
+
+    private const CLAVE = [self::CHAT => 'chat_id', self::CANAL => 'canal_id'];
+
+    public function configurado(string $destino = self::CHAT): bool
     {
-        return filled(config('services.telegram.token')) && filled(config('services.telegram.chat_id'));
+        return filled(config('services.telegram.token')) && filled(config('services.telegram.'.self::CLAVE[$destino]));
     }
 
-    // Manda el texto (HTML de Telegram) al chat del .env, partido en varios mensajes si es largo
-    public function enviar(string $texto): bool
+    // Manda el texto (HTML de Telegram) al chat o al canal del .env, partido en varios mensajes si es largo
+    public function enviar(string $texto, string $destino = self::CHAT): bool
     {
-        if (! $this->configurado()) {
-            Log::info('Telegram: falta TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID en .env; el aviso no se envió.');
+        if (! $this->configurado($destino)) {
+            Log::info('Telegram: falta TELEGRAM_BOT_TOKEN o '.($destino === self::CANAL ? 'TELEGRAM_CANAL_ID' : 'TELEGRAM_CHAT_ID').' en .env; el aviso no se envió.');
 
             return false;
         }
 
         foreach (self::partir($texto) as $parte) {
             $respuesta = $this->pedir('sendMessage', [
-                'chat_id' => config('services.telegram.chat_id'),
+                'chat_id' => config('services.telegram.'.self::CLAVE[$destino]),
                 'text' => $parte,
                 'parse_mode' => 'HTML',
                 'disable_web_page_preview' => true,

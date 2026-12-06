@@ -48,6 +48,8 @@ return [
     'telegram' => [
         'token' => env('TELEGRAM_BOT_TOKEN'),
         'chat_id' => env('TELEGRAM_CHAT_ID'),
+        // Canal de solo lectura (opcional): solo recibe el resumen del día. Vacío = no hay canal.
+        'canal_id' => env('TELEGRAM_CANAL_ID'),
         'base_url' => env('TELEGRAM_BASE_URL', 'https://api.telegram.org'),
         // Un interruptor por tipo de aviso
         'avisos' => [

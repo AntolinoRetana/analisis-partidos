@@ -291,18 +291,29 @@ de las cuotas. No copiar colores ni logos de Bet365.
   abrir en la parte siguiente). Texto en HTML de Telegram, escapado.
 - Nada se manda dos veces: tabla `avisos_telegram` (tipo + clave únicos, `App\Telegram\Avisos`). Se anota antes de
   enviar y se borra si el envío falla, para intentarlo después.
+- **Canal de solo lectura** (opcional, `TELEGRAM_CANAL_ID`; vacío = sin canal): solo recibe el resumen del día, con
+  "Solo información del modelo, no es consejo de apuesta." al final. Cada destino se anota aparte (`dia` el chat,
+  `dia_canal` el canal): si uno falla, el otro no se repite. Resultados de apuestas y fallos van solo al chat
+  personal, nunca al canal (`Avisos::destino`).
 - Avisos:
   - **Resumen del día** (`telegram:resumen`, en `ponerse-al-dia` justo después de `pronosticos:generar`, diaria desde las
-    6:00; clave = el día): los partidos de hoy de la lista, con `PronosticoVigente`; de cada uno, las 2 mejores opciones
-    de Bet365 de nivel Alta o Media-alta, como la tarjeta (sin casi seguras ni remates). Formato (2026-12-06):
-    "☀️ Resumen · lunes 7 dic", "3 partidos · 6 picks (5 🟢 · 1 🟡)", cada liga con su bandera
-    (`presentacion.banderas`; las demás ⚽) en el orden de la lista, cada partido una vez ("`14:00` · **Sevilla –
-    Malaga**") con sus picks debajo con sangría (🟢 Alta, 🟡 Media-alta) y el pie "🟢 Alta · 🟡 Media-alta · Horas de El
-    Salvador". Los que ya empezaron al enviarlo van al final en `<blockquote expandable>` "⏱ Ya empezaron (N)" (si son
-    todos, "Todos los partidos de hoy ya empezaron"). Sin ninguno: "Hoy no hay picks Alta ni Media-alta. 😴". Si la
-    laptop se encendió tarde se manda igual ese día, una vez; nunca días pasados. Si Telegram falla, la tarea queda
-    pendiente y se intenta la hora siguiente. `--ver` muestra el texto tal como se envía (con etiquetas); `--prueba` lo
-    manda sin anotarlo en `avisos_telegram` (el de verdad sigue pendiente); los dos aceptan `--fecha=AAAA-MM-DD`.
+    6:00; clave = el día): los partidos de hoy con algún pick Alta o Media-alta de `PronosticoVigente` (sin casi
+    seguras). Versión 2 (2026-12-06, `presentacion.telegram`): "☀️ Resumen · lunes 7 dic", "3 partidos · 9 picks
+    (8 🟢 · 1 🟡)"; cada liga con su bandera (`presentacion.banderas`, las demás ⚽; nombre corto de
+    `calendario.nombres_cortos`: "⭐ Champions") en el orden de la lista; con más de 6 partidos, cada liga en un
+    `<blockquote expandable>`. Cada partido una vez ("`13:45` · **Fiorentina – Cagliari**") y debajo, con sangría: lo
+    que se espera ("⚽ 2.5 · 🚩 9.3 · 🟨 3.5 · 👟 24.1 · 🎯 8.2", de `CabeceraDelPartido`; lo que falta no sale, en copas
+    solo ⚽), hasta 4 picks (la mejor opción de cada tipo de mercado de Bet365 con `MejoresOpciones`, también córners y
+    remates totales, sin los "Mayor número" de córners y remates; por puntaje; 🟢 Alta, 🟡 Media-alta) y la primera
+    frase de "Lo destacado" ("💡 …", solo información). Copas de ese día y del siguiente sin picks (tope Media): "⭐
+    Champions (martes): 7 partidos con opciones Media → ver en la página". Los ya empezados al enviarlo, al final en
+    `<blockquote expandable>` "⏱ Ya empezaron (N)" (si son todos, "Todos los partidos de hoy ya empezaron"). Pie: "⚽
+    goles · 🚩 córners · 🟨 tarjetas · 👟 remates · 🎯 al arco" y "🟢 Alta · 🟡 Media-alta · Horas de El Salvador". Sin
+    ninguno: "Hoy no hay picks Alta ni Media-alta. 😴" (más la línea de copas). Si la laptop se encendió tarde se
+    manda igual ese día, una vez; nunca días pasados. Si Telegram falla, la tarea queda pendiente y se intenta la hora
+    siguiente (solo el destino que falló). `--ver` muestra el texto tal como se envía (con etiquetas); `--prueba` lo
+    manda sin anotarlo en `avisos_telegram`; `--canal` da la versión del canal (con `--prueba`, lo manda al canal); los
+    tres aceptan `--fecha=AAAA-MM-DD`.
   - **Resultados de apuestas** (`ResultadosDeApuestas`, después de `apuestas:liquidar` y de `resultados:recientes`):
     las liquidadas en los últimos 3 días aún sin avisar (clave = id de la apuesta), en un solo mensaje, reales y
     práctica aparte ("🏁 Resultados de tus apuestas", "💵 Reales · 1 ✅ 1 ❌", "🧪 Práctica · 1 ✅"): sencilla
@@ -315,10 +326,12 @@ de las cuotas. No copiar colores ni logos de Bet365.
     el aviso de tarea.
 - Nunca cuotas: `CuotasSeparadasTest` revisa `app/Telegram` y sus comandos (no leen ni muestran cuota, monto ni
   ganancia) y una prueba comprueba que el texto de resultados no lleva la cuota anotada.
-- Comandos: `telegram:vincular` (muestra el chat_id de quien le escribió al bot; no escribe el `.env`) y
-  `telegram:probar` ("Conexión lista ✅").
+- Comandos: `telegram:vincular` (muestra el chat_id de quien le escribió al bot y de los canales donde es
+  administrador, con su título; no escribe el `.env`) y `telegram:probar` ("Conexión lista ✅"; `--canal`, al canal).
 - Primera vez: crear el bot con @BotFather, poner el token en `.env`, escribirle al bot, `php artisan telegram:vincular`,
-  copiar el chat_id en `TELEGRAM_CHAT_ID` y `php artisan telegram:probar`.
+  copiar el chat_id en `TELEGRAM_CHAT_ID` y `php artisan telegram:probar`. Canal: agregar el bot como administrador
+  del canal, publicar algo en el canal, `telegram:vincular`, copiar su id (empieza con -100) en `TELEGRAM_CANAL_ID` y
+  `telegram:probar --canal`.
 
 ### Copias de seguridad (2026-12-05)
 - `base:copia` (cada día, la última tarea de `ponerse-al-dia`): `pg_dump -Fc` de la base, sin los datos de `examen_*` (sí su
