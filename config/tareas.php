@@ -32,6 +32,8 @@ return [
         // "Cómo llegan": lo que esperaba el modelo en los partidos jugados sin pronóstico (solo presentación; una
         // tabla aparte que solo lee el reporte). Solo calcula los nuevos; va al final porque es lo menos urgente.
         'esperados:pasados' => ['cada' => 'dia', 'depende' => ['csv:importar', 'datos:actualizar', 'csv:recientes']],
+        // Copia de seguridad de la base, al final de todo (config/respaldos.php). Si falla, se reintenta la hora siguiente.
+        'base:copia' => ['cada' => 'dia', 'depende' => []],
     ],
 
     // resultados:recientes: partidos con pronóstico que empezaron hace más de 'horas_despues' horas (y menos de

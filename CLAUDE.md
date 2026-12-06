@@ -197,7 +197,8 @@ de las cuotas. No copiar colores ni logos de Bet365.
   `csv:proximos`, `csv:recientes` (diaria, desde las 6:00), `pronosticos:generar`, `historial:marcar` y
   `apuestas:liquidar` (diarias, desde las 00:00) y
   `practica:automatica` (semanal; vuelve a correr si `csv:importar` termina bien después), `resultados:recientes`
-  (cada hora) y `esperados:pasados` (diaria, al final; solo para "Cómo llegan"), en hora de El Salvador. Lista y dependencias en `config/tareas.php`; no toca el modelo ni la huella.
+  (cada hora), `esperados:pasados` (diaria; solo para "Cómo llegan") y `base:copia` (diaria, la última; ver "Copias de
+  seguridad"), en hora de El Salvador. Lista y dependencias en `config/tareas.php`; no toca el modelo ni la huella.
 - **Arranque seguro (2026-12-04):** antes de correr nada, `ponerse-al-dia` espera a que la base responda (reintenta cada
   3 segundos, máximo 90; `tareas.espera_base`). Si no responde, avisa y la corrida de la hora siguiente lo intenta otra
   vez. Lo pidió un corte de luz: PostgreSQL aún arrancaba cuando corrió `--al-arrancar`.
@@ -233,6 +234,36 @@ de las cuotas. No copiar colores ni logos de Bet365.
   administración muestra las dos cuentas.
 - A mano: `php artisan ponerse-al-dia` (`--ver` solo muestra el estado). Registro en `storage/logs/ponerse-al-dia.log`.
 - Todos los contenedores tienen `restart: unless-stopped`: arrancan solos cuando arranca Docker.
+
+### Copias de seguridad (2026-12-05)
+- `base:copia` (cada día, la última tarea de `ponerse-al-dia`): `pg_dump -Fc` de la base, sin los datos de `examen_*` (sí su
+  estructura; se regeneran con `examen:correr`). Pesa ~5.2 MB y tarda ~9 s. Se comprueba con `pg_restore --list`; si
+  falla o pesa menos de 1 MB, no se marca como hecha y se reintenta la hora siguiente.
+- Carpeta: `BACKUP_DIR` del `.env`, fuera de WSL (en la laptop, `C:\Users\<usuario>\respaldos-analisis`); docker-compose
+  la monta en `/respaldos` de los contenedores de PHP. Sin `BACKUP_DIR` no se copia nada (el panel lo avisa). En la Pi,
+  apuntarla al disco externo. Nada se sube a internet; la clave va en el entorno de `pg_dump`, nunca en el código.
+- Quedan las últimas 7 diarias (`diaria-AAAA-MM-DD.dump`) y 4 semanales (`semanal-AAAA-MM-DD.dump`, la del domingo). Solo
+  se borran archivos con esos nombres; nunca otra cosa. Valores en `config/respaldos.php`.
+- Panel de administración: fecha y tamaño de la última copia buena; aviso en ámbar si tiene más de 2 días o no hay.
+- La imagen de PHP trae `postgresql-client-17` (de apt.postgresql.org), la misma versión que el servidor.
+- Prueba real del 2026-12-05: copia restaurada en una base aparte, mismas filas en fixtures, predictions,
+  prediction_markets, practica_automatica, practica_automatica_cambios, bets y users, y las mismas 38 tablas.
+
+**Cómo restaurar, paso a paso:**
+1. Mira las copias que hay: en Windows, abre la carpeta `respaldos-analisis`; o en la terminal, `ls` de la carpeta de
+   `BACKUP_DIR`. Elige una (por ejemplo, `diaria-2026-12-05.dump`).
+2. Para las tareas, para que nadie escriba mientras tanto: `docker compose stop queue scheduler`.
+3. Restaura: `docker compose exec app php artisan base:restaurar diaria-2026-12-05.dump`. Te pide escribir el nombre
+   de la base (`analisis`): si no coincide, no hace nada. Antes de restaurar guarda lo que hay ahora en
+   `antes-de-restaurar-AAAA-MM-DD-HHMM.dump` (completa, con `examen_*`), por si te equivocaste de archivo.
+4. Vuelve a arrancar las tareas: `docker compose start queue scheduler`. La siguiente hora, `ponerse-al-dia` se pone al
+   día con lo que falte desde la fecha de la copia.
+5. Las tablas `examen_*` quedan vacías: solo hacen falta para los comandos `examen:*`. Para volver a tenerlas,
+   restaura la copia `antes-de-restaurar-…` en otra base o corre `examen:correr` (~1.5 horas, con el modelo congelado).
+6. Si algo salió mal: restaura el `antes-de-restaurar-…` igual que en el paso 3. Esos archivos no se borran solos:
+   bórralos a mano cuando ya no los necesites.
+- Para probar sin tocar nada: `create database analisis_prueba` en PostgreSQL y
+  `base:restaurar diaria-… --base=analisis_prueba`; al terminar, `drop database analisis_prueba`.
 
 ### Estrategia de caché (obligatoria)
 - Tabla de posiciones: 1 vez al día por liga.
@@ -415,7 +446,7 @@ Reglas de tope:
 - Registro abierto con verificación por correo. Roles: `admin` y `usuario`.
 - Todos ven los mismos pronósticos; cada usuario tiene su propio registro de apuestas, unidades, folds y Telegram.
 - Límite de intentos (rate limiting) en login y registro.
-- Copias de seguridad automáticas de PostgreSQL (en la Pi, a un disco externo).
+- Copias de seguridad automáticas de PostgreSQL (hechas, ver "Copias de seguridad"; en la Pi, a un disco externo).
 
 ## Ligas por fases
 
@@ -1286,6 +1317,7 @@ Quedan abiertos:
 
 ### Pendientes para la Fase 7
 
+- Copias de seguridad en la Pi: poner en `BACKUP_DIR` la carpeta del disco externo (en la laptop ya funcionan).
 - Configurar el proxy de confianza para Tailscale Funnel. Sin eso, la app ve a todos los visitantes con la misma IP
   y comparten los límites de intentos.
 - Probar las imágenes Docker en ARM64 (solo se probaron en amd64).

@@ -14,6 +14,26 @@
             </a>
 
             <div class="bg-tarjeta border border-borde rounded-fila p-6">
+                <h3 class="text-sm text-secundario">Última copia de la base</h3>
+                @if ($copia)
+                    <p class="mt-1 text-2xl font-semibold text-texto">{{ $copia['fecha']->copy()->local()->format('d/m/Y H:i') }}</p>
+                    <p class="mt-1 text-sm text-secundario">{{ $copia['archivo'] }} · {{ number_format($copia['bytes'] / 1_000_000, 1) }} MB</p>
+                @else
+                    <p class="mt-1 text-2xl font-semibold text-texto">Ninguna</p>
+                @endif
+                @if (! $copiasConfiguradas)
+                    <p class="mt-3 text-sm text-ambar">Falta BACKUP_DIR en .env: no se están haciendo copias.</p>
+                @elseif ($copiaVieja)
+                    <p class="mt-3 text-sm text-ambar">
+                        {{ $copia ? 'La última copia tiene más de '.config('respaldos.dias_aviso').' días.' : 'Todavía no hay ninguna copia buena.' }}
+                        Revisa storage/logs/ponerse-al-dia.log o corre php artisan base:copia.
+                    </p>
+                @else
+                    <p class="mt-3 text-sm text-secundario">Se hace cada día con ponerse-al-dia. Quedan 7 diarias y 4 semanales.</p>
+                @endif
+            </div>
+
+            <div class="bg-tarjeta border border-borde rounded-fila p-6">
                 <h3 class="text-sm text-secundario">Consultas a API-Football hoy</h3>
                 <p class="mt-1 text-3xl font-semibold text-texto">{{ $usadas }} de {{ $limite }}</p>
 

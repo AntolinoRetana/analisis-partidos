@@ -2,6 +2,8 @@ x-php: &php
   image: analisis-php
   volumes:
     - .:/var/www/html
+    # Copias de seguridad de la base: carpeta fuera del proyecto (BACKUP_DIR en .env). Sin configurar, base:copia no corre.
+    - ${BACKUP_DIR:-./storage/app/respaldos-sin-configurar}:/respaldos
   depends_on:
     postgres:
       condition: service_healthy
