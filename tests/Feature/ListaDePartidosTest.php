@@ -58,11 +58,11 @@ beforeEach(function () {
 it('muestra en cada tarjeta las 2 mejores de Bet365, ordenando por nivel y después sobre lo normal', function () {
     $this->actingAs($this->usuario)->get('/dashboard')
         ->assertOk()
-        // Barcelona va primero: su mejor opción (Alta, +33) supera a la de Getafe (Alta, +4), aunque juegue más tarde.
-        // Solo las 2 mejores de Bet365; lo de un solo equipo, plegado en "Otros datos (N)"
-        ->assertSeeInOrder(['Barcelona – Celta', 'Resultado final', 'Barcelona', '+33 sobre lo normal', 'Doble oportunidad',
-            'Barcelona o Empate', 'Pierdes solo si gana Celta', '+20 sobre lo normal', 'Otros datos (1)',
-            'Celta · Anotará', 'Getafe – Alaves', 'Menos de 3.5', '+4 sobre lo normal'])
+        // Los partidos van por hora: Getafe (18:00) antes que Barcelona (20:00). Dentro de cada tarjeta, las opciones
+        // por nivel y sobre lo normal. Solo las 2 mejores de Bet365; lo de un solo equipo, plegado en "Otros datos (N)"
+        ->assertSeeInOrder(['Getafe – Alaves', 'Menos de 3.5', '+4 sobre lo normal',
+            'Barcelona – Celta', 'Resultado final', 'Barcelona', '+33 sobre lo normal', 'Doble oportunidad',
+            'Barcelona o Empate', 'Pierdes solo si gana Celta', '+20 sobre lo normal', 'Otros datos (1)', 'Celta · Anotará'])
         // La tercera de Bet365 (más de 1.5) no cabe en la tarjeta
         ->assertDontSee('Más de 1.5')
         // Casi segura oculta por defecto; nivel mínimo Media-alta por defecto (córners es Media)
@@ -148,17 +148,18 @@ it('un partido terminado lleva la insignia "Final" y cada opción su ✓ o ✗',
     $this->actingAs($this->usuario)->get('/dashboard')
         ->assertOk()
         ->assertSeeInOrder(['Final: 2-0', 'Barcelona – Celta', '+33 sobre lo normal', '✓', 'acertó', 'Barcelona o Empate', '✗', 'falló'])
-        // Ya jugado: sin el aviso de bajas
-        ->assertSeeInOrder(['Barcelona – Celta', 'Getafe – Alaves', 'Sin datos de bajas']);
+        // Ya jugado: sin el aviso de bajas (Getafe, por jugar, sí lo lleva y va antes por la hora)
+        ->assertSeeInOrder(['Getafe – Alaves', 'Sin datos de bajas', 'Barcelona – Celta'])
+        ->assertSeeTextInOrder(['Sin datos de bajas', 'Final: 2-0']);
+    expect(substr_count($this->actingAs($this->usuario)->get('/dashboard')->getContent(), 'Sin datos de bajas'))->toBe(1);
 });
 
 it('pone primero lo que se apuesta en Bet365 y después "Otros datos" (lo de un solo equipo)', function () {
     $this->actingAs($this->usuario)->get('/dashboard')
         ->assertOk()
         // "Celta · Anotará" tiene más "sobre lo normal" que algunas de Bet365, pero va después, en Otros datos
-        ->assertSeeInOrder(['Barcelona – Celta', 'Resultado final', 'Doble oportunidad',
-            'Otros datos (1)', 'Bet365 ofrece una sola línea por equipo (la elige la casa): revisa si coincide.', 'Celta · Anotará',
-            'Getafe – Alaves']);
+        ->assertSeeInOrder(['Getafe – Alaves', 'Barcelona – Celta', 'Resultado final', 'Doble oportunidad',
+            'Otros datos (1)', 'Bet365 ofrece una sola línea por equipo (la elige la casa): revisa si coincide.', 'Celta · Anotará']);
 
     $this->actingAs($this->usuario)->get('/dashboard?vista=opciones')
         ->assertSeeInOrder(['+33 sobre lo normal', 'Barcelona o Empate', 'Más de 1.5', 'Menos de 3.5', 'Otros datos', 'Celta · Anotará']);
@@ -173,8 +174,8 @@ it('muestra los córners y las tarjetas esperados guardados, y no el "Mayor núm
     // Tres cuadros: goles, córners y tarjetas esperados (local – visita)
     $respuesta = $this->actingAs($this->usuario)->get('/dashboard?nivel=media')
         ->assertOk()
-        ->assertSeeInOrder(['Barcelona – Celta', 'Goles', '2.5', '(1.5 – 1.0)', 'Córners', '10.3', '(7.1 – 3.2)',
-            'Tarjetas', '4.3', '(1.9 – 2.4)', 'Getafe – Alaves']);
+        ->assertSeeInOrder(['Getafe – Alaves', 'Barcelona – Celta', 'Goles', '2.5', '(1.5 – 1.0)', 'Córners', '10.3', '(7.1 – 3.2)',
+            'Tarjetas', '4.3', '(1.9 – 2.4)']);
 
     // Getafe no tiene conteos guardados: sin esos cuadros
     expect(substr_count($respuesta->getContent(), '7.1 – 3.2'))->toBe(1)

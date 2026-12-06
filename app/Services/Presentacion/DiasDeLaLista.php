@@ -14,10 +14,27 @@ final class DiasDeLaLista
 
     private const MESES = [1 => 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-    // Partidos agrupados por día en hora de El Salvador: ['2026-12-05' => partidos, ...], en orden de fecha
+    // Partidos agrupados por día en hora de El Salvador: ['2026-12-05' => partidos, ...], en orden de fecha y, dentro
+    // de cada día, por hora de inicio
     public static function agrupar(Collection $partidos): Collection
     {
-        return $partidos->groupBy(fn (Fixture $f) => $f->kickoff_at->local()->toDateString())->sortKeys();
+        return $partidos->groupBy(fn (Fixture $f) => $f->kickoff_at->local()->toDateString())->sortKeys()
+            ->map(fn (Collection $dia) => self::ordenar($dia));
+    }
+
+    // Por hora de inicio; a la misma hora, por liga (orden de config/presentacion.php, 'orden_de_ligas') y por local
+    public static function ordenar(Collection $partidos): Collection
+    {
+        return $partidos->sort(fn (Fixture $a, Fixture $b) => [$a->kickoff_at->getTimestamp(), self::ordenDeLiga($a->season->competition->name), $a->homeTeam->name]
+            <=> [$b->kickoff_at->getTimestamp(), self::ordenDeLiga($b->season->competition->name), $b->homeTeam->name])->values();
+    }
+
+    // Lugar de una liga: las de la lista primero, en ese orden; las demás después, por nombre
+    public static function ordenDeLiga(string $nombre): array
+    {
+        $lugar = array_search($nombre, config('presentacion.orden_de_ligas'), true);
+
+        return $lugar === false ? [1, $nombre] : [0, $lugar];
     }
 
     // Un renglón por día: fecha, etiqueta, chip, conteos y si viene abierto.

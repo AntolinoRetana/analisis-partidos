@@ -53,7 +53,7 @@ it('agrupa por día en hora de El Salvador, también cerca de la medianoche', fu
         ->and($dias->pluck('chip')->all())->toBe(['Hoy', 'Mañana', 'Lun 7']);
 
     $html = $this->actingAs($this->usuario)->get('/dashboard')->getContent();
-    expect(($this->texto)($html))->toMatch('/Hoy · sábado 5 dic 1 partido · 1 Alta La Liga( Derbi)? 23:30 Sevilla – Betis.*Mañana · domingo 6 dic 1 partido · 1 Alta La Liga 00:15 Celta – Getafe/u');
+    expect(($this->texto)($html))->toMatch('/Hoy · sábado 5 dic 1 partido · 1 Alta 23:30 La Liga( Derbi)? 23:30 Sevilla – Betis.*Mañana · domingo 6 dic 1 partido · 1 Alta 00:15 La Liga 00:15 Celta – Getafe/u');
 });
 
 it('cuenta partidos, Alta y terminados; sin terminados, esa parte no sale', function () {
@@ -119,4 +119,54 @@ it('todos los encabezados usan la misma flecha SVG y los menús de filtros van e
         ->and(substr_count($html, 'absolute top-full z-[35]'))->toBe(4)
         ->and(substr_count($html, '@scroll.window.passive="abierto = false" @cerrar-menus.window="abierto = false"'))->toBe(4)
         ->and($html)->toContain('sticky top-12 z-30');
+});
+
+it('dentro de cada día, por hora; a la misma hora, por liga y después por local; el de las 23:30 al final de su día', function () {
+    $ligas = [];
+    foreach (['Premier League' => 'E0', 'Serie A' => 'I1', 'UEFA Champions League' => null] as $nombre => $csv) {
+        $c = Competition::create(['name' => $nombre, 'country' => 'X', 'type' => $csv ? 'liga' : 'copa', 'csv_code' => $csv, 'active' => true]);
+        $ligas[$nombre] = $c->seasons()->create(['year' => 2026, 'current' => true]);
+    }
+    $en = function ($temporada, string $l, string $v, string $inicio) {
+        return Fixture::create(['season_id' => $temporada->id, 'home_team_id' => Team::create(['name' => $l])->id,
+            'away_team_id' => Team::create(['name' => $v])->id, 'kickoff_at' => Carbon::parse($inicio, 'America/El_Salvador')->utc(), 'status' => 'NS']);
+    };
+
+    // Creados en desorden a propósito
+    ($this->partido)('Sevilla', 'Betis', '2026-12-05 23:30');
+    $en($ligas['UEFA Champions League'], 'Benfica', 'Ajax', '2026-12-05 14:00');
+    $en($ligas['Serie A'], 'Inter', 'Lazio', '2026-12-05 14:00');
+    ($this->partido)('Valencia', 'Elche', '2026-12-05 14:00');
+    ($this->partido)('Celta', 'Getafe', '2026-12-05 14:00');
+    $en($ligas['Premier League'], 'Wolves', 'Fulham', '2026-12-05 14:00');
+    $en($ligas['Premier League'], 'Arsenal', 'Chelsea', '2026-12-05 09:15');
+    ($this->partido)('Girona', 'Mallorca', '2026-12-06 00:30');
+
+    $locales = fn (string $q = '') => collect($this->actingAs($this->usuario)->get("/dashboard{$q}")->assertOk()->viewData('porDia'))
+        ->map(fn ($dia) => $dia->pluck('homeTeam.name')->all())->all();
+    $hoy = ['Arsenal', 'Wolves', 'Celta', 'Valencia', 'Inter', 'Benfica', 'Sevilla'];
+
+    expect($locales())->toBe(['2026-12-05' => $hoy, '2026-12-06' => ['Girona']])
+        // Igual con cualquier filtro: nivel, mercado, hora y "Solo los que faltan"
+        ->and($locales('?nivel=baja&tipo=goles&faltan=1'))->toBe(['2026-12-05' => ['Wolves', 'Celta', 'Valencia', 'Inter', 'Benfica', 'Sevilla'], '2026-12-06' => ['Girona']])
+        ->and($locales('?hora=tarde')['2026-12-05'])->toBe(['Wolves', 'Celta', 'Valencia', 'Inter', 'Benfica', 'Sevilla']);
+
+    // Una etiqueta por hora distinta, antes de su tanda; la vista "Mejores opciones" no la lleva
+    $texto = ($this->texto)($this->actingAs($this->usuario)->get('/dashboard')->getContent());
+    expect($texto)->toMatch('/Hoy · sábado 5 dic .*? 09:15 Premier League 09:15 Arsenal – Chelsea Sin pronóstico 14:00 Premier League 14:00 Wolves – Fulham.*?Celta – Getafe.*?Valencia – Elche.*?Inter – Lazio.*?Benfica – Ajax.*? 23:30 La Liga( Derbi)? 23:30 Sevilla – Betis/u')
+        ->and(substr_count($this->actingAs($this->usuario)->get('/dashboard')->getContent(), 'data-hora'))->toBe(4)
+        ->and($this->actingAs($this->usuario)->get('/dashboard?vista=opciones')->getContent())->not->toContain('data-hora');
+
+    // El menú "Liga" en el mismo orden
+    expect($this->actingAs($this->usuario)->get('/dashboard')->viewData('competiciones')->pluck('name')->all())
+        ->toBe(['Premier League', 'La Liga', 'Serie A', 'UEFA Champions League']);
+});
+
+it('"Mejores opciones" mantiene su orden por nivel y sobre lo normal, no por hora', function () {
+    ($this->partido)('Celta', 'Getafe', '2026-12-05 12:00', 'NS', 'media_alta');
+    ($this->partido)('Sevilla', 'Betis', '2026-12-05 20:00');
+
+    $this->actingAs($this->usuario)->get('/dashboard?vista=opciones')->assertOk()
+        ->assertSeeInOrder(['Sevilla – Betis', 'Celta – Getafe']);
+    $this->actingAs($this->usuario)->get('/dashboard')->assertSeeInOrder(['Celta – Getafe', 'Sevilla – Betis']);
 });

@@ -86,6 +86,12 @@ de las cuotas. No copiar colores ni logos de Bet365.
   (`partidos-dias-abiertos`) solo para el día de hoy. No cambia las tarjetas. Los menús de filtros van por encima de
   la barra de días (`z-[35]`; la barra es `z-30`, el menú de arriba `z-40`) y se cierran al tocar fuera, al hacer scroll
   o al tocar un chip (evento `cerrar-menus`).
+  **Orden dentro del día** (2026-12-06, `DiasDeLaLista::ordenar`): por hora de inicio (hora de El Salvador); a la misma
+  hora, por liga (`presentacion.orden_de_ligas`: Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Champions; las
+  demás después, por nombre) y por nombre del local. Vale con cualquier filtro. El menú "Liga" va en ese mismo orden.
+  Separador de hora: la primera tarjeta de cada tanda lleva una etiqueta chica ("11:30") sobre su borde de arriba
+  (`data-hora`; una fila entera por hora dejaba una tarjeta por fila a 1280). Las opciones dentro de cada tarjeta y la
+  vista "Mejores opciones" siguen por nivel y "sobre lo normal".
 - **Primero lo que se apuesta en Bet365** (2026-12-04, `presentacion.en_bet365`, `TiposDeMercado::enBet365`): resultado
   final, doble oportunidad, goles totales, ambos anotarán, córners, tarjetas, remates y remates al arco totales, "Mayor
   número" (córners, tarjetas, remates y remates al arco), ambos recibirán tarjetas, goleador y marcador correcto. Lo de
@@ -407,7 +413,8 @@ de las cuotas. No copiar colores ni logos de Bet365.
   "Partidos" (una tarjeta por partido con sus 2 mejores opciones de Bet365 y el resto plegado; `vista=partidos`) y
   "Mejores opciones" (todas las opciones de los partidos por jugar, en una lista; `vista=opciones`).
   Filtros por liga, tipo de mercado y nivel mínimo (por defecto Media-alta).
-- Orden (paso 4 de la Fase 3): primero el nivel y después "sobre lo normal" = probabilidad del modelo − lo que pasa
+- Orden (paso 4 de la Fase 3) de las opciones (dentro de cada tarjeta y en "Mejores opciones"; las tarjetas de la vista
+  "Partidos" van por hora desde el 2026-12-06): primero el nivel y después "sobre lo normal" = probabilidad del modelo − lo que pasa
   normalmente en la liga (`LoNormal`, temporada actual y anterior, guardado en `prediction_markets.usual`). No se
   llama "ventaja" (suena a cuotas). El interruptor "Ocultar casi seguras" (encendido) esconde las opciones que pasan
   el 85 % o más de las veces en la liga (`config/presentacion.php`), para que remates y "menos de 3.5" no tapen el resto.
@@ -465,7 +472,7 @@ Reglas de tope:
 ## Funciones del sistema
 
 - **Reporte del partido** estilo Previa90: tarjetas con números + texto resumen.
-- **Lista del día** ordenada de mayor a menor confianza.
+- **Lista del día**: partidos por día y hora; opciones ordenadas de mayor a menor confianza ("Mejores opciones").
 - **Armador de folds** (Fase 5): máximo 3 selecciones (configurable hasta 5, con aviso), siempre de partidos distintos.
   Propone las de mayor confianza y muestra la probabilidad combinada (producto) de forma muy visible, con el aviso de que
   en los exámenes las combinadas acertaron menos que el producto.

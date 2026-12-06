@@ -153,13 +153,18 @@
                         </button>
                     </h2>
 
-                    <div id="partidos-{{ $d['fecha'] }}" x-show="abierto('{{ $d['fecha'] }}')" @if (! $d['abierto']) style="display: none" @endif class="{{ $cuadricula }}">
+                    <div id="partidos-{{ $d['fecha'] }}" x-show="abierto('{{ $d['fecha'] }}')" @if (! $d['abierto']) style="display: none" @endif class="{{ $cuadricula }} gap-y-5 pt-2">
                         @foreach ($partidos as $f)
                             @php($p = $pronosticos[$f->id])
                             @php($c = $cabeceras[$f->id])
                             @php($t = $tarjetas[$f->id])
                             {{-- Toda la tarjeta lleva al reporte (enlace estirado); "Otros datos" se abre sin salir de la lista --}}
                             <article class="relative min-w-0 flex flex-col gap-3 rounded-tarjeta border border-borde bg-tarjeta p-4 hover:border-acento/50">
+                                {{-- Separador de hora: etiqueta chica sobre el borde de la primera tarjeta de cada tanda (no ocupa
+                                     una fila, así la rejilla no cambia) --}}
+                                @if ($loop->first || $f->kickoff_at->local()->format('H:i') !== $partidos[$loop->index - 1]->kickoff_at->local()->format('H:i'))
+                                    <span data-hora class="absolute -top-2.5 left-3 rounded-full border border-borde bg-fondo px-2 text-[11px] font-semibold leading-4 tabular-nums text-secundario">{{ $f->kickoff_at->local()->format('H:i') }}</span>
+                                @endif
                                 <div class="flex items-center justify-between gap-2 text-xs text-secundario">
                                     <span class="flex min-w-0 items-center gap-2">
                                         <span class="truncate">{{ $f->season->competition->name }}</span>
@@ -266,7 +271,7 @@
         @endif
 
         <p class="text-xs text-apagado">
-            Horas de El Salvador. En cada tarjeta, las 2 mejores opciones que se apuestan tal cual en Bet365; lo de un solo equipo va en "Otros datos". "Todos" no muestra los remates: se ven con su filtro. La tarjeta no muestra "Mayor número" de córners (sí el reporte). Orden: nivel de confianza y después cuánto pasa "sobre lo normal" (la probabilidad del
+            Horas de El Salvador. En cada tarjeta, las 2 mejores opciones que se apuestan tal cual en Bet365; lo de un solo equipo va en "Otros datos". "Todos" no muestra los remates: se ven con su filtro. La tarjeta no muestra "Mayor número" de córners (sí el reporte). Partidos de cada día por hora de inicio (a la misma hora, por liga y local). Opciones y "Mejores opciones": nivel de confianza y después cuánto pasa "sobre lo normal" (la probabilidad del
             modelo menos lo que pasa en un partido cualquiera de la liga). Casi seguras: pasan en el
             {{ round(config('presentacion.casi_segura') * 100) }} % o más de los partidos de la liga.
             ✓ acertó · ✗ falló.

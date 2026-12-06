@@ -60,7 +60,9 @@ class PartidoController extends Controller
             ->orderBy('kickoff_at')->orderBy('id')
             ->get();
 
-        $competiciones = $partidos->pluck('season.competition')->unique('id')->sortBy('name')->values();
+        // Menú "Liga" en el mismo orden que las tarjetas a la misma hora
+        $competiciones = $partidos->pluck('season.competition')->unique('id')
+            ->sortBy(fn (Competition $c) => DiasDeLaLista::ordenDeLiga($c->name))->values();
         $partidos = $partidos->when($competicion, fn ($c) => $c->filter(fn (Fixture $f) => $f->season->competition_id === $competicion))
             ->when($hora, fn ($c) => $c->filter(fn (Fixture $f) => self::enLaHora($f, $hora)))
             ->when($faltan, fn ($c) => $c->filter(fn (Fixture $f) => $f->kickoff_at->isFuture()));
@@ -74,14 +76,6 @@ class PartidoController extends Controller
             'bet365' => $p ? array_diff_key(MejoresOpciones::de($p, $nivel, $tipo, $ocultar, true, $fuera), $ocultos) : [],
             'otros' => $p ? array_diff_key(MejoresOpciones::de($p, $nivel, $tipo, $ocultar, false, $fuera), $ocultos) : [],
         ]);
-        $todas = fn (Fixture $f) => [...array_values($mejores[$f->id]['bet365']), ...array_values($mejores[$f->id]['otros'])];
-
-        // Dentro de cada día, primero los partidos con la mejor opción
-        $orden = function (Fixture $f) use ($todas) {
-            $puntajes = array_map(MejoresOpciones::puntaje(...), $todas($f));
-
-            return $puntajes === [] ? [0, 0, 0, 0, -$f->kickoff_at->getTimestamp()] : [1, ...max($puntajes), -$f->kickoff_at->getTimestamp()];
-        };
 
         // Vista de opciones: solo partidos por jugar; las de Bet365 y "Otros datos" por separado, cada una en su orden
         $porJugar = $partidos->filter(fn (Fixture $f) => $this->porJugar($f));
@@ -101,8 +95,8 @@ class PartidoController extends Controller
             'otros' => $mejorPrimero(array_values($m['otros'])),
         ]);
 
-        // Un bloque por día (hora de El Salvador); dentro, primero los partidos con la mejor opción
-        $porDia = DiasDeLaLista::agrupar($partidos)->map(fn ($dia) => $dia->sort(fn ($a, $b) => $orden($b) <=> $orden($a))->values());
+        // Un bloque por día (hora de El Salvador); dentro, por hora de inicio, liga y local
+        $porDia = DiasDeLaLista::agrupar($partidos);
 
         return view('partidos.index', [
             'dias' => $dias,
