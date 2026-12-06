@@ -104,7 +104,11 @@ de las cuotas. No copiar colores ni logos de Bet365.
     tiene, el modelo vigente con corte al inicio del día del partido (solo datos de antes, como los exámenes), guardado
     en `esperados_pasados` (aparte de `predictions`; no lo leen el historial, el fantasma, `dinero_real` ni la lista:
     `EsperadosPasadosTest`). `esperados:pasados` lo llena (607 partidos de esta temporada en ~4 min la primera vez;
-    después solo los nuevos) y corre cada día con `ponerse-al-dia`, al final. Centro: "Confianza por mercado". Derecha: tabla "Goles · Más/Menos
+    después solo los nuevos) y corre cada día con `ponerse-al-dia`, al final. Debajo, "Esta temporada · Local en casa
+    vs Visita fuera" (2026-12-05, `CasaYFuera`, `partidos/_casa_y_fuera`): partidos de liga de la temporada actual antes
+    de este; promedio por partido a favor – en contra de goles, remates, al arco, córners, tarjetas y faltas
+    (`fixture_stats.fouls`, solo aquí: el modelo no las usa), 1 decimal; número chico si un dato tiene menos partidos;
+    con menos de 4, "pocos datos" en gris (`presentacion.casa_y_fuera`). Centro: "Confianza por mercado". Derecha: tabla "Goles · Más/Menos
     de" (1.5, 2.5, 3.5), "Marcador más probable" (los 3 primeros) y "Cuotas de referencia" (recuadro punteado,
     `partidos/_cuotas`). En el celular, una columna: resumen, opciones, bajas y cómo llegan, y los números (con `order`;
     la columna izquierda es `contents` hasta `xl`).

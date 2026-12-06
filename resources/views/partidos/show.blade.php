@@ -100,7 +100,10 @@
             </x-tarjeta>
 
             <div class="grid gap-4 lg:grid-cols-3 lg:items-start">
-                @include('partidos._como_llegan')
+                <div class="space-y-4 min-w-0">
+                    @include('partidos._como_llegan')
+                    @include('partidos._casa_y_fuera')
+                </div>
                 @include('partidos._tabla')
                 @include('partidos._cuotas')
             </div>
@@ -122,6 +125,7 @@
                     <div class="order-3 space-y-4 min-w-0">
                         @include('partidos._bajas')
                         @include('partidos._como_llegan')
+                        @include('partidos._casa_y_fuera')
                     </div>
                 </div>
 

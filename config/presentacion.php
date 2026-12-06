@@ -64,6 +64,11 @@ return [
 
     // Página /historial (solo presentación: no cambia cómo se cuentan los aciertos)
     // "Cómo llegan": fuerza de cada rival (F / M / D) por su puesto en la tabla antes del partido
+    // Reporte, "Esta temporada · local en casa vs visita fuera": con menos partidos, "pocos datos" en gris
+    'casa_y_fuera' => [
+        'partidos_minimo' => 4,
+    ],
+
     'fuerza_del_rival' => [
         // Con menos partidos jugados por el rival, "—" (primeras jornadas)
         'partidos_minimo' => 5,
