@@ -33,8 +33,9 @@ class ResumenDelPartido
 
         $mas = $p->probabilidad('goles', 'mas_2.5');
         $ambos = $p->probabilidad('ambos_marcan', 'si');
+        // Sin "ambos marcan" guardado, la frase va sin esa parte
         $frases[] = ($mas >= 0.5 ? 'Es más probable que haya más de 2.5 goles ('.$pct($mas).')' : 'Es más probable que haya menos de 2.5 goles ('.$pct(1 - $mas).')')
-            .'; que marquen los dos tiene '.$pct($ambos).'.';
+            .($ambos === null ? '.' : '; que marquen los dos tiene '.$pct($ambos).'.');
 
         foreach (['local' => $local, 'visita' => $visita] as $lado => $equipo) {
             if (($n = count($forma[$lado])) > 0) {

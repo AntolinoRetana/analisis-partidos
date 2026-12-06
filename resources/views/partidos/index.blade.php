@@ -14,6 +14,7 @@
     // Tarjetas: 5 columnas en un monitor grande, 4 en una laptop, 1 en el celular
     $cuadricula = 'grid gap-3 grid-cols-[repeat(auto-fill,minmax(min(290px,100%),1fr))]';
     $notaOtros = 'Bet365 ofrece una sola línea por equipo (la elige la casa): revisa si coincide.';
+    $ayudaAmbos = \App\Services\Presentacion\CabeceraDelPartido::AYUDA_AMBOS;
     $nombreDias = [2 => 'Hoy y mañana', 7 => '7 días', 14 => '14 días'];
     $ligaElegida = $competiciones->firstWhere('id', $competicion)?->name ?? 'Todas';
     $niveles = [Nivel::Alta, Nivel::MediaAlta, Nivel::Media];
@@ -84,9 +85,21 @@
 
         </div>
 
+        {{-- "Ambos equipos anotarán" llega como máximo a Media (precaución): con un nivel mayor la lista queda vacía --}}
+        @if ($avisoAmbos)
+            <x-tarjeta>
+                <p data-aviso-ambos class="text-sm text-secundario">
+                    Este mercado llega como máximo a Media (precaución).
+                    <a href="{{ $url(['nivel' => 'media']) }}" class="inline-flex items-center min-h-boton text-acento underline">Ver con Nivel: Media</a>
+                </p>
+            </x-tarjeta>
+        @endif
+
         @if ($vista === 'opciones')
             @if ($opciones['bet365']->isEmpty() && $opciones['otros']->isEmpty())
-                <x-tarjeta><p class="text-sm text-secundario">Ninguna opción con estos filtros.</p></x-tarjeta>
+                @unless ($avisoAmbos)
+                    <x-tarjeta><p class="text-sm text-secundario">Ninguna opción con estos filtros.</p></x-tarjeta>
+                @endunless
             @else
                 {{-- Primero lo que se apuesta tal cual en Bet365; después "Otros datos" (lo de un solo equipo) --}}
                 @foreach (['bet365', 'otros'] as $grupo)
@@ -200,17 +213,25 @@
                                             <x-barra-1x2 alto="h-1.5" :local="$c['unox2']['local']" :empate="$c['unox2']['empate']" :visita="$c['unox2']['visita']"
                                                          :nombres="['local' => $f->homeTeam->name, 'visita' => $f->awayTeam->name]" />
                                         @endif
-                                        {{-- Esperados guardados en el pronóstico: total grande y local – visita debajo; en copas solo hay goles --}}
-                                        <div class="grid grid-cols-3 gap-2">
+                                        {{-- Esperados guardados en el pronóstico: total grande y local – visita debajo; en copas solo hay goles.
+                                             Al final, "Ambos marcan" (el Sí y su nivel guardado): un dato, no una recomendación --}}
+                                        <div data-cuadros class="grid grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.35fr)] gap-1.5">
                                             @foreach (['goles' => 'Goles', 'corners' => 'Córners', 'tarjetas' => 'Tarjetas'] as $dato => $titulo)
                                                 @if ($c[$dato])
-                                                    <div class="rounded-fila bg-fila px-2 py-1.5 text-center">
-                                                        <p class="text-[11px] text-secundario">{{ $titulo }}</p>
+                                                    <div class="min-w-0 rounded-fila bg-fila px-0.5 py-1.5 text-center">
+                                                        <p class="text-[10px] leading-4 text-secundario whitespace-nowrap">{{ $titulo }}</p>
                                                         <p class="font-titulo text-lg font-bold leading-tight tabular-nums text-texto">{{ number_format($c[$dato]['total'], 1) }}</p>
-                                                        <p class="text-[11px] tabular-nums text-secundario whitespace-nowrap">({{ number_format($c[$dato]['local'], 1) }} – {{ number_format($c[$dato]['visita'], 1) }})</p>
+                                                        <p class="text-[10px] leading-4 tabular-nums text-secundario whitespace-nowrap">({{ number_format($c[$dato]['local'], 1) }} – {{ number_format($c[$dato]['visita'], 1) }})</p>
                                                     </div>
                                                 @endif
                                             @endforeach
+                                            @if ($c['ambos'])
+                                                <div data-ambos class="min-w-0 rounded-fila bg-fila px-0.5 py-1.5 text-center" title="{{ $ayudaAmbos }}">
+                                                    <p class="text-[10px] leading-4 tracking-tight text-secundario whitespace-nowrap">Ambos marcan</p>
+                                                    <p class="font-titulo text-lg font-bold leading-tight tabular-nums text-texto">{{ Porcentaje::texto($c['ambos']['probabilidad']) }}</p>
+                                                    <p class="text-[10px] leading-4 text-secundario whitespace-nowrap">Sí{{ $c['ambos']['nivel'] ? ' · '.$c['ambos']['nivel']->nombre() : '' }}</p>
+                                                </div>
+                                            @endif
                                         </div>
                                     </div>
                                 @endif
@@ -274,7 +295,7 @@
             Horas de El Salvador. En cada tarjeta, las 2 mejores opciones que se apuestan tal cual en Bet365; lo de un solo equipo va en "Otros datos". "Todos" no muestra los remates: se ven con su filtro. La tarjeta no muestra "Mayor número" de córners (sí el reporte). Partidos de cada día por hora de inicio (a la misma hora, por liga y local). Opciones y "Mejores opciones": nivel de confianza y después cuánto pasa "sobre lo normal" (la probabilidad del
             modelo menos lo que pasa en un partido cualquiera de la liga). Casi seguras: pasan en el
             {{ round(config('presentacion.casi_segura') * 100) }} % o más de los partidos de la liga.
-            ✓ acertó · ✗ falló.
+            ✓ acertó · ✗ falló. "Ambos marcan" en la tarjeta: {{ lcfirst($ayudaAmbos) }}
         </p>
     </div>
 </x-app-layout>

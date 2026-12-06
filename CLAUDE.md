@@ -68,12 +68,18 @@ de las cuotas. No copiar colores ni logos de Bet365.
 - **Lista:** tarjetas en cuadrícula `repeat(auto-fill, minmax(min(290px, 100%), 1fr))`: 5 a 1600 px, 4 a 1280, 1 en el
   celular. Cada tarjeta: liga y hora, equipos, "Favorito: X (74 %)" o "Partido parejo", barra 1X2 de 6 px (si no cabe,
   se corta el nombre, nunca el porcentaje), tres cuadritos Goles / Córners / Tarjetas esperados (total grande y
-  "(2.8 – 0.9)" local – visita chiquito debajo; córners y tarjetas solo si están guardados en `details.conteos`: en copas, solo Goles), las 2 mejores opciones
+  "(2.8 – 0.9)" local – visita chiquito debajo; córners y tarjetas solo si están guardados en `details.conteos`: en copas, solo Goles)
+  y un cuarto, "Ambos marcan" (2026-12-06, `CabeceraDelPartido::ambos`): la probabilidad del Sí del pronóstico vigente
+  y debajo "Sí · Baja" (su nivel guardado), neutro, solo un dato (`AYUDA_AMBOS`: "Dato del modelo, no recomendación.
+  Llega como máximo a Media (precaución)."); sin ese mercado, no sale. Los 4 caben en una fila a 390, 1280 y 1600
+  (títulos de 10 px, cuarta columna 1.35 veces más ancha). Las 2 mejores opciones
   de Bet365, "Otros datos (N) ▾" plegado (lo de un solo equipo) y el aviso de bajas. Toda la tarjeta lleva al reporte
   (enlace estirado; lo que se toca dentro va con `relative z-10`). La tarjeta no muestra "Mayor número" de córners
   (`presentacion.fuera_de_la_tarjeta`; sigue en el reporte). Partido terminado: insignia blanca "Final: 2-1" y cada
   opción con ✓ (turquesa) o ✗ (ámbar). Copa sin opciones con nivel mayor que Media (2026-12-05): "En copas el nivel máximo
-  es Media (faltan alineaciones). Ver con Nivel: Media", enlace que cambia solo ese filtro.
+  es Media (faltan alineaciones). Ver con Nivel: Media", enlace que cambia solo ese filtro. Igual con Mercado "Ambos
+  equipos anotarán" y un nivel mayor que Media, si la lista queda vacía (2026-12-06): arriba, "Este mercado llega como
+  máximo a Media (precaución). Ver con Nivel: Media".
 - **Días desplegables** (2026-12-05, vista Partidos; `DiasDeLaLista`, Alpine `diasDeLaLista` en `resources/js/app.js`):
   un bloque por día en hora de El Salvador. Encabezado que se toca entero, flecha SVG (`x-icono nombre="chevron"`, gira
   al abrir; no ▶/▼, que algunos navegadores pintan como emoji), "Hoy · sábado 5 dic" / "Mañana ·
@@ -106,7 +112,7 @@ de las cuotas. No copiar colores ni logos de Bet365.
     `xl`): "Lo que se espera" (`partidos/_lo_que_se_espera`), tabla con filas Goles, Córners, Tarjetas, Remates y Remates
     al arco y columnas Total, local y visitante, con 1 decimal, de lo guardado en el pronóstico (`expected_home/away` y
     `details.conteos`, vía `CabeceraDelPartido::de`; nada se calcula en la vista). Las filas sin dato no salen (copas:
-    solo Goles). Nota: "Cuántos se esperan en promedio. El % de cada opción dice qué tan seguro es pasar esa línea." En
+    solo Goles). Última fila "Ambos marcan" (el % del Sí y "Sí · Media") con la ayuda debajo, solo si está guardado. Nota: "Cuántos se esperan en promedio. El % de cada opción dice qué tan seguro es pasar esa línea." En
     el celular la misma tabla va en una tarjeta justo arriba de "Confianza por mercado".
   - En `xl` tres columnas (`320px | flexible | 330px`). Izquierda: "En resumen" (también córners y tarjetas
     esperados), Bajas (el formulario del administrador va plegado en "Marcar una baja") y "Cómo llegan" (2026-12-05,

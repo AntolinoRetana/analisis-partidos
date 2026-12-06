@@ -1,5 +1,6 @@
 {{-- "Lo que se espera": cuántos goles, córners, tarjetas, remates y remates al arco se esperan, tal como quedaron
-     guardados en el pronóstico (no se calcula nada aquí). Las filas sin dato no se muestran (copas: solo goles). --}}
+     guardados en el pronóstico (no se calcula nada aquí). Las filas sin dato no se muestran (copas: solo goles).
+     Al final, "Ambos marcan": la probabilidad del Sí y su nivel guardado, solo como dato. --}}
 @php($th = 'pb-2 text-xs font-medium text-secundario')
 <div>
     <table class="w-full table-fixed text-sm tabular-nums">
@@ -22,7 +23,17 @@
                     </tr>
                 @endif
             @endforeach
+            @if ($c['ambos'])
+                <tr data-ambos>
+                    <td class="py-2 text-secundario">Ambos marcan</td>
+                    <td class="py-2 text-right font-titulo text-base font-bold text-texto">{{ \App\Services\Presentacion\Porcentaje::texto($c['ambos']['probabilidad']) }}</td>
+                    <td colspan="2" class="py-2 text-right text-xs text-secundario">Sí{{ $c['ambos']['nivel'] ? ' · '.$c['ambos']['nivel']->nombre() : '' }}</td>
+                </tr>
+            @endif
         </tbody>
     </table>
     <p class="mt-2 text-xs text-secundario">Cuántos se esperan en promedio. El % de cada opción dice qué tan seguro es pasar esa línea.</p>
+    @if ($c['ambos'])
+        <p class="mt-1 text-xs text-secundario">Ambos marcan: {{ lcfirst(\App\Services\Presentacion\CabeceraDelPartido::AYUDA_AMBOS) }}</p>
+    @endif
 </div>

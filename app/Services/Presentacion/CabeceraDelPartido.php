@@ -2,6 +2,7 @@
 
 namespace App\Services\Presentacion;
 
+use App\Futbol\Confianza\Nivel;
 use App\Models\Prediction;
 
 // Lo de arriba de cada tarjeta de la lista y del reporte: quién es el favorito, la barra 1 / X / 2 y lo que se espera
@@ -9,11 +10,15 @@ use App\Models\Prediction;
 // Solo lee el pronóstico guardado: no cambia ninguna probabilidad.
 class CabeceraDelPartido
 {
+    // Ayuda del cuadro "Ambos marcan" (tarjeta y reporte)
+    public const AYUDA_AMBOS = 'Dato del modelo, no recomendación. Llega como máximo a Media (precaución).';
+
     // ['favorito' => ['equipo' => nombre, 'probabilidad' => p] o null (partido parejo),
     //  'unox2' => ['local' => p, 'empate' => p, 'visita' => p] o null,
     //  'goles' => ['local' => λ, 'visita' => λ, 'total' => λ, 'frase' => texto],
     //  'corners', 'tarjetas', 'remates' y 'remates_a_puerta' => ['local' => , 'visita' => , 'total' => ] o null (sin
-    //  datos, como en las copas)]
+    //  datos, como en las copas),
+    //  'ambos' => ['probabilidad' => p, 'nivel' => Nivel o null] o null (sin ese mercado)]
     public static function de(Prediction $p, string $local, string $visita): array
     {
         $unox2 = $p->markets->where('market', '1x2')->pluck('probability', 'selection')->map(fn ($x) => (float) $x)->all();
@@ -29,7 +34,16 @@ class CabeceraDelPartido
             'tarjetas' => self::esperados($p, 'tarjetas'),
             'remates' => self::esperados($p, 'remates'),
             'remates_a_puerta' => self::esperados($p, 'remates_a_puerta'),
+            'ambos' => self::ambos($p),
         ];
+    }
+
+    // "Ambos marcan: Sí" tal como quedó guardado (probabilidad y nivel). Solo un dato para ver: no es un pick.
+    public static function ambos(Prediction $p): ?array
+    {
+        $si = $p->markets->first(fn ($m) => $m->market === 'ambos_marcan' && $m->selection === 'si');
+
+        return $si ? ['probabilidad' => (float) $si->probability, 'nivel' => Nivel::tryFrom((string) $si->confidence)] : null;
     }
 
     // Córners, tarjetas, remates o remates al arco esperados, tal como quedaron guardados en el pronóstico (details.conteos); null si no están

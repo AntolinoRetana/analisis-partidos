@@ -130,6 +130,12 @@ class PartidoController extends Controller
             // "Posibles rotaciones" por calendario (una sola consulta para todos los partidos)
             'rotaciones' => array_map(fn (array $c) => $c['rotaciones'], Calendario::de($partidos)),
             'opciones' => $opciones,
+            // Mercado "Ambos equipos anotarán" con un nivel mayor a Media: llega como máximo a Media (precaución), así
+            // que la lista queda vacía. Se avisa con un enlace que cambia solo el nivel.
+            'avisoAmbos' => $tipo === 'ambos' && $nivel->orden() > Nivel::Media->orden() && $partidos->isNotEmpty()
+                && ($vista === 'opciones'
+                    ? $opciones['bet365']->isEmpty() && $opciones['otros']->isEmpty()
+                    : $mejores->every(fn (array $m) => $m['bet365'] === [] && $m['otros'] === [])),
         ]);
     }
 
