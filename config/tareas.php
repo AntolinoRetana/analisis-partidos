@@ -22,6 +22,8 @@ return [
         // y las apuestas los marquen al día siguiente sin esperar a csv:importar. Sin pendientes no descarga nada.
         'csv:recientes' => ['cada' => 'dia', 'desde_hora' => 6, 'depende' => []],
         'pronosticos:generar' => ['cada' => 'dia', 'depende' => ['csv:importar', 'datos:actualizar', 'csv:proximos', 'csv:recientes']],
+        // Fase 6A: resumen del día por Telegram desde las 6:00, después de los pronósticos (solo el de hoy, una vez)
+        'telegram:resumen' => ['cada' => 'dia', 'desde_hora' => 6, 'depende' => []],
         'historial:marcar' => ['cada' => 'dia', 'depende' => ['csv:importar', 'datos:actualizar', 'csv:recientes']],
         // Fase 5: liquida las apuestas con lo que acaba de marcar el historial
         'apuestas:liquidar' => ['cada' => 'dia', 'depende' => ['historial:marcar']],

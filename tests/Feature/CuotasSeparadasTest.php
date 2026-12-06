@@ -98,7 +98,9 @@ it('solo una lista cerrada de clases toca las apuestas, y ninguna junta la cuota
     // Se agrega a propósito cada clase nueva de la Fase 5 que lea o guarde apuestas
     expect($tocan->map(fn ($archivo) => $archivo->getFilename())->sort()->values()->all())
         ->toBe(['AjustesDeApuestas.php', 'AnotadorDeApuestas.php', 'ApuestasController.php', 'Bet.php', 'BetSelection.php',
-            'EstadisticasDeApuestas.php', 'FoldController.php', 'LimitesDePerdida.php', 'LiquidadorDeApuestas.php', 'User.php']);
+            'EstadisticasDeApuestas.php', 'FoldController.php', 'LimitesDePerdida.php', 'LiquidadorDeApuestas.php',
+            // Fase 6A: el aviso de resultados por Telegram (solo lee el resultado, nunca la cuota)
+            'ResultadosDeApuestas.php', 'User.php']);
 
     // Nada de "valor" ni "ventaja" por la cuota: ninguna línea usa la cuota y la probabilidad juntas
     foreach ($tocan as $archivo) {
@@ -188,5 +190,24 @@ it('cubre todas las clases y vistas de la Fase 5', function () {
     // El motor de cálculo no llega a nada de la fase
     foreach (File::allFiles(app_path('Futbol')) as $archivo) {
         expect($archivo->getContents())->not->toMatch('/App\\\\Apuestas|App\\\\Evaluacion|PronosticosEnVivo|practica_automatica/');
+    }
+});
+
+// Fase 6A: los avisos de Telegram nunca muestran cuotas y no las pueden leer
+it('los avisos de Telegram no leen ni muestran cuotas', function () {
+    $archivos = array_merge(
+        array_map(fn ($a) => $a->getPathname(), File::files(app_path('Telegram'))),
+        array_map(fn ($c) => app_path("Console/Commands/{$c}.php"), ['TelegramVincular', 'TelegramProbar', 'TelegramResumen']),
+    );
+    expect(collect(File::files(app_path('Telegram')))->map->getFilename()->sort()->values()->all())
+        ->toBe(['Avisos.php', 'ClienteTelegram.php', 'FallosDelSistema.php', 'ResultadosDeApuestas.php', 'ResumenDelDia.php']);
+
+    foreach ($archivos as $archivo) {
+        expect(File::get($archivo))->not->toMatch('/OddsReference|odds_reference|CuotasDeReferencia|->odd\b|[\'"]odd[\'"]|\bprofit\b|\bstake\b|cuota|\bodds?\b/i', basename($archivo));
+    }
+
+    // El motor no llega a Telegram
+    foreach (File::allFiles(app_path('Futbol')) as $archivo) {
+        expect($archivo->getContents())->not->toMatch('/App\\\\Telegram/');
     }
 });

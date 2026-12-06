@@ -28,8 +28,8 @@ beforeEach(function () {
         }
     });
 
-    // esperados:pasados y base:copia (al final de la lista) se prueban aparte, abajo
-    config(['tareas.lista' => array_diff_key(config('tareas.lista'), ['esperados:pasados' => true, 'base:copia' => true])]);
+    // esperados:pasados, base:copia (al final de la lista) y telegram:resumen se prueban aparte, abajo
+    config(['tareas.lista' => array_diff_key(config('tareas.lista'), ['esperados:pasados' => true, 'base:copia' => true, 'telegram:resumen' => true])]);
     $this->tareas = app(TareasProgramadas::class);
     $this->correr = function () {
         $this->corridas = [];
@@ -261,4 +261,12 @@ it('esperados:pasados y la copia de la base corren cada día, al final', functio
     expect(array_slice(array_keys($lista['lista']), -2))->toBe(['esperados:pasados', 'base:copia'])
         ->and($lista['lista']['base:copia'])->toBe(['cada' => 'dia', 'depende' => []])
         ->and($lista['lista']['esperados:pasados'])->toBe(['cada' => 'dia', 'depende' => ['csv:importar', 'datos:actualizar', 'csv:recientes']]);
+});
+
+it('el resumen de Telegram va cada día desde las 6:00, justo después de los pronósticos', function () {
+    $lista = array_keys((require base_path('config/tareas.php'))['lista']);
+    $posicion = array_search('pronosticos:generar', $lista, true);
+
+    expect($lista[$posicion + 1])->toBe('telegram:resumen')
+        ->and((require base_path('config/tareas.php'))['lista']['telegram:resumen'])->toBe(['cada' => 'dia', 'desde_hora' => 6, 'depende' => []]);
 });

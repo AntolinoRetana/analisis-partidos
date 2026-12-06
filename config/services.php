@@ -43,6 +43,28 @@ return [
         'daily_limit' => (int) env('FOOTBALL_DATA_ORG_DAILY_LIMIT', 200),
     ],
 
+    // Avisos por Telegram (Fase 6A): solo se envían mensajes. El token y el chat van solo en .env; sin ellos no se manda
+    // nada y todo sigue igual.
+    'telegram' => [
+        'token' => env('TELEGRAM_BOT_TOKEN'),
+        'chat_id' => env('TELEGRAM_CHAT_ID'),
+        'base_url' => env('TELEGRAM_BASE_URL', 'https://api.telegram.org'),
+        // Un interruptor por tipo de aviso
+        'avisos' => [
+            'dia' => (bool) env('TELEGRAM_AVISO_DIA', true),
+            'resultados' => (bool) env('TELEGRAM_AVISO_RESULTADOS', true),
+            'fallos' => (bool) env('TELEGRAM_AVISO_FALLOS', true),
+        ],
+        // Cada envío: 10 s como máximo y 2 reintentos (3 intentos), con esta espera entre uno y otro
+        'timeout' => 10,
+        'intentos' => 3,
+        'espera_ms' => 1000,
+        // Resultados: solo apuestas liquidadas en estos últimos días (las de antes no se avisan)
+        'resultados_dias' => 3,
+        // Copia de la base: aviso si la última tiene más de estas horas
+        'copia_horas' => 36,
+    ],
+
     'api_football' => [
         'key' => env('API_FOOTBALL_KEY'),
         'base_url' => env('API_FOOTBALL_BASE_URL', 'https://v3.football.api-sports.io'),

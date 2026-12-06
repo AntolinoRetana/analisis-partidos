@@ -237,7 +237,8 @@ de las cuotas. No copiar colores ni logos de Bet365.
 ### Tareas programadas: ponerse al día (2026-12-03)
 - La laptop no siempre está encendida: el scheduler corre `ponerse-al-dia` cada hora (y una vez al arrancar el
   contenedor `scheduler`, con `--al-arrancar`, que suelta el candado de una corrida cortada por un apagado). En orden: `csv:importar` (semanal, desde el martes 00:00), `datos:actualizar`,
-  `csv:proximos`, `csv:recientes` (diaria, desde las 6:00), `pronosticos:generar`, `historial:marcar` y
+  `csv:proximos`, `csv:recientes` (diaria, desde las 6:00), `pronosticos:generar`, `telegram:resumen` (diaria, desde
+  las 6:00; ver "Fase 6A"), `historial:marcar` y
   `apuestas:liquidar` (diarias, desde las 00:00) y
   `practica:automatica` (semanal; vuelve a correr si `csv:importar` termina bien después), `resultados:recientes`
   (cada hora), `esperados:pasados` (diaria; solo para "Cómo llegan") y `base:copia` (diaria, la última; ver "Copias de
@@ -277,6 +278,38 @@ de las cuotas. No copiar colores ni logos de Bet365.
   administración muestra las dos cuentas.
 - A mano: `php artisan ponerse-al-dia` (`--ver` solo muestra el estado). Registro en `storage/logs/ponerse-al-dia.log`.
 - Todos los contenedores tienen `restart: unless-stopped`: arrancan solos cuando arranca Docker.
+
+### Avisos por Telegram (Fase 6A, 2026-12-06)
+- Solo se envían mensajes (sin webhook ni URL pública). Cliente Http de Laravel contra `api.telegram.org` (`sendMessage`
+  y `getUpdates`), sin paquetes: `app/Telegram/ClienteTelegram`. `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` y un
+  interruptor por aviso (`TELEGRAM_AVISO_DIA`, `TELEGRAM_AVISO_RESULTADOS`, `TELEGRAM_AVISO_FALLOS`), leídos en
+  `config/services.php` ('telegram'). Sin token o sin chat no se manda nada: una nota en el log y todo sigue.
+- Cada envío: 10 s como máximo y 2 reintentos (solo sin conexión, 5xx o 429). Si falla, nota en el log **sin el token**
+  (`ClienteTelegram::sinToken`) y se sigue: un aviso nunca detiene liquidar, la copia ni los pronósticos. Mensajes de
+  más de 4000 caracteres se parten por renglones. Texto en HTML de Telegram, escapado.
+- Nada se manda dos veces: tabla `avisos_telegram` (tipo + clave únicos, `App\Telegram\Avisos`). Se anota antes de
+  enviar y se borra si el envío falla, para intentarlo después.
+- Avisos:
+  - **Resumen del día** (`telegram:resumen`, en `ponerse-al-dia` justo después de `pronosticos:generar`, diaria desde las
+    6:00; clave = el día): los partidos de hoy de la lista, con `PronosticoVigente`; de cada uno, las 2 mejores opciones
+    de Bet365 de nivel Alta o Media-alta, como la tarjeta (sin casi seguras ni remates). Agrupado por liga (orden de la
+    lista) y por hora: "09:00 · Arsenal – Chelsea · Resultado final: Arsenal · Alta". Sin ninguna: "Hoy no hay picks
+    Alta ni Media-alta." Si la laptop se encendió tarde se manda igual ese día, una vez; nunca días pasados. Si Telegram
+    falla, la tarea queda pendiente y se intenta la hora siguiente. `--ver` (y `--fecha=AAAA-MM-DD`) solo muestra el texto.
+  - **Resultados de apuestas** (`ResultadosDeApuestas`, después de `apuestas:liquidar` y de `resultados:recientes`):
+    las liquidadas en los últimos 3 días aún sin avisar (clave = id de la apuesta), en un solo mensaje, reales y
+    práctica aparte: "✅ Ganada · Leeds 2-1 Wolves · Resultado final: Leeds" (folds con cada selección). Un solo chat:
+    son las apuestas del administrador (el primero por id), porque cada usuario ve solo las suyas.
+  - **Fallos** (`FallosDelSistema`, uno por día y motivo): `base:copia` falló; la última copia tiene más de 36 horas o
+    no hay ninguna (al final de cada `ponerse-al-dia`); una tarea de `ponerse-al-dia` terminó con error (nombre y el
+    último renglón de su salida, 160 caracteres, sin claves del `.env`). La copia y las tareas `telegram:*` no mandan
+    el aviso de tarea.
+- Nunca cuotas: `CuotasSeparadasTest` revisa `app/Telegram` y sus comandos (no leen ni muestran cuota, monto ni
+  ganancia) y una prueba comprueba que el texto de resultados no lleva la cuota anotada.
+- Comandos: `telegram:vincular` (muestra el chat_id de quien le escribió al bot; no escribe el `.env`) y
+  `telegram:probar` ("Conexión lista ✅").
+- Primera vez: crear el bot con @BotFather, poner el token en `.env`, escribirle al bot, `php artisan telegram:vincular`,
+  copiar el chat_id en `TELEGRAM_CHAT_ID` y `php artisan telegram:probar`.
 
 ### Copias de seguridad (2026-12-05)
 - `base:copia` (cada día, la última tarea de `ponerse-al-dia`): `pg_dump -Fc` de la base, sin los datos de `examen_*` (sí su
@@ -1206,7 +1239,9 @@ Del paso 7, aprobadas el 2026-12-04:
 
 ## Dudas para revisar
 
-Ninguna por ahora.
+1. **Fase 6A, resultados de apuestas:** hay un solo chat (el del `.env`), así que se avisan solo las apuestas del
+   administrador (el primero por id), para no mostrar las de otros usuarios. Cuando cada usuario tenga su chat (6B), cada
+   quien recibirá las suyas.
 
 ## Fuentes de datos por competición
 
@@ -1353,6 +1388,8 @@ Quedan abiertos:
 
 ### Pendientes para la Fase 6
 
+- ~~Fase 6A: avisos por Telegram (resumen del día, resultados de apuestas, fallos)~~: hecho el 2026-12-06 (ver "Avisos
+  por Telegram"). Falta recibir mensajes (6B), el chat de cada usuario y los avisos de bajas de último momento.
 - Bot de Telegram: pronósticos de la mañana y avisos de bajas de último momento.
 - Telegram: aviso 1 hora antes del partido para confirmar alineaciones y bajas.
 - ~~Rediseño de `/historial`~~: hecho el 2026-12-05 (ver "Guía de estilo").

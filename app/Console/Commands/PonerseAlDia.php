@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Services\Operacion\EjecutorDeTareas;
 use App\Services\Operacion\EsperaDeLaBase;
 use App\Services\Operacion\TareasProgramadas;
+use App\Telegram\FallosDelSistema;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -21,7 +22,7 @@ class PonerseAlDia extends Command
 
     protected $description = 'Corre las tareas programadas que faltan hoy (o esta semana) y anota cuándo terminaron bien';
 
-    public function handle(TareasProgramadas $tareas, EjecutorDeTareas $ejecutor, EsperaDeLaBase $base): int
+    public function handle(TareasProgramadas $tareas, EjecutorDeTareas $ejecutor, EsperaDeLaBase $base, FallosDelSistema $avisos): int
     {
         if ($this->option('ver')) {
             $this->estado($tareas);
@@ -71,8 +72,17 @@ class PonerseAlDia extends Command
                     $tareas->marcarFallo($tarea, now(), $salida);
                     $this->error("{$tarea}: falló. Se reintenta en la próxima hora.");
                     $fallos++;
+
+                    // Aviso por Telegram (una vez al día por tarea). La copia avisa por su cuenta y los fallos de
+                    // Telegram no se avisan por Telegram.
+                    if ($tarea !== 'base:copia' && ! str_starts_with($tarea, 'telegram:')) {
+                        rescue(fn () => $avisos->tareaFallida($tarea, $salida), report: false);
+                    }
                 }
             }
+
+            // Copia de la base de más de 36 horas (o ninguna): aviso por Telegram, una vez al día
+            rescue(fn () => $avisos->revisarCopia(), report: false);
         } finally {
             $candado->release();
         }

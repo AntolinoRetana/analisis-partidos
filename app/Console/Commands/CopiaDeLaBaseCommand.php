@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Operacion\CopiaDeLaBase;
+use App\Telegram\FallosDelSistema;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -13,12 +14,14 @@ class CopiaDeLaBaseCommand extends Command
 
     protected $description = 'Copia de seguridad de la base (pg_dump comprimido, sin los datos de examen_*), fuera del proyecto';
 
-    public function handle(CopiaDeLaBase $copia): int
+    public function handle(CopiaDeLaBase $copia, FallosDelSistema $fallos): int
     {
         try {
             $r = $copia->copiaDiaria();
         } catch (Throwable $e) {
             $this->error('Copia de la base: '.$e->getMessage());
+            // Aviso por Telegram (una vez al día); si el aviso falla, no pasa nada más
+            rescue(fn () => $fallos->copiaFallida($e->getMessage()), report: false);
 
             return self::FAILURE;
         }

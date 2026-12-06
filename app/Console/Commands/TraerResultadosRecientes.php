@@ -5,7 +5,10 @@ namespace App\Console\Commands;
 use App\Services\ApiFootball\LimiteDeConsultasAlcanzado;
 use App\Services\FootballDataOrg\DemasiadasConsultas;
 use App\Services\Sincronizacion\ResultadosRecientes;
+use App\Telegram\ResultadosDeApuestas;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class TraerResultadosRecientes extends Command
 {
@@ -13,7 +16,7 @@ class TraerResultadosRecientes extends Command
 
     protected $description = 'Trae el resultado final de los partidos que ya terminaron (una consulta a football-data.org, o ninguna)';
 
-    public function handle(ResultadosRecientes $resultados): int
+    public function handle(ResultadosRecientes $resultados, ResultadosDeApuestas $avisos): int
     {
         if ($this->option('ver')) {
             $pendientes = $resultados->pendientes();
@@ -45,6 +48,13 @@ class TraerResultadosRecientes extends Command
 
         if ($r['apuestas'] !== null) {
             $this->line('Historial marcado y apuestas revisadas: '.collect($r['apuestas'])->map(fn ($n, $e) => str_replace('_', ' ', $e).' '.$n)->implode(', ').'.');
+
+            // Las apuestas liquidadas aquí también se avisan por Telegram; un fallo del aviso no cambia nada
+            try {
+                $avisos->avisar();
+            } catch (Throwable $e) {
+                Log::warning('Telegram: no se pudo avisar los resultados ('.class_basename($e).').');
+            }
         }
 
         return self::SUCCESS;

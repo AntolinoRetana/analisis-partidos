@@ -49,8 +49,7 @@ final class DiasDeLaLista
 
         foreach ($porDia as $fecha => $partidos) {
             $dia = Carbon::parse($fecha, config('app.display_timezone'));
-            $nombre = self::DIAS[$dia->dayOfWeek];
-            $corta = "{$dia->day} ".self::MESES[$dia->month];
+            [$nombre, $corta] = explode(' ', self::nombreDelDia($fecha), 2);
             $conteos = [
                 'partidos' => $partidos->count(),
                 'alta' => $partidos->filter(fn (Fixture $f) => isset($alta[$f->id]))->count(),
@@ -77,6 +76,14 @@ final class DiasDeLaLista
         }
 
         return self::abiertos($dias, $hoy);
+    }
+
+    // "sábado 5 dic" de una fecha 'AAAA-MM-DD' (también lo usa el resumen de Telegram)
+    public static function nombreDelDia(string $fecha): string
+    {
+        $dia = Carbon::parse($fecha, config('app.display_timezone'));
+
+        return self::DIAS[$dia->dayOfWeek]." {$dia->day} ".self::MESES[$dia->month];
     }
 
     // "14 partidos · 9 Alta · 8 terminados" (sin terminados, esa parte no sale)
