@@ -1,6 +1,6 @@
 @props(['nombre'])
 
-{{-- Íconos simples de línea para el menú --}}
+{{-- Íconos simples de línea (menú y flechas) --}}
 <svg {{ $attributes }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     @switch($nombre)
         @case('partidos')
@@ -24,6 +24,10 @@
             <path d="M12 4l8 4-8 4-8-4z" />
             <path d="M4 12l8 4 8-4" />
             <path d="M4 16l8 4 8-4" />
+            @break
+        @case('chevron')
+            {{-- Flecha hacia la derecha (se gira para "abierto") --}}
+            <path d="M9 6l6 6-6 6" />
             @break
         @default
             {{-- Cuenta --}}

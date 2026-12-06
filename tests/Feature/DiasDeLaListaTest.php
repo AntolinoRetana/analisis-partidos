@@ -102,3 +102,21 @@ it('un día que se queda sin partidos por el filtro no sale, ni su chip', functi
     $this->actingAs($this->usuario)->get('/dashboard?faltan=1')->assertDontSee('data-chip="2026-12-05"', false)->assertSee('data-chip="2026-12-06"', false)
         ->assertDontSee('Hoy · sábado');
 });
+
+it('todos los encabezados usan la misma flecha SVG y los menús de filtros van encima de la barra de días', function () {
+    ($this->partido)('Sevilla', 'Betis', '2026-12-05 18:00');
+    ($this->partido)('Elche', 'Osasuna', '2026-12-06 14:00');
+    ($this->partido)('Girona', 'Mallorca', '2026-12-07 14:00');
+
+    $html = $this->actingAs($this->usuario)->get('/dashboard')->assertOk()->getContent();
+
+    preg_match_all('/<svg[^>]*data-flecha[^>]*>\s*<path d="M9 6l6 6-6 6"/', $html, $flechas);
+    expect(count($flechas[0]))->toBe(3)
+        ->and($html)->not->toContain('▶')->not->toContain('▼')
+        // Solo el de hoy viene girado (abierto)
+        ->and(substr_count($html, 'transition-transform rotate-90'))->toBe(1)
+        // Menús: z-[35] (la barra de días es z-30) y se cierran al hacer scroll o al tocar un chip
+        ->and(substr_count($html, 'absolute top-full z-[35]'))->toBe(4)
+        ->and(substr_count($html, '@scroll.window.passive="abierto = false" @cerrar-menus.window="abierto = false"'))->toBe(4)
+        ->and($html)->toContain('sticky top-12 z-30');
+});

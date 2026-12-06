@@ -75,14 +75,17 @@ de las cuotas. No copiar colores ni logos de Bet365.
   opción con ✓ (turquesa) o ✗ (ámbar). Copa sin opciones con nivel mayor que Media (2026-12-05): "En copas el nivel máximo
   es Media (faltan alineaciones). Ver con Nivel: Media", enlace que cambia solo ese filtro.
 - **Días desplegables** (2026-12-05, vista Partidos; `DiasDeLaLista`, Alpine `diasDeLaLista` en `resources/js/app.js`):
-  un bloque por día en hora de El Salvador. Encabezado que se toca entero, "▶/▼ Hoy · sábado 5 dic" / "Mañana ·
+  un bloque por día en hora de El Salvador. Encabezado que se toca entero, flecha SVG (`x-icono nombre="chevron"`, gira
+  al abrir; no ▶/▼, que algunos navegadores pintan como emoji), "Hoy · sábado 5 dic" / "Mañana ·
   domingo 6 dic" / "Lunes 7 dic" y, a la derecha, "14 partidos · 9 Alta · 8 terminados" (sin terminados, esa parte no
   sale; Alta = partidos con alguna opción Alta de Bet365 en la tarjeta, con los filtros de ahora). Abierto: hoy; si
   todos los de hoy terminaron (o hoy no queda ninguno), también el siguiente día con partidos por jugar. Barra de chips
   fija debajo del menú ("Hoy", "Mañana", "Lun 7"; se desliza de lado en el celular; el chip tocado abre el día y baja
   hasta él; queda marcado el día que se ve) y botones "Abrir todos" / "Cerrar todos". Los filtros se aplican antes:
   los números cambian y un día sin partidos no sale (ni su chip). Lo abierto se guarda en `localStorage`
-  (`partidos-dias-abiertos`) solo para el día de hoy. No cambia las tarjetas.
+  (`partidos-dias-abiertos`) solo para el día de hoy. No cambia las tarjetas. Los menús de filtros van por encima de
+  la barra de días (`z-[35]`; la barra es `z-30`, el menú de arriba `z-40`) y se cierran al tocar fuera, al hacer scroll
+  o al tocar un chip (evento `cerrar-menus`).
 - **Primero lo que se apuesta en Bet365** (2026-12-04, `presentacion.en_bet365`, `TiposDeMercado::enBet365`): resultado
   final, doble oportunidad, goles totales, ambos anotarán, córners, tarjetas, remates y remates al arco totales, "Mayor
   número" (córners, tarjetas, remates y remates al arco), ambos recibirán tarjetas, goleador y marcador correcto. Lo de

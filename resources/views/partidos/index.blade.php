@@ -50,14 +50,16 @@
                     [['Todas', $url(['hora' => null]), $hora === null]],
                     collect(config('presentacion.horas'))->map(fn ($h, $clave) => [$h[0], $url(['hora' => $clave]), $hora === $clave])->values()->all())],
             ] as [$titulo, $elegido, $opcionesMenu])
-                {{-- Si el menú no cabe a la derecha del botón (celular), se abre hacia la izquierda --}}
-                <div class="relative" x-data="{ abierto: false, izquierda: false }" @click.outside="abierto = false" @keydown.escape="abierto = false">
+                {{-- Si el menú no cabe a la derecha del botón (celular), se abre hacia la izquierda. Va por encima de la barra de
+                     días; se cierra al tocar fuera, al hacer scroll o al tocar un chip de día --}}
+                <div class="relative" x-data="{ abierto: false, izquierda: false }" @click.outside="abierto = false" @keydown.escape="abierto = false"
+                     @scroll.window.passive="abierto = false" @cerrar-menus.window="abierto = false">
                     <button type="button" @click="izquierda = $el.getBoundingClientRect().left + 250 > window.innerWidth; abierto = ! abierto" :aria-expanded="abierto" aria-haspopup="true"
                             class="inline-flex items-center gap-1.5 min-h-boton px-2.5 2xl:px-4 rounded-fila border border-borde bg-tarjeta text-sm whitespace-nowrap hover:border-acento/50">
                         <span class="text-secundario">{{ $titulo }}:</span> <span class="font-semibold text-texto truncate max-w-[7.5rem] 2xl:max-w-none">{!! $elegido !!}</span> <span aria-hidden="true" class="text-secundario">▾</span>
                     </button>
                     <div x-show="abierto" x-transition style="display: none" :class="izquierda ? 'right-0' : 'left-0'"
-                         class="absolute top-full z-30 mt-1 min-w-[12rem] max-h-80 overflow-y-auto rounded-tarjeta border border-borde bg-tarjeta py-1 shadow-xl">
+                         class="absolute top-full z-[35] mt-1 min-w-[12rem] max-h-80 overflow-y-auto rounded-tarjeta border border-borde bg-tarjeta py-1 shadow-xl">
                         @foreach ($opcionesMenu as [$texto, $enlace, $activa])
                             <a href="{{ $enlace }}" class="{{ $opcionDeMenu($activa) }}" @if ($activa) aria-current="true" @endif>{{ $texto }}</a>
                         @endforeach
@@ -142,7 +144,9 @@
                                 aria-expanded="{{ $d['abierto'] ? 'true' : 'false' }}" aria-controls="partidos-{{ $d['fecha'] }}"
                                 class="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-0.5 min-h-boton px-3 rounded-fila border border-borde bg-tarjeta text-left hover:border-acento/50">
                             <span class="flex items-center gap-2 text-base font-semibold text-texto">
-                                <span aria-hidden="true" class="w-3 text-xs text-acento" x-text="abierto('{{ $d['fecha'] }}') ? '▼' : '▶'">{{ $d['abierto'] ? '▼' : '▶' }}</span>
+                                {{-- Flecha SVG (igual en todos los navegadores): a la derecha cerrado, hacia abajo abierto --}}
+                                <x-icono nombre="chevron" data-flecha class="w-4 h-4 shrink-0 text-acento transition-transform {{ $d['abierto'] ? 'rotate-90' : '' }}"
+                                         x-bind:class="abierto('{{ $d['fecha'] }}') ? 'rotate-90' : 'rotate-0'" />
                                 {{ $d['etiqueta'] }}
                             </span>
                             <span class="pl-5 text-xs font-normal tabular-nums text-secundario">{{ $d['conteo'] }}</span>

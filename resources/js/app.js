@@ -58,6 +58,8 @@ Alpine.data('diasDeLaLista', (hoy, porDefecto) => ({
 
     // Chip: abre el día y baja hasta él
     ir(dia) {
+        // Cierra el menú de filtros que esté abierto
+        window.dispatchEvent(new CustomEvent('cerrar-menus'));
         if (!this.abierto(dia)) {
             this.abiertos = [...this.abiertos, dia];
             this.guardar();
