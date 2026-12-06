@@ -98,16 +98,19 @@ it('el resumen trae solo Alta y Media-alta de hoy, del pronóstico vigente, agru
     $this->artisan('telegram:resumen')->assertSuccessful();
 
     expect(($this->mensajes)())->toBe([implode("\n", [
-        '<b>Resumen del día · domingo 6 dic</b>',
+        '☀️ <b>Resumen · domingo 6 dic</b>',
+        '2 partidos · 3 picks (1 🟢 · 2 🟡)',
         '',
-        '<b>Premier League</b>',
-        '09:00 · Arsenal – Chelsea · Resultado final: Arsenal · Alta',
-        '09:00 · Arsenal – Chelsea · Doble oportunidad: Arsenal o Empate · Media-alta',
+        '🏴󠁧󠁢󠁥󠁮󠁧󠁿 <b>Premier League</b>',
+        '<code>09:00</code> · <b>Arsenal – Chelsea</b>',
+        '   🟢 Resultado final: Arsenal',
+        '   🟡 Doble oportunidad: Arsenal o Empate',
         '',
-        '<b>UEFA Champions League</b>',
-        '08:00 · Benfica – Ajax · Resultado final: Ajax · Media-alta',
+        '⭐ <b>UEFA Champions League</b>',
+        '<code>08:00</code> · <b>Benfica – Ajax</b>',
+        '   🟡 Resultado final: Ajax',
         '',
-        '<i>Las 2 mejores opciones de Bet365 de cada partido, como en la lista. Horas de El Salvador.</i>',
+        '<i>🟢 Alta · 🟡 Media-alta · Horas de El Salvador</i>',
     ])]);
 });
 
@@ -120,12 +123,85 @@ it('sin picks lo dice; correrlo dos veces manda un solo mensaje y nunca días pa
     config(['tareas.lista' => ['telegram:resumen' => ['cada' => 'dia', 'desde_hora' => 6, 'depende' => []]]]);
     $this->artisan('ponerse-al-dia')->assertSuccessful();
 
-    expect(($this->mensajes)())->toBe(["<b>Resumen del día · domingo 6 dic</b>\n\n".ResumenDelDia::SIN_PICKS])
+    expect(($this->mensajes)())->toBe(["☀️ <b>Resumen · domingo 6 dic</b>\n\nHoy no hay picks Alta ni Media-alta. 😴"])
         ->and(DB::table('avisos_telegram')->where('tipo', 'dia')->pluck('clave')->all())->toBe(['2026-12-06']);
 
     // Otro día solo se puede ver, no enviar
     $this->artisan('telegram:resumen --fecha=2026-12-05')->assertFailed();
     expect(($this->mensajes)())->toHaveCount(1);
+});
+
+it('los partidos que ya empezaron van al final, plegados en "Ya empezaron"', function () {
+    $champions = Competition::create(['name' => 'UEFA Champions League', 'country' => 'World', 'type' => 'copa', 'active' => true]);
+    $temporadaUcl = $champions->seasons()->create(['year' => 2026, 'current' => true]);
+    ($this->partido)('Arsenal', 'Chelsea', '2026-12-06 09:00', [['1x2', 'local', 0.80, 'alta', 0.45]]);
+    ($this->partido)('Everton', 'Fulham', '2026-12-06 11:00', [['1x2', 'local', 0.80, 'alta', 0.45]]);
+    [$ucl] = ($this->partido)('Benfica', 'Ajax', '2026-12-06 08:00', [['1x2', 'visita', 0.80, 'alta', 0.30]]);
+    $ucl->update(['season_id' => $temporadaUcl->id]);
+    // La laptop se encendió a las 10:00
+    $this->travelTo(Carbon::parse('2026-12-06 10:00', 'America/El_Salvador'));
+
+    $this->artisan('telegram:resumen')->assertSuccessful();
+
+    expect(($this->mensajes)())->toBe([implode("\n", [
+        '☀️ <b>Resumen · domingo 6 dic</b>',
+        '3 partidos · 3 picks (3 🟢)',
+        '',
+        '🏴󠁧󠁢󠁥󠁮󠁧󠁿 <b>Premier League</b>',
+        '<code>11:00</code> · <b>Everton – Fulham</b>',
+        '   🟢 Resultado final: Everton',
+        '',
+        '<blockquote expandable>⏱ Ya empezaron (2)',
+        '',
+        '🏴󠁧󠁢󠁥󠁮󠁧󠁿 <b>Premier League</b>',
+        '<code>09:00</code> · <b>Arsenal – Chelsea</b>',
+        '   🟢 Resultado final: Arsenal',
+        '',
+        '⭐ <b>UEFA Champions League</b>',
+        '<code>08:00</code> · <b>Benfica – Ajax</b>',
+        '   🟢 Resultado final: Ajax</blockquote>',
+        '',
+        '<i>🟢 Alta · 🟡 Media-alta · Horas de El Salvador</i>',
+    ])]);
+});
+
+it('si todos ya empezaron lo dice y van en el bloque plegado', function () {
+    ($this->partido)('Arsenal', 'Chelsea', '2026-12-06 09:00', [['1x2', 'local', 0.80, 'alta', 0.45]]);
+    ($this->partido)('Everton', 'Fulham', '2026-12-06 11:00', [['1x2', 'local', 0.70, 'media_alta', 0.45]]);
+
+    $texto = ResumenDelDia::texto('2026-12-06', Carbon::parse('2026-12-06 12:00', 'America/El_Salvador'));
+
+    expect($texto)->toBe(implode("\n", [
+        '☀️ <b>Resumen · domingo 6 dic</b>',
+        '2 partidos · 2 picks (1 🟢 · 1 🟡)',
+        '',
+        'Todos los partidos de hoy ya empezaron',
+        '',
+        '<blockquote expandable>⏱ Ya empezaron (2)',
+        '',
+        '🏴󠁧󠁢󠁥󠁮󠁧󠁿 <b>Premier League</b>',
+        '<code>09:00</code> · <b>Arsenal – Chelsea</b>',
+        '   🟢 Resultado final: Arsenal',
+        '<code>11:00</code> · <b>Everton – Fulham</b>',
+        '   🟡 Resultado final: Everton</blockquote>',
+        '',
+        '<i>🟢 Alta · 🟡 Media-alta · Horas de El Salvador</i>',
+    ]));
+});
+
+it('cada liga lleva su bandera y las demás un balón', function () {
+    $hora = 8;
+
+    foreach (['La Liga', 'Serie A', 'Bundesliga', 'Ligue 1', 'Eredivisie'] as $i => $nombre) {
+        $temporada = Competition::create(['name' => $nombre, 'country' => 'X', 'type' => 'liga', 'active' => true])
+            ->seasons()->create(['year' => 2026, 'current' => true]);
+        [$f] = ($this->partido)("Local {$i}", "Visita {$i}", '2026-12-06 '.($hora + $i).':00', [['1x2', 'local', 0.80, 'alta', 0.45]]);
+        $f->update(['season_id' => $temporada->id]);
+    }
+
+    expect(ResumenDelDia::texto('2026-12-06'))
+        ->toContain('🇪🇸 <b>La Liga</b>')->toContain('🇮🇹 <b>Serie A</b>')->toContain('🇩🇪 <b>Bundesliga</b>')
+        ->toContain('🇫🇷 <b>Ligue 1</b>')->toContain('⚽ <b>Eredivisie</b>');
 });
 
 it('avisa las apuestas liquidadas en un solo mensaje, reales y práctica aparte, una sola vez y sin cuotas', function () {
@@ -143,15 +219,42 @@ it('avisa las apuestas liquidadas en un solo mensaje, reales y práctica aparte,
 
     $mensajes = ($this->mensajes)();
     expect($mensajes)->toBe([implode("\n", [
-        '<b>Resultados de tus apuestas</b>',
+        '🏁 <b>Resultados de tus apuestas</b>',
         '',
-        '<b>Reales</b>',
-        '❌ Perdida · Spurs 2-1 Brentford · Resultado final: Spurs',
+        '💵 <b>Reales</b> · 1 ❌',
+        '❌ <b>Spurs 2-1 Brentford</b>',
+        '   Resultado final: Spurs',
         '',
-        '<b>Práctica</b>',
-        '✅ Ganada · Leeds 2-1 Wolves · Resultado final: Leeds',
+        '🧪 <b>Práctica</b> · 1 ✅',
+        '✅ <b>Leeds 2-1 Wolves</b>',
+        '   Resultado final: Leeds',
     ])])
         ->and($mensajes[0])->not->toContain('1.87')->not->toContain('1,87')->not->toMatch('/cuota/i');
+});
+
+it('un fold lleva cuántas acertó y cada selección con su resultado', function () {
+    $resultados = ['acierto', 'fallo', 'anulada'];
+    $b = Bet::create(['user_id' => $this->admin->id, 'mode' => Bet::PRACTICA, 'units' => 1, 'unit_value' => 10, 'stake' => 10,
+        'odd' => 5.2, 'status' => 'pendiente', 'placed_at' => now()->subDays(2)]);
+
+    foreach ([['Leeds', 'Wolves'], ['Spurs', 'Brentford'], ['Everton', 'Fulham']] as $i => [$l, $v]) {
+        [, $p] = ($this->partido)($l, $v, '2026-12-05 0'.($i + 7).':00', [['1x2', 'local', 0.80, 'alta', 0.45]], null, 'FT');
+        $p->markets()->update(['outcome' => $resultados[$i]]);
+        $b->selections()->create(['fixture_id' => $p->fixture_id, 'prediction_id' => $p->id, 'market' => '1x2', 'selection' => 'local',
+            'probability' => 0.8, 'confidence' => 'alta', 'model_version' => $p->model_version, 'odd' => 1.7]);
+    }
+
+    $this->artisan('apuestas:liquidar')->assertSuccessful();
+
+    expect(($this->mensajes)())->toBe([implode("\n", [
+        '🏁 <b>Resultados de tus apuestas</b>',
+        '',
+        '🧪 <b>Práctica</b> · 1 ❌',
+        '❌ <b>Fold de 3</b> · 1 de 3',
+        '   ✅ Leeds 2-1 Wolves · Resultado final: Leeds',
+        '   ❌ Spurs 2-1 Brentford · Resultado final: Spurs',
+        '   ↩️ Everton 2-1 Fulham · Resultado final: Everton',
+    ])]);
 });
 
 it('si Telegram falla, liquidar termina bien y el aviso se intenta otra vez después', function () {
@@ -202,6 +305,45 @@ it('parte los mensajes de más de 4096 caracteres', function () {
         ->and(($this->mensajes)())->toHaveCount(3);
 });
 
+it('al partir un mensaje largo cada parte queda con sus etiquetas cerradas y los picks con su partido', function () {
+    $liga = fn (string $nombre, int $n) => ['', '⚽ <b>'.$nombre.'</b>', ...array_merge(...array_map(fn ($i) => [
+        "<code>1{$i}:00</code> · <b>Local {$i} – Visita {$i}</b>",
+        '   🟢 Resultado final: Local '.$i,
+        '   🟡 Goles: Más de 1.5',
+    ], range(1, $n)))];
+    $texto = implode("\n", [
+        '☀️ <b>Resumen · domingo 6 dic</b>',
+        ...$liga('Liga A', 30), ...$liga('Liga B', 30),
+        '',
+        '<blockquote expandable>⏱ Ya empezaron (60)',
+        ...$liga('Liga C', 30), ...$liga('Liga D', 30),
+    ]).'</blockquote>';
+
+    $partes = ClienteTelegram::partir($texto);
+
+    expect(count($partes))->toBeGreaterThan(2);
+
+    foreach ($partes as $parte) {
+        expect(mb_strlen($parte))->toBeLessThanOrEqual(4096);
+
+        foreach (['b', 'code', 'i', 'blockquote'] as $etiqueta) {
+            expect(preg_match_all("/<{$etiqueta}[ >]/", $parte))->toBe(substr_count($parte, "</{$etiqueta}>"));
+        }
+
+        // Nunca empieza con un pick suelto: cada parte arranca en una liga o en un partido
+        expect(strip_tags(explode("\n", $parte)[0]))->not->toStartWith(' ');
+    }
+
+    // Lo de las ligas C y D sigue plegado en todas sus partes; no se pierde ni se repite ningún renglón
+    $renglones = fn ($t) => array_values(array_filter(explode("\n", strip_tags($t)), fn ($r) => $r !== ''));
+    $plegadas = collect($partes)->filter(fn ($p) => str_contains($p, 'Liga C') || str_contains($p, 'Liga D'));
+    expect(array_merge(...array_map($renglones, $partes)))->toBe($renglones($texto))
+        ->and($plegadas)->not->toBeEmpty()
+        ->and($plegadas->every(fn ($p) => str_starts_with($p, '<blockquote expandable>') && str_ends_with($p, '</blockquote>')))->toBeTrue()
+        // El título "Ya empezaron" nunca queda solo: va con la primera liga del bloque
+        ->and(collect($partes)->first(fn ($p) => str_contains($p, 'Ya empezaron')))->toContain('Liga C');
+});
+
 it('avisa una vez al día si una tarea de ponerse-al-dia falla, sin datos sensibles', function () {
     config(['tareas.lista' => ['datos:actualizar' => ['cada' => 'hora', 'depende' => []]], 'services.football_data_org.key' => 'clave-fd-777']);
     app()->instance(EjecutorDeTareas::class, new class extends EjecutorDeTareas
@@ -217,7 +359,7 @@ it('avisa una vez al día si una tarea de ponerse-al-dia falla, sin datos sensib
     $this->artisan('ponerse-al-dia')->assertSuccessful();
 
     $fallos = array_values(array_filter(($this->mensajes)(), fn ($m) => str_contains($m, 'Falló')));
-    expect($fallos)->toBe(["⚠️ <b>Falló datos:actualizar</b>\nError 403 con la clave ***: no se pudo conectar.\nSe reintenta la próxima hora."]);
+    expect($fallos)->toBe(["⚠️ <b>Falló datos:actualizar</b>\n<code>Error 403 con la clave ***: no se pudo conectar.</code>\nSe reintenta la próxima hora."]);
 });
 
 it('avisa si la copia de la base falla o si la última tiene más de 36 horas', function () {
@@ -232,7 +374,7 @@ it('avisa si la copia de la base falla o si la última tiene más de 36 horas', 
     $this->artisan('ponerse-al-dia')->assertSuccessful();
 
     expect(($this->mensajes)())->toBe([
-        "⚠️ <b>La copia de la base falló</b>\npg_dump terminó con error.\nSe reintenta la próxima hora.",
+        "⚠️ <b>La copia de la base falló</b>\n<code>pg_dump terminó con error.</code>\nSe reintenta la próxima hora.",
         "⚠️ <b>La última copia de la base tiene más de 36 horas</b>\nEs del 04/12 15:00.",
     ]);
 });

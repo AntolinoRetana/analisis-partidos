@@ -14,7 +14,7 @@ final class FallosDelSistema
     public function copiaFallida(string $error): bool
     {
         return $this->avisos->unaVez('fallo_copia', self::hoy(),
-            '⚠️ <b>La copia de la base falló</b>'."\n".e(self::corto($error))."\nSe reintenta la próxima hora.");
+            '⚠️ <b>La copia de la base falló</b>'."\n<code>".e(self::corto($error))."</code>\nSe reintenta la próxima hora.");
     }
 
     // La última copia buena tiene más de 36 horas (o no hay ninguna)
@@ -42,7 +42,7 @@ final class FallosDelSistema
     public function tareaFallida(string $tarea, string $salida): bool
     {
         return $this->avisos->unaVez('fallo_tarea', "{$tarea}:".self::hoy(),
-            '⚠️ <b>Falló '.e($tarea).'</b>'."\n".e(self::corto($salida))."\nSe reintenta la próxima hora.");
+            '⚠️ <b>Falló '.e($tarea).'</b>'."\n<code>".e(self::corto($salida))."</code>\nSe reintenta la próxima hora.");
     }
 
     // El último renglón con texto, sin claves ni rutas largas, de 160 caracteres como máximo

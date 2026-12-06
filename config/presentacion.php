@@ -13,6 +13,12 @@ return [
     // las que no están aquí van después, por nombre)
     'orden_de_ligas' => ['Premier League', 'La Liga', 'Serie A', 'Bundesliga', 'Ligue 1', 'UEFA Champions League'],
 
+    // Bandera de cada liga en los avisos de Telegram (nombres como están guardados); las demás llevan ⚽
+    'banderas' => [
+        'Premier League' => '🏴󠁧󠁢󠁥󠁮󠁧󠁿', 'La Liga' => '🇪🇸', 'Serie A' => '🇮🇹', 'Bundesliga' => '🇩🇪', 'Ligue 1' => '🇫🇷',
+        'UEFA Champions League' => '⭐',
+    ],
+
     // Filtro "Hora" de la lista, en hora de El Salvador: [nombre en el menú, nombre corto, desde, hasta) ('HH:MM';
     // null = sin límite)
     'horas' => [

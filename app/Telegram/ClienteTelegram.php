@@ -56,28 +56,39 @@ final class ClienteTelegram
         return $this->pedir('getUpdates')?->json('result');
     }
 
-    // Parte un texto largo por renglones (y un renglón larguísimo, por caracteres)
+    // Parte un texto largo entre partidos o entre ligas, nunca dentro de una etiqueta: un renglón con sangría va
+    // pegado al de arriba (los picks con su partido) y, si se puede, se corta en un renglón en blanco (entre ligas).
+    // Cada parte queda con sus etiquetas cerradas: un <blockquote> abierto se cierra y se vuelve a abrir en la siguiente.
     public static function partir(string $texto, int $maximo = self::MAXIMO): array
     {
         $partes = [];
-        $actual = '';
+        $prefijo = '';
+        $actual = [];
 
-        foreach (explode("\n", $texto) as $renglon) {
-            foreach (mb_str_split($renglon, $maximo) ?: [''] as $trozo) {
-                $junto = $actual === '' ? $trozo : "{$actual}\n{$trozo}";
+        foreach (self::unidades($texto, $maximo) as $unidad) {
+            if ($actual !== [] && mb_strlen(self::cerrada($prefijo, [...$actual, $unidad])) > $maximo) {
+                $corte = count($actual);
+                $blanco = self::ultimoBlanco($actual);
 
-                if (mb_strlen($junto) > $maximo) {
-                    $partes[] = $actual;
-                    $junto = $trozo;
+                if ($blanco > 0) {
+                    $abierto = self::reabrir($prefijo.implode("\n", array_slice($actual, 0, $blanco)));
+
+                    if (mb_strlen(self::cerrada($abierto, [...array_slice($actual, $blanco), $unidad])) <= $maximo) {
+                        $corte = $blanco;
+                    }
                 }
 
-                $actual = $junto;
+                $partes[] = self::cerrada($prefijo, array_slice($actual, 0, $corte));
+                $prefijo = self::reabrir($prefijo.implode("\n", array_slice($actual, 0, $corte)));
+                $actual = array_slice($actual, $corte);
             }
+
+            $actual[] = $unidad;
         }
 
-        $partes[] = $actual;
+        $partes[] = self::cerrada($prefijo, $actual);
 
-        return array_values(array_filter($partes, fn ($p) => trim($p) !== ''));
+        return array_values(array_filter($partes, fn ($p) => trim(strip_tags($p)) !== ''));
     }
 
     // Quita el token de cualquier texto (mensajes de error, salidas de comandos)
@@ -87,6 +98,98 @@ final class ClienteTelegram
         $texto = $token !== '' ? str_replace($token, '***', $texto) : $texto;
 
         return preg_replace('/bot\d+:[A-Za-z0-9_-]+/', 'bot***', $texto);
+    }
+
+    // Renglones, con los de sangría pegados al de arriba. Una unidad que no cabe sola se parte por caracteres, sin
+    // etiquetas (solo pasaría con un renglón larguísimo).
+    private static function unidades(string $texto, int $maximo): array
+    {
+        $unidades = [];
+
+        foreach (explode("\n", $texto) as $renglon) {
+            if (str_starts_with($renglon, ' ') && $unidades !== [] && end($unidades) !== '') {
+                $unidades[count($unidades) - 1] .= "\n".$renglon;
+            } else {
+                $unidades[] = $renglon;
+            }
+        }
+
+        // Un renglón que deja una etiqueta abierta (el título de "Ya empezaron") va pegado a lo que sigue
+        $juntas = [];
+        $pegar = false;
+
+        foreach ($unidades as $unidad) {
+            if ($pegar) {
+                $juntas[count($juntas) - 1] .= "\n".$unidad;
+                $pegar = $unidad === '';
+            } else {
+                $juntas[] = $unidad;
+                $pegar = self::abiertas($unidad) !== [];
+            }
+        }
+
+        $unidades = $juntas;
+        $largo = $maximo - 50;
+
+        return array_merge(...array_map(fn ($u) => mb_strlen($u) <= $largo ? [$u]
+            : array_map('e', mb_str_split(html_entity_decode(strip_tags($u)), $largo)), $unidades));
+    }
+
+    private static function ultimoBlanco(array $unidades): int
+    {
+        for ($i = count($unidades) - 1; $i > 0; $i--) {
+            if ($unidades[$i] === '') {
+                return $i;
+            }
+        }
+
+        return 0;
+    }
+
+    // Una parte: lo que quedó abierto de la anterior, sus renglones (sin blancos en las puntas) y los cierres
+    private static function cerrada(string $prefijo, array $unidades): string
+    {
+        while ($unidades !== [] && $unidades[0] === '') {
+            array_shift($unidades);
+        }
+
+        while ($unidades !== [] && end($unidades) === '') {
+            array_pop($unidades);
+        }
+
+        $html = $prefijo.implode("\n", $unidades);
+
+        return $html.implode('', array_map(fn ($t) => "</{$t[0]}>", array_reverse(self::abiertas($html))));
+    }
+
+    // Las etiquetas que quedaron abiertas, para abrirlas otra vez al empezar la parte siguiente
+    private static function reabrir(string $html): string
+    {
+        return implode('', array_column(self::abiertas($html), 1));
+    }
+
+    // [[nombre, etiqueta completa], ...] de las etiquetas abiertas sin cerrar (el texto de datos va escapado)
+    private static function abiertas(string $html): array
+    {
+        $pila = [];
+        preg_match_all('/<(\/?)([a-z]+)[^>]*>/i', $html, $etiquetas, PREG_SET_ORDER);
+
+        foreach ($etiquetas as [$completa, $cierra, $nombre]) {
+            if ($cierra === '') {
+                $pila[] = [$nombre, $completa];
+
+                continue;
+            }
+
+            for ($i = count($pila) - 1; $i >= 0; $i--) {
+                if ($pila[$i][0] === $nombre) {
+                    array_splice($pila, $i, 1);
+                    break;
+                }
+            }
+        }
+
+        return $pila;
     }
 
     // Una llamada con 10 s de tiempo máximo y 2 reintentos (solo si no hubo conexión o Telegram falló de su lado)

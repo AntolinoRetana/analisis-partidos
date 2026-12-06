@@ -14,7 +14,10 @@ use Illuminate\Support\Collection;
 // ve solo las suyas. Solo el resultado (ganada, perdida o anulada), el partido y el marcador.
 final class ResultadosDeApuestas
 {
-    private const ICONO = ['ganada' => '✅ Ganada', 'perdida' => '❌ Perdida', 'anulada' => '↩️ Anulada'];
+    private const ICONO = ['ganada' => '✅', 'perdida' => '❌', 'anulada' => '↩️'];
+
+    // Una selección de un fold que aún espera su resultado
+    private const ESPERA = '⏳';
 
     public function __construct(private Avisos $avisos) {}
 
@@ -49,51 +52,74 @@ final class ResultadosDeApuestas
 
     public static function texto(Collection $apuestas): string
     {
-        $renglones = ['<b>Resultados de tus apuestas</b>'];
+        $renglones = ['🏁 <b>Resultados de tus apuestas</b>'];
 
-        foreach ([Bet::REAL => 'Reales', Bet::PRACTICA => 'Práctica'] as $modo => $nombre) {
+        foreach ([Bet::REAL => '💵 <b>Reales</b>', Bet::PRACTICA => '🧪 <b>Práctica</b>'] as $modo => $titulo) {
             $delModo = $apuestas->where('mode', $modo);
 
             if ($delModo->isEmpty()) {
                 continue;
             }
 
-            $renglones[] = '';
-            $renglones[] = "<b>{$nombre}</b>";
+            array_push($renglones, '', $titulo.' · '.self::conteo($delModo));
 
             foreach ($delModo as $apuesta) {
-                $selecciones = $apuesta->selections;
-
-                if ($selecciones->count() === 1) {
-                    $renglones[] = e(self::ICONO[$apuesta->status].' · '.self::seleccion($selecciones->first()));
-                } else {
-                    $renglones[] = e(self::ICONO[$apuesta->status].' · Fold de '.$selecciones->count());
-
-                    foreach ($selecciones as $s) {
-                        $renglones[] = e('   • '.self::seleccion($s).(isset(self::ICONO[$s->outcome]) ? ' '.mb_substr(self::ICONO[$s->outcome], 0, 1) : ''));
-                    }
-                }
+                array_push($renglones, ...self::apuesta($apuesta));
             }
         }
 
         return implode("\n", $renglones);
     }
 
-    // "Arsenal 2-1 Chelsea · Resultado final: Arsenal" (sin partido guardado: lo que escribió el usuario)
-    private static function seleccion(BetSelection $s): string
+    // "1 ✅ 1 ❌" (solo los que haya)
+    private static function conteo(Collection $apuestas): string
+    {
+        $cuantas = $apuestas->countBy('status');
+
+        return collect(self::ICONO)->filter(fn ($icono, $estado) => $cuantas->has($estado))
+            ->map(fn ($icono, $estado) => "{$cuantas[$estado]} {$icono}")->implode(' ');
+    }
+
+    // Sencilla: "✅ <b>Leeds 2-1 Wolves</b>" y la opción debajo. Fold: "❌ <b>Fold de 3</b> · 2 de 3" y cada selección.
+    private static function apuesta(Bet $apuesta): array
+    {
+        $icono = self::ICONO[$apuesta->status];
+        $selecciones = $apuesta->selections;
+
+        if ($selecciones->count() === 1) {
+            [$partido, $opcion] = self::partes($selecciones->first());
+
+            return array_values(array_filter([
+                "{$icono} <b>".e($partido).'</b>',
+                $opcion !== '' ? '   '.e($opcion) : null,
+            ]));
+        }
+
+        $ganadas = $selecciones->where('outcome', 'ganada')->count();
+        $renglones = ["{$icono} <b>Fold de {$selecciones->count()}</b> · {$ganadas} de {$selecciones->count()}"];
+
+        foreach ($selecciones as $s) {
+            [$partido, $opcion] = self::partes($s);
+            $renglones[] = '   '.(self::ICONO[$s->outcome] ?? self::ESPERA).' '.e($opcion !== '' ? "{$partido} · {$opcion}" : $partido);
+        }
+
+        return $renglones;
+    }
+
+    // ["Arsenal 2-1 Chelsea", "Resultado final: Arsenal"] (sin partido guardado: lo que escribió el usuario)
+    private static function partes(BetSelection $s): array
     {
         $f = $s->fixture;
 
         if (! $f) {
-            return (string) $s->description;
+            return [(string) $s->description, ''];
         }
 
         $marcador = $f->home_goals === null || $f->away_goals === null ? 'vs' : "{$f->home_goals}-{$f->away_goals}";
-        $partido = "{$f->homeTeam->name} {$marcador} {$f->awayTeam->name}";
         $opcion = $s->market && $s->selection
             ? NombreDeOpcion::texto($s->market, $s->selection, $f->homeTeam->name, $f->awayTeam->name)
             : $s->description;
 
-        return $opcion ? "{$partido} · {$opcion}" : $partido;
+        return ["{$f->homeTeam->name} {$marcador} {$f->awayTeam->name}", (string) $opcion];
     }
 }

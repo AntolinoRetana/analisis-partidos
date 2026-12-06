@@ -286,23 +286,32 @@ de las cuotas. No copiar colores ni logos de Bet365.
   `config/services.php` ('telegram'). Sin token o sin chat no se manda nada: una nota en el log y todo sigue.
 - Cada envío: 10 s como máximo y 2 reintentos (solo sin conexión, 5xx o 429). Si falla, nota en el log **sin el token**
   (`ClienteTelegram::sinToken`) y se sigue: un aviso nunca detiene liquidar, la copia ni los pronósticos. Mensajes de
-  más de 4000 caracteres se parten por renglones. Texto en HTML de Telegram, escapado.
+  más de 4000 caracteres se parten entre partidos o entre ligas (un renglón con sangría va con el de arriba; un renglón
+  que deja una etiqueta abierta, con el siguiente), y cada parte cierra sus etiquetas (un `<blockquote>` se vuelve a
+  abrir en la parte siguiente). Texto en HTML de Telegram, escapado.
 - Nada se manda dos veces: tabla `avisos_telegram` (tipo + clave únicos, `App\Telegram\Avisos`). Se anota antes de
   enviar y se borra si el envío falla, para intentarlo después.
 - Avisos:
   - **Resumen del día** (`telegram:resumen`, en `ponerse-al-dia` justo después de `pronosticos:generar`, diaria desde las
     6:00; clave = el día): los partidos de hoy de la lista, con `PronosticoVigente`; de cada uno, las 2 mejores opciones
-    de Bet365 de nivel Alta o Media-alta, como la tarjeta (sin casi seguras ni remates). Agrupado por liga (orden de la
-    lista) y por hora: "09:00 · Arsenal – Chelsea · Resultado final: Arsenal · Alta". Sin ninguna: "Hoy no hay picks
-    Alta ni Media-alta." Si la laptop se encendió tarde se manda igual ese día, una vez; nunca días pasados. Si Telegram
-    falla, la tarea queda pendiente y se intenta la hora siguiente. `--ver` (y `--fecha=AAAA-MM-DD`) solo muestra el texto.
+    de Bet365 de nivel Alta o Media-alta, como la tarjeta (sin casi seguras ni remates). Formato (2026-12-06):
+    "☀️ Resumen · lunes 7 dic", "3 partidos · 6 picks (5 🟢 · 1 🟡)", cada liga con su bandera
+    (`presentacion.banderas`; las demás ⚽) en el orden de la lista, cada partido una vez ("`14:00` · **Sevilla –
+    Malaga**") con sus picks debajo con sangría (🟢 Alta, 🟡 Media-alta) y el pie "🟢 Alta · 🟡 Media-alta · Horas de El
+    Salvador". Los que ya empezaron al enviarlo van al final en `<blockquote expandable>` "⏱ Ya empezaron (N)" (si son
+    todos, "Todos los partidos de hoy ya empezaron"). Sin ninguno: "Hoy no hay picks Alta ni Media-alta. 😴". Si la
+    laptop se encendió tarde se manda igual ese día, una vez; nunca días pasados. Si Telegram falla, la tarea queda
+    pendiente y se intenta la hora siguiente. `--ver` muestra el texto tal como se envía (con etiquetas); `--prueba` lo
+    manda sin anotarlo en `avisos_telegram` (el de verdad sigue pendiente); los dos aceptan `--fecha=AAAA-MM-DD`.
   - **Resultados de apuestas** (`ResultadosDeApuestas`, después de `apuestas:liquidar` y de `resultados:recientes`):
     las liquidadas en los últimos 3 días aún sin avisar (clave = id de la apuesta), en un solo mensaje, reales y
-    práctica aparte: "✅ Ganada · Leeds 2-1 Wolves · Resultado final: Leeds" (folds con cada selección). Un solo chat:
+    práctica aparte ("🏁 Resultados de tus apuestas", "💵 Reales · 1 ✅ 1 ❌", "🧪 Práctica · 1 ✅"): sencilla
+    "✅ **Leeds 2-1 Wolves**" con la opción debajo; fold "❌ **Fold de 3** · 2 de 3" (acertadas de todas) con cada
+    selección (✅ / ❌ / ↩️, ⏳ si aún espera), partido con marcador y opción. Un solo chat:
     son las apuestas del administrador (el primero por id), porque cada usuario ve solo las suyas.
   - **Fallos** (`FallosDelSistema`, uno por día y motivo): `base:copia` falló; la última copia tiene más de 36 horas o
     no hay ninguna (al final de cada `ponerse-al-dia`); una tarea de `ponerse-al-dia` terminó con error (nombre y el
-    último renglón de su salida, 160 caracteres, sin claves del `.env`). La copia y las tareas `telegram:*` no mandan
+    último renglón de su salida, 160 caracteres, sin claves del `.env`, dentro de `<code>`). La copia y las tareas `telegram:*` no mandan
     el aviso de tarea.
 - Nunca cuotas: `CuotasSeparadasTest` revisa `app/Telegram` y sus comandos (no leen ni muestran cuota, monto ni
   ganancia) y una prueba comprueba que el texto de resultados no lleva la cuota anotada.
