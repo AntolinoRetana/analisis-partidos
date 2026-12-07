@@ -32,6 +32,9 @@ return [
         'practica:automatica' => ['cada' => 'semana', 'depende' => ['csv:importar']],
         // Resultado final sin esperar al día siguiente: si no hay partidos pendientes, no consulta nada
         'resultados:recientes' => ['cada' => 'hora', 'depende' => []],
+        // Copas: "Si jugaran como en sus ligas" de los partidos por jugar y, de los ya jugados, lo que pasó (solo si
+        // hay datos reales). Solo presentación, tabla aparte; no gasta consultas.
+        'referencia:ligas' => ['cada' => 'dia', 'depende' => ['csv:importar', 'datos:actualizar', 'csv:recientes']],
         // "Cómo llegan": lo que esperaba el modelo en los partidos jugados sin pronóstico (solo presentación; una
         // tabla aparte que solo lee el reporte). Solo calcula los nuevos; va al final porque es lo menos urgente.
         'esperados:pasados' => ['cada' => 'dia', 'depende' => ['csv:importar', 'datos:actualizar', 'csv:recientes']],

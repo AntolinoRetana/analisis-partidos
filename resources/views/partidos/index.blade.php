@@ -235,6 +235,14 @@
                                                 </div>
                                             @endif
                                         </div>
+                                        {{-- Copas: "Si jugaran como en sus ligas" (referencia guardada, solo si hay datos; no es pronóstico) --}}
+                                        @php($ref = $f->season->competition->type === 'copa' ? $f->referenciaLigas : null)
+                                        @php($refs = $ref ? array_filter(['🚩' => $ref->total('corners'), '👟' => $ref->total('remates'), '🎯' => $ref->total('remates_a_puerta')], fn ($x) => $x !== null) : [])
+                                        @if ($refs)
+                                            <p data-ref-ligas class="text-[11px] text-secundario tabular-nums" title="Si jugaran como en sus ligas: referencia sin ajuste por fuerza de liga, no es pronóstico">
+                                                Ref. ligas: {{ collect($refs)->map(fn ($x, $i) => $i.' '.number_format($x, 1))->implode(' · ') }}
+                                            </p>
+                                        @endif
                                     </div>
                                 @endif
 

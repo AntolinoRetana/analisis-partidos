@@ -61,7 +61,7 @@ final class CasaYFuera
     }
 
     // ['favor' => , 'contra' => ] del equipo en ese partido, o null si falta algún dato
-    private static function numeros(Fixture $f, int $equipo, ?array $columnas): ?array
+    public static function numeros(Fixture $f, int $equipo, ?array $columnas): ?array
     {
         $rival = $f->home_team_id === $equipo ? $f->away_team_id : $f->home_team_id;
 

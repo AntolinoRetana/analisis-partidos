@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
 
 class Fixture extends Model
@@ -93,6 +94,12 @@ class Fixture extends Model
     public function absenceDoubts(): HasMany
     {
         return $this->hasMany(AbsenceDoubt::class);
+    }
+
+    // "Si jugaran como en sus ligas" (copas; solo presentación)
+    public function referenciaLigas(): HasOne
+    {
+        return $this->hasOne(ReferenciaLigas::class);
     }
 
     public function stats(): HasMany

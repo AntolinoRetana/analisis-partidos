@@ -139,6 +139,12 @@ return [
     ],
 
     // Reporte, "Esta temporada · local en casa vs visita fuera": con menos partidos, "pocos datos" en gris
+    // "Si jugaran como en sus ligas" (copas): referencia de los partidos por jugar de estos días (como los
+    // pronósticos). Solo para ver; se guarda aparte en referencia_ligas.
+    'referencia_ligas' => [
+        'dias' => 7,
+    ],
+
     'casa_y_fuera' => [
         'partidos_minimo' => 4,
     ],

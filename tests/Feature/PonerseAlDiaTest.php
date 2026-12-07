@@ -28,8 +28,8 @@ beforeEach(function () {
         }
     });
 
-    // esperados:pasados, base:copia (al final de la lista) y telegram:resumen se prueban aparte, abajo
-    config(['tareas.lista' => array_diff_key(config('tareas.lista'), ['esperados:pasados' => true, 'base:copia' => true, 'telegram:resumen' => true])]);
+    // referencia:ligas, esperados:pasados, base:copia (al final de la lista) y telegram:resumen se prueban aparte, abajo
+    config(['tareas.lista' => array_diff_key(config('tareas.lista'), ['referencia:ligas' => true, 'esperados:pasados' => true, 'base:copia' => true, 'telegram:resumen' => true])]);
     $this->tareas = app(TareasProgramadas::class);
     $this->correr = function () {
         $this->corridas = [];
@@ -255,10 +255,11 @@ it('con la base de verdad responde al primer intento, sin esperar', function () 
     Sleep::assertNeverSlept();
 });
 
-it('esperados:pasados y la copia de la base corren cada día, al final', function () {
+it('la referencia de copas, esperados:pasados y la copia de la base corren cada día, al final', function () {
     $lista = require base_path('config/tareas.php');
 
-    expect(array_slice(array_keys($lista['lista']), -2))->toBe(['esperados:pasados', 'base:copia'])
+    expect(array_slice(array_keys($lista['lista']), -3))->toBe(['referencia:ligas', 'esperados:pasados', 'base:copia'])
+        ->and($lista['lista']['referencia:ligas'])->toBe(['cada' => 'dia', 'depende' => ['csv:importar', 'datos:actualizar', 'csv:recientes']])
         ->and($lista['lista']['base:copia'])->toBe(['cada' => 'dia', 'depende' => []])
         ->and($lista['lista']['esperados:pasados'])->toBe(['cada' => 'dia', 'depende' => ['csv:importar', 'datos:actualizar', 'csv:recientes']]);
 });

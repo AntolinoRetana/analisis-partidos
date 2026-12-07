@@ -164,6 +164,28 @@ de las cuotas. No copiar colores ni logos de Bet365.
     negrita el ganador), rachas ("5 victorias seguidas de Arsenal", "Arsenal no pierde desde mayo de 2022 (8 duelos)",
     empates seguidos) y promedios de goles, córners y tarjetas del partido. En `/historial`, "Más detalles": "Derbis y
     los demás" (Derbis contra Otros, las columnas de "Por nivel"); solo para medir, el modelo no los trata distinto.
+  - **Copas: En su liga, En esta Champions y referencia** (2026-12-07; en los partidos de copa reemplazan a "Esta
+    temporada"). Solo presentación: no cambian el modelo cruzado, los niveles, el fantasma ni Telegram.
+    - "En su liga" (`EnSuLiga`, `partidos/_en_su_liga`): la liga de cada equipo con la regla del cruzado
+      (`FuerzaEnSuLiga::ligaDe`, sin calcular fuerzas), temporada de ese partido, jugados antes del inicio. Goles,
+      córners, remates, al arco y tarjetas por partido, a favor – en contra: el local en casa y la visita fuera ("Ver
+      todos" cambia a todos sus partidos), al lado del promedio de su liga (locales en casa, visitas fuera o cada equipo
+      en todo). "—" y "sin datos de su liga" si su liga no trae el dato (las `new/` solo traen el marcador). Chip ámbar
+      "Ligas distintas: los números no se comparan directo". Al 2026-12-07, de los 36 de la Champions: 29 con todo, 3
+      solo goles (LASK, Bodø/Glimt, Viking) y 4 sin liga (Sabah, Shakhtar, Slavia, Slovan).
+    - "En esta Champions" (`EnEstaCopa`, `partidos/_en_esta_copa`; el nombre corto de la copa): sus partidos anteriores
+      en esa competición y temporada (G/E/P, marcador, rival, casa/fuera/neutral, MT, fecha) y goles por partido.
+      Córners y remates: "—" (sin datos de copa en el plan gratis).
+    - "Si jugaran como en sus ligas" (`ReferenciaDeLigas`, `partidos/_referencia_ligas`): cada equipo = (lo que hace a
+      favor en su liga + lo que recibe el rival en la suya) / 2, con el local en casa y la visita fuera; el total, la suma.
+      Goles, córners, remates, al arco y tarjetas. Sin nivel, sin probabilidades, sin "+", con "Referencia sin ajuste
+      por fuerza de liga: no es pronóstico". Se guarda en `referencia_ligas` (aparte, como `esperados_pasados`) con
+      `referencia:ligas` (diaria en `ponerse-al-dia`, antes de `esperados:pasados`; partidos de copa de los próximos 7
+      días, `presentacion.referencia_ligas`; hasta el inicio, después queda fija) y, ya jugado, lo que pasó solo si hay
+      datos reales (en la Champions con el plan gratis, solo goles). Ni el modelo, el historial, el fantasma,
+      `dinero_real`, Telegram ni las apuestas la leen (`EnSuLigaTest`). Es para revisar en enero si sirve.
+    - Tarjeta de la lista (copas): debajo de los cuadros, "Ref. ligas: 🚩 9.7 · 👟 27.3 · 🎯 9.8" de lo guardado, solo
+      si hay datos.
   - Debajo, "Más datos del partido" (en PC, 3 columnas): xG, tabla, fuerza o tipo de cambio, goles, córners, tarjetas,
     remates, remates al arco, goleadores, patrones, rachas, datos que faltan y árbitro (administrador).
   - **Rango completo de líneas** (2026-12-04, `Services/Presentacion/RangoDeLineas`, parcial `partidos/_rango_de_lineas`):
@@ -252,7 +274,7 @@ de las cuotas. No copiar colores ni logos de Bet365.
   las 6:00; ver "Fase 6A"), `historial:marcar` y
   `apuestas:liquidar` (diarias, desde las 00:00) y
   `practica:automatica` (semanal; vuelve a correr si `csv:importar` termina bien después), `resultados:recientes`
-  (cada hora), `esperados:pasados` (diaria; solo para "Cómo llegan") y `base:copia` (diaria, la última; ver "Copias de
+  (cada hora), `referencia:ligas` (diaria; copas, solo presentación), `esperados:pasados` (diaria; solo para "Cómo llegan") y `base:copia` (diaria, la última; ver "Copias de
   seguridad"), en hora de El Salvador. Lista y dependencias en `config/tareas.php`; no toca el modelo ni la huella.
 - **Arranque seguro (2026-12-04):** antes de correr nada, `ponerse-al-dia` espera a que la base responda (reintenta cada
   3 segundos, máximo 90; `tareas.espera_base`). Si no responde, avisa y la corrida de la hora siguiente lo intenta otra

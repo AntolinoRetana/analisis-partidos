@@ -105,7 +105,14 @@
             <div class="grid gap-4 lg:grid-cols-3 lg:items-start">
                 <div class="space-y-4 min-w-0">
                     @include('partidos._como_llegan')
-                    @include('partidos._casa_y_fuera')
+                    {{-- Copas: cada equipo en su liga, en esta copa y la referencia; ligas: esta temporada --}}
+                    @if ($enSuLiga)
+                        @include('partidos._en_su_liga')
+                        @include('partidos._en_esta_copa')
+                        @include('partidos._referencia_ligas')
+                    @else
+                        @include('partidos._casa_y_fuera')
+                    @endif
                 </div>
                 @include('partidos._tabla')
                 @include('partidos._duelo_directo', ['plegado' => ! $derbi])
@@ -133,7 +140,13 @@
                     <div class="order-3 space-y-4 min-w-0">
                         @include('partidos._bajas')
                         @include('partidos._como_llegan')
-                        @include('partidos._casa_y_fuera')
+                        @if ($enSuLiga)
+                            @include('partidos._en_su_liga')
+                            @include('partidos._en_esta_copa')
+                            @include('partidos._referencia_ligas')
+                        @else
+                            @include('partidos._casa_y_fuera')
+                        @endif
                     </div>
                 </div>
 

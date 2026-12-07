@@ -18,12 +18,15 @@ use App\Services\Presentacion\ConfianzaDelPartido;
 use App\Services\Presentacion\CuotasDeReferencia;
 use App\Services\Presentacion\DiasDeLaLista;
 use App\Services\Presentacion\DueloDirecto;
+use App\Services\Presentacion\EnEstaCopa;
+use App\Services\Presentacion\EnSuLiga;
 use App\Services\Presentacion\EsperadosPasados;
 use App\Services\Presentacion\FormaDelEquipo;
 use App\Services\Presentacion\FuerzaDelRival;
 use App\Services\Presentacion\JugadoresDeLaBaja;
 use App\Services\Presentacion\LoDestacado;
 use App\Services\Presentacion\MejoresOpciones;
+use App\Services\Presentacion\ReferenciaDeLigas;
 use App\Services\Presentacion\ResumenDelPartido;
 use App\Services\Presentacion\SinPronostico;
 use App\Services\Presentacion\TiposDeMercado;
@@ -54,7 +57,7 @@ class PartidoController extends Controller
         $faltan = $request->query('faltan') === '1';
         $desde = now()->local()->startOfDay()->utc();
 
-        $partidos = Fixture::with(['homeTeam', 'awayTeam', 'season.competition', 'predictions.markets', 'absences', 'absenceDoubts'])
+        $partidos = Fixture::with(['homeTeam', 'awayTeam', 'season.competition', 'predictions.markets', 'absences', 'absenceDoubts', 'referenciaLigas'])
             ->deCompeticionesSeguidas()
             ->whereBetween('kickoff_at', [$desde, $desde->copy()->addDays($dias)])
             ->whereNotIn('status', ['PST', 'CANC'])
@@ -199,6 +202,7 @@ class PartidoController extends Controller
                 'visita' => JugadoresDeLaBaja::plantilla($partido->away_team_id, $jugadores['visita']),
             ] : [],
             'dudas' => $partido->absenceDoubts()->orderBy('id')->get(),
+            ...$this->deCopa($partido, $competicion->type === 'copa'),
             // "Kane ❌ · Davies ⚠️"
             'chipsDeBajas' => JugadoresDeLaBaja::chips($partido->load('absences', 'absenceDoubts')),
             'arbitros' => $competicion->type === 'liga' ? $this->arbitros($competicion) : [],
@@ -238,5 +242,29 @@ class PartidoController extends Controller
     {
         return Fixture::whereHas('season', fn ($q) => $q->where('competition_id', $competicion->id))
             ->whereNotNull('referee')->distinct()->orderBy('referee')->pluck('referee')->all();
+    }
+
+    // Partidos de copa: "En su liga", "En esta Champions" y "Si jugaran como en sus ligas" (solo presentación).
+    // La referencia: por jugar, la de ahora; ya empezado, la guardada antes del inicio (con lo que pasó).
+    private function deCopa(Fixture $partido, bool $esCopa): array
+    {
+        if (! $esCopa) {
+            return ['enSuLiga' => null, 'enEstaCopa' => null, 'referencia' => null];
+        }
+
+        $enSuLiga = app(EnSuLiga::class)->de($partido);
+        $guardada = $partido->referenciaLigas;
+
+        return [
+            'enSuLiga' => $enSuLiga,
+            'enEstaCopa' => app(EnEstaCopa::class)->de($partido),
+            'referencia' => $this->porJugar($partido)
+                ? ['esperado' => ReferenciaDeLigas::calcular($enSuLiga), 'real' => null]
+                : ($guardada ? [
+                    'esperado' => collect(ReferenciaDeLigas::DATOS)->mapWithKeys(fn ($d) => [$d => $guardada->{"{$d}_local"} === null ? null
+                        : ['local' => $guardada->{"{$d}_local"}, 'visita' => $guardada->{"{$d}_visita"}]])->all(),
+                    'real' => collect(ReferenciaDeLigas::DATOS)->mapWithKeys(fn ($d) => [$d => $guardada->{"real_{$d}"}])->all(),
+                ] : null),
+        ];
     }
 }
