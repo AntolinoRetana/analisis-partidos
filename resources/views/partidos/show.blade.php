@@ -121,8 +121,10 @@
         @else
             {{-- Tres columnas en pantallas grandes; en el celular se apila: resumen, opciones y después los números --}}
             {{-- En el celular (una columna): resumen, opciones y después bajas, cómo llegan y los números. En PC, tres columnas. --}}
-            <div class="grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)_330px] xl:items-start">
-                <div class="contents xl:block xl:space-y-4 xl:min-w-0">
+            {{-- En copa (casi todo Baja, "Confianza por mercado" queda corta) las tarjetas de copa van en PC debajo, en el centro
+                 y la derecha: la columna izquierda ocupa las dos filas y la segunda fila toma el resto (1fr) --}}
+            <div @class(['grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)_330px] xl:items-start', 'xl:grid-rows-[auto_1fr]' => $enSuLiga])>
+                <div @class(['contents xl:block xl:space-y-4 xl:min-w-0', 'xl:row-span-2' => $enSuLiga])>
                     <div class="order-1 space-y-4 min-w-0">
                         <x-tarjeta titulo="En resumen">
                             <ul class="space-y-2 text-sm text-texto">
@@ -140,15 +142,23 @@
                     <div class="order-3 space-y-4 min-w-0">
                         @include('partidos._bajas')
                         @include('partidos._como_llegan')
-                        @if ($enSuLiga)
-                            @include('partidos._en_su_liga')
-                            @include('partidos._en_esta_copa')
-                            @include('partidos._referencia_ligas')
-                        @else
+                        @unless ($enSuLiga)
                             @include('partidos._casa_y_fuera')
-                        @endif
+                        @endunless
                     </div>
                 </div>
+
+                {{-- Copa: en el celular siguen a "Cómo llegan" (mismo orden); en PC, una fila de 3 columnas desde 1536 px. A 1280,
+                     2 columnas: "En su liga" sola y las otras dos apiladas al lado (así no queda hueco) --}}
+                @if ($enSuLiga)
+                    <div class="order-3 grid gap-4 min-w-0 xl:order-none xl:col-start-2 xl:col-span-2 xl:row-start-2 xl:grid-cols-2 xl:items-start 2xl:grid-cols-3" data-copa-abajo>
+                        @include('partidos._en_su_liga')
+                        <div class="grid gap-4 min-w-0 2xl:contents">
+                            @include('partidos._en_esta_copa')
+                            @include('partidos._referencia_ligas')
+                        </div>
+                    </div>
+                @endif
 
                 <div class="order-2 flex flex-col gap-4 min-w-0 xl:order-none">
                     @if ($c)
@@ -244,6 +254,16 @@
 
             {{-- El resto de los números, debajo --}}
             <h2 class="pt-2 text-sm font-semibold uppercase tracking-wide text-secundario">Más datos del partido</h2>
+            @php($rango = \App\Services\Presentacion\RangoDeLineas::de($p))
+            {{-- En copa, los conteos sin datos no llevan una tarjeta cada uno: una sola línea dice por qué y a dónde mirar --}}
+            @php($sinDatos = fn (string $dato) => ! isset($m["{$dato}_total"], $rango[$dato]))
+            @php($juntos = $enSuLiga ? array_filter($conteos, $sinDatos, ARRAY_FILTER_USE_KEY) : [])
+            @if ($juntos)
+                <p class="rounded-fila border border-borde bg-tarjeta px-4 py-3 text-sm text-secundario" data-conteos-sin-datos>
+                    Córners, tarjetas y remates: sin datos de copa. Mira
+                    <a href="#referencia-ligas" class="font-semibold text-acento underline">«Si jugaran como en sus ligas»</a>.
+                </p>
+            @endif
             <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3 md:items-start">
                 @if (! empty($d['xg']))
                     <x-tarjeta titulo="Segunda lectura con xG">
@@ -288,7 +308,6 @@
                 @endif
 
                 {{-- Rango completo de líneas (RangoDeLineas): solo para ver, no se guarda ni tiene nivel si el modelo no la guarda --}}
-                @php($rango = \App\Services\Presentacion\RangoDeLineas::de($p))
                 @php($notaRango = 'Las líneas sin nivel son solo para ver el rango: el modelo no las ha probado.')
                 <x-tarjeta titulo="Goles · todas las líneas" class="min-w-0">
                     <p class="text-sm text-secundario">
@@ -303,9 +322,9 @@
                     @endforeach
                 </x-tarjeta>
 
-                @foreach ($conteos as $dato => $titulo)
+                @foreach (array_diff_key($conteos, $juntos) as $dato => $titulo)
                     <x-tarjeta :titulo="$titulo" class="min-w-0">
-                        @if (! isset($m["{$dato}_total"], $rango[$dato]))
+                        @if ($sinDatos($dato))
                             <p class="text-sm text-secundario">Sin datos.</p>
                         @else
                             <p class="text-sm text-secundario">

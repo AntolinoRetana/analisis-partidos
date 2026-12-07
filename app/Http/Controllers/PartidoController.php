@@ -186,7 +186,7 @@ class PartidoController extends Controller
             'calendario' => Calendario::de(collect([$partido]), sinLimite: true)[$partido->id],
             'tabla' => $tabla,
             'ligas' => $p?->model === 'cruzado' ? Competition::whereIn('id', [$p->details['local']['liga'], $p->details['visita']['liga']])->get()->keyBy('id') : collect(),
-            'faltan' => $p ? array_map(fn ($c) => config("modelo.faltan.{$c}", $c), $p->missing) : [],
+            'faltan' => $p ? $this->faltan($p->missing, $partido->absences()->count()) : [],
             // Nivel de cada opción, patrones y rachas (los dos últimos, solo información)
             'confianza' => $p ? new ConfianzaDelPartido($p, $local, $visita) : null,
             'porJugar' => $this->porJugar($partido),
@@ -231,6 +231,16 @@ class PartidoController extends Controller
         $inicio = $f->kickoff_at->local()->format('H:i');
 
         return ($desde === null || $inicio >= $desde) && ($hasta === null || $inicio < $hasta);
+    }
+
+    // "Datos que faltan" con su nombre en pantalla; si hay bajas marcadas a mano, cuántas (solo el texto)
+    private function faltan(array $codigos, int $bajas): array
+    {
+        return array_map(function (string $c) use ($bajas) {
+            $texto = config("modelo.faltan.{$c}", $c);
+
+            return $c === 'lesionados' && $bajas > 0 ? "{$texto} (marcadas a mano: {$bajas})" : $texto;
+        }, $codigos);
     }
 
     private function porJugar(Fixture $partido): bool

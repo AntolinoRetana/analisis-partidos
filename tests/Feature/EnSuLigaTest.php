@@ -151,6 +151,40 @@ it('en la tarjeta de la lista: una línea chica "Ref. ligas" solo si hay datos',
         ->and($html)->toContain('Ref. ligas: 🚩 8.5 · 👟 25.5 · 🎯 8.5');
 });
 
+it('en PC, las tarjetas de copa van debajo de "Confianza por mercado"; los conteos sin datos, en una sola línea', function () {
+    $ligaA = Competition::where('name', 'La Liga')->value('id');
+    $ligaB = Competition::where('name', 'Eliteserien')->value('id');
+    $lado = fn ($liga) => ['liga' => $liga, 'factor_liga' => 1.2, 'ataque' => 1.1, 'recibe' => 0.9];
+    $p = Prediction::create(['fixture_id' => $this->ab->id, 'model_version' => config('modelo.version'), 'fingerprint' => 'x', 'model' => 'cruzado',
+        'data_until' => '2026-12-01', 'expected_home' => 1.5, 'expected_away' => 1.1,
+        'missing' => ['corners', 'tarjetas', 'remates', 'remates_a_puerta', 'lesionados', 'alineaciones'],
+        'details' => ['neutral' => false, 'local' => $lado($ligaA), 'visita' => $lado($ligaB), 'goleadores' => ['local' => [], 'visita' => []]]]);
+    foreach (['local' => 0.45, 'empate' => 0.27, 'visita' => 0.28] as $o => $x) {
+        $p->markets()->create(['market' => '1x2', 'selection' => $o, 'probability' => $x, 'confidence' => 'baja', 'usual' => 0.4]);
+    }
+    $ver = fn () => $this->actingAs($this->admin)->get("/partidos/{$this->ab->id}")->assertOk();
+
+    $html = $ver()->assertSeeInOrder(['Cómo llegan', 'data-copa-abajo', 'En su liga', 'En esta Champions', 'Si jugaran como en sus ligas',
+        'Goles · Más/Menos de', 'Más datos del partido', 'Córners, tarjetas y remates: sin datos de copa.', '«Si jugaran como en sus ligas»'], false)
+        ->getContent();
+    // La columna izquierda ocupa las dos filas; la de copa va en el centro y la derecha, 3 columnas desde 2xl
+    expect($html)->toContain('xl:grid-rows-[auto_1fr]')->toContain('xl:row-span-2')
+        ->toContain('xl:col-start-2 xl:col-span-2 xl:row-start-2 xl:grid-cols-2 xl:items-start 2xl:grid-cols-3')
+        ->toContain('href="#referencia-ligas"')->toContain('id="referencia-ligas"')
+        // Sin tarjetas de conteos que solo dicen "Sin datos."
+        ->not->toContain('Tiros de esquina</h3>')->not->toContain('Tarjetas (amarillas y rojas)</h3>')
+        ->not->toContain('Remates</h3>')->not->toContain('Remates al arco</h3>')
+        ->and(substr_count($html, 'data-copa-abajo'))->toBe(1)
+        ->and(substr_count($html, 'data-en-su-liga="data-en-su-liga"'))->toBe(1)
+        ->and($html)->toContain('<li>Lesionados y sancionados</li>')->not->toContain('No cuenta las bajas marcadas.');
+
+    // Con bajas marcadas: "Datos que faltan" dice cuántas y la referencia avisa que no las cuenta
+    foreach (['X', 'Y', 'Z'] as $jugador) {
+        $this->ab->absences()->create(['team_id' => $this->e['A1']->id, 'player_name' => $jugador, 'position' => 'defensa', 'impact' => 'medio']);
+    }
+    $ver()->assertSee('Lesionados y sancionados (marcadas a mano: 3)')->assertSee('No cuenta las bajas marcadas.');
+});
+
 it('la referencia y "En su liga" no entran en nada del modelo, el historial, el fantasma, Telegram ni las apuestas', function () {
     $carpetas = ['Futbol', 'Services/Historial', 'Services/Pronosticos', 'Evaluacion', 'Telegram', 'Apuestas'];
 

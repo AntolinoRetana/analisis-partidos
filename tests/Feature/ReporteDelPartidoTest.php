@@ -213,3 +213,26 @@ it('ingresar sin marcador no borra un resultado ya guardado', function () {
 
     expect($jugado->fresh()->only(['status', 'home_goals']))->toBe(['status' => 'FT', 'home_goals' => $jugado->home_goals]);
 });
+
+it('una página de liga no cambia con los ajustes de copa; solo "Datos que faltan" cuenta las bajas marcadas', function () {
+    $ver = fn () => $this->actingAs($this->usuario)->get("/partidos/{$this->partido->id}")->assertOk()->getContent();
+    $html = $ver();
+
+    // Mismas tres columnas, sin la fila de copa ni la línea que junta los conteos
+    expect($html)->toContain('grid gap-4 xl:grid-cols-[320px_minmax(0,1fr)_330px] xl:items-start"')
+        ->not->toContain('xl:grid-rows-[auto_1fr]')->not->toContain('xl:row-span-2')
+        ->not->toContain('data-copa-abajo')->not->toContain('data-conteos-sin-datos')
+        ->not->toContain('data-referencia-ligas')->not->toContain('sin datos de copa')
+        // Cada conteo sigue con su tarjeta ("Sin datos." en estos datos) y "Esta temporada" en su lugar
+        ->and(substr_count($html, 'Sin datos.'))->toBeGreaterThanOrEqual(4)
+        ->and($html)->toContain('Tiros de esquina</h3>')->toContain('Tarjetas (amarillas y rojas)</h3>')
+        ->toContain('Remates</h3>')->toContain('Remates al arco</h3>')->toContain('Esta temporada')
+        ->toContain('<li>Lesionados y sancionados</li>');
+
+    // Con 2 bajas marcadas a mano
+    foreach (['Saka', 'Rice'] as $jugador) {
+        $this->partido->absences()->create(['team_id' => $this->equipos[0]->id, 'player_name' => $jugador, 'position' => 'ataque', 'impact' => 'bajo']);
+    }
+    expect($ver())->toContain('<li>Lesionados y sancionados (marcadas a mano: 2)</li>')
+        ->not->toContain('No cuenta las bajas marcadas.');
+});

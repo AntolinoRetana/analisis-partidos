@@ -186,6 +186,14 @@ de las cuotas. No copiar colores ni logos de Bet365.
       `dinero_real`, Telegram ni las apuestas la leen (`EnSuLigaTest`). Es para revisar en enero si sirve.
     - Tarjeta de la lista (copas): debajo de los cuadros, "Ref. ligas: 🚩 9.7 · 👟 27.3 · 🎯 9.8" de lo guardado, solo
       si hay datos.
+    - **Acomodo en copa (2026-12-07, solo presentación):** en `xl` las tres tarjetas de copa van en una fila debajo de
+      "Confianza por mercado", en el centro y la derecha (`data-copa-abajo`; la columna izquierda ocupa las dos filas con
+      `xl:grid-rows-[auto_1fr]`): 3 columnas desde `2xl`; a 1280, "En su liga" y al lado las otras dos apiladas. En el
+      celular, el mismo orden de antes (después de "Cómo llegan"). Las tarjetas de córners, tarjetas, remates y remates al
+      arco que solo dirían "Sin datos." se juntan en una línea arriba de "Más datos": "Córners, tarjetas y remates: sin
+      datos de copa. Mira «Si jugaran como en sus ligas»" (enlace a `#referencia-ligas`). Con bajas marcadas, la
+      referencia dice "No cuenta las bajas marcadas." Las páginas de liga no cambian (`ReporteDelPartidoTest`).
+    - "Datos que faltan" (liga y copa): con bajas marcadas a mano, "Lesionados y sancionados (marcadas a mano: N)".
   - Debajo, "Más datos del partido" (en PC, 3 columnas): xG, tabla, fuerza o tipo de cambio, goles, córners, tarjetas,
     remates, remates al arco, goleadores, patrones, rachas, datos que faltan y árbitro (administrador).
   - **Rango completo de líneas** (2026-12-04, `Services/Presentacion/RangoDeLineas`, parcial `partidos/_rango_de_lineas`):

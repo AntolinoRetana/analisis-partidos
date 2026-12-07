@@ -7,7 +7,7 @@
     $hay = collect($esp)->filter()->isNotEmpty();
 @endphp
 
-<x-tarjeta class="min-w-0" data-referencia-ligas>
+<x-tarjeta class="min-w-0 scroll-mt-28" id="referencia-ligas" data-referencia-ligas>
     <h2 class="text-base font-semibold text-texto">Si jugaran como en sus ligas</h2>
     @if (! $hay)
         <p class="mt-2 text-sm text-secundario">— sin datos de su liga.</p>
@@ -45,5 +45,9 @@
         </table>
     @endif
     <p class="mt-2 text-xs text-ambar">Referencia sin ajuste por fuerza de liga: no es pronóstico.</p>
+    {{-- Las bajas solo ajustan el pronóstico; esta referencia sale de los promedios de liga --}}
+    @if ($bajas->isNotEmpty())
+        <p class="mt-1 text-xs text-secundario" data-referencia-sin-bajas>No cuenta las bajas marcadas.</p>
+    @endif
     <p class="mt-1 text-xs text-apagado">Promedio de lo que hace cada equipo en su liga (local en casa, visita fuera) y lo que recibe el rival en la suya. Se guarda para revisar en enero si sirve.</p>
 </x-tarjeta>
