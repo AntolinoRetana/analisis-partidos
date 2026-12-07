@@ -108,7 +108,7 @@ de las cuotas. No copiar colores ni logos de Bet365.
 - **Reporte (2026-12-04):**
   - Cabecera grande. Izquierda: liga, jornada, fecha y hora; "Local vs Visita" grande; "Final: 2-1" si terminó; barra
     1X2 de 10 px con los tres % debajo; insignias "Favorito: X" (o "Partido parejo"), estado de las bajas, árbitro y
-    campo neutral; botones "Anotar apuesta" (turquesa lleno) y "Agregar al fold" (borde turquesa). Derecha (solo en
+    campo neutral; botones "Anotar apuesta" (turquesa lleno), "Agregar al fold" y "Crear apuesta" (borde turquesa). Derecha (solo en
     `xl`): "Lo que se espera" (`partidos/_lo_que_se_espera`), tabla con filas Goles, Córners, Tarjetas, Remates y Remates
     al arco y columnas Total, local y visitante, con 1 decimal, de lo guardado en el pronóstico (`expected_home/away` y
     `details.conteos`, vía `CabeceraDelPartido::de`; nada se calcula en la vista). Las filas sin dato no salen (copas:
@@ -185,7 +185,8 @@ de las cuotas. No copiar colores ni logos de Bet365.
   (`x-resultado-de-opcion`). En el reporte, `x-opcion-en-caja` (sin el mercado, que va en el recuadro): nivel, opción,
   nota (ámbar o "Pierdes con empate"), porcentaje con "+14 sobre lo normal" pequeño debajo, ✓/✗ y, si el partido no
   ha empezado, botón "+" de 44 px que agrega la opción a Mi fold con la acción que ya existía (`POST
-  /partidos/{id}/fold`, con `volver_al_reporte`: vuelve al reporte con "Agregada al fold: … Mi fold: N."). Los nombres salen de `NombreDeOpcion::partes` (los códigos internos no cambian):
+  /partidos/{id}/fold`, con `volver_al_reporte`: vuelve al reporte con "Agregada al fold: … Mi fold: N."; si su partido
+  ya está en Mi fold, se suma a esa pata como otra condición). Los nombres salen de `NombreDeOpcion::partes` (los códigos internos no cambian):
   Resultado final (equipo o Empate); Doble oportunidad "A o Empate" / "Empate o B" / "A o B" con la nota de cuándo se
   pierde; Goles · Más/Menos de; Ambos equipos anotarán (Sí/No); "{equipo} · Anotará"; "{equipo} · Goles Más/Menos de";
   Tiros de esquina, Tarjetas, Remates y Remates al arco (total, "{equipo} · dato" y "dato · Mayor número", con Empate);
@@ -327,8 +328,10 @@ de las cuotas. No copiar colores ni logos de Bet365.
   - **Resultados de apuestas** (`ResultadosDeApuestas`, después de `apuestas:liquidar` y de `resultados:recientes`):
     las liquidadas en los últimos 3 días aún sin avisar (clave = id de la apuesta), en un solo mensaje, reales y
     práctica aparte ("🏁 Resultados de tus apuestas", "💵 Reales · 1 ✅ 1 ❌", "🧪 Práctica · 1 ✅"): sencilla
-    "✅ **Leeds 2-1 Wolves**" con la opción debajo; fold "❌ **Fold de 3** · 2 de 3" (acertadas de todas) con cada
-    selección (✅ / ❌ / ↩️, ⏳ si aún espera), partido con marcador y opción; las anuladas no cuentan en el total. Un solo chat:
+    "✅ **Leeds 2-1 Wolves**" con la opción debajo; fold "❌ **Fold de 3** · 2 de 3" (patas ganadas de las que cuentan)
+    con cada pata (✅ / ❌ / ↩️, ⏳ si aún espera), partido con marcador y opción; las anuladas no cuentan en el total.
+    Una pata de Crear apuesta: "✅ Arsenal 2-0 Spurs · Crear apuesta (2)" y debajo cada condición con el número real
+    ("✅ Córners: Más de 6 · hubo 11"). Un solo chat:
     son las apuestas del administrador (el primero por id), porque cada usuario ve solo las suyas.
   - **Fallos** (`FallosDelSistema`, uno por día y motivo): `base:copia` falló; la última copia tiene más de 36 horas o
     no hay ninguna (al final de cada `ponerse-al-dia`); una tarea de `ponerse-al-dia` terminó con error (nombre y el
@@ -1214,6 +1217,45 @@ Pasos (commit por paso, push en los pasos 4 y 8):
    - Revisado en el navegador en tamaño de celular (390 px, con datos de prueba en una base aparte): Estadísticas y "Mis
      apuestas" caben sin desplazamiento horizontal. El menú de Apuestas pasó a pestañas (los filtros siguen siendo
      botones redondos) y el ROI de cada mes ya no se parte en dos líneas.
+
+## Fase 5, ampliación: Crear apuesta (2026-12-06)
+
+Pedido del usuario. No cambia el modelo, la huella, los niveles ni el fantasma. La cuota sigue siendo solo para medir la
+ganancia (`CuotasSeparadasTest` cubre `LineaLibre`, `BetLeg` y `CrearApuestaController`).
+- **Patas:** una apuesta tiene patas (`bet_legs`: un partido, su cuota, su resultado, `settled_odd`) y cada pata una o
+  más condiciones (`bet_selections`, con `bet_leg_id`). Cuota total = producto de las patas. Sencilla = 1 pata de 1
+  condición; fold = varias patas (partidos distintos). Migración `2026_12_06_000200_create_bet_legs` (con `base:copia`
+  antes): cada selección vieja pasó a ser su propia pata con su cuota, su resultado y si se marcó a mano; nada se borró
+  (al migrar había 0 apuestas; la prueba lo comprueba con datos de antes).
+- **Líneas libres** (`App\Apuestas\LineaLibre`): goles, córners, tarjetas, remates y remates al arco **totales del
+  partido**, Más o Menos de cualquier línea de 0.5 en 0.5. "Más de 6" = 7 o más (con 6, perdida); "Menos de 6" = 5 o
+  menos. Al anotar se guardan el esperado y la probabilidad de esa línea con las fórmulas de `RangoDeLineas`
+  (`delTotal`), sin nivel (`free_line`). Si la línea es .5 y el modelo la guarda con nivel, se enlaza a esa opción (con su
+  nivel) y se liquida con el historial. Sin esperados (copas: solo goles), "sin dato del modelo". Hasta 6 condiciones por
+  pata (`apuestas.condiciones_max`).
+- **Liquidar** (`LiquidadorDeApuestas`): línea libre con el número real (marcador de 90 minutos; `fixture_stats` de los
+  dos equipos, tarjetas = amarillas + rojas); sin número, espera (el usuario puede escribirlo; se le pide al pasar
+  `historial.esperar_dias` o si no hay datos del modelo); cancelado o en la mesa, anulada. Pata ganada si ganan todas,
+  perdida si pierde una, anulada si se anulan todas; si se anula alguna y las demás ganan, la marca el usuario (Ganó con
+  la cuota que pagó Bet365, en `settled_odd`; Perdió; Anulada). Apuesta: perdida si pierde una pata; ganada con el
+  producto de las cuotas de las patas ganadas.
+- **Corregir número** (lo que dijo Bet365): en las líneas libres de un partido terminado. Guarda `actual` (el usado) y
+  `actual_source` (el de la fuente), marca `corrected` y vuelve a liquidar la condición, la pata y la apuesta (también
+  si ya estaba liquidada). Las condiciones enlazadas a una opción del modelo guardan el número solo para mostrarlo.
+- **Práctica:** las líneas libres se permiten (sin nivel); las opciones del modelo siguen pidiendo Media o más.
+- **Páginas:** botón "Crear apuesta" en el reporte (`/partidos/{id}/crear-apuesta`, Alpine `crearApuesta`): filas de
+  mercado, Más/Menos y línea (− / +) con el esperado (local – visita), la probabilidad, el nivel o "sin nivel" y "7 o
+  más"; probabilidad de todas = producto (aproximada, "en un mismo partido sí dependen"). "Anotar apuesta" (práctica o
+  real) o "Agregar a Mi fold". Mi fold (`FoldEnArmado::patas`): patas con sus condiciones y una cuota por pata; el "+"
+  de una opción de un partido que ya está suma esa opción a su pata (la clave cambia: la cuota se vuelve a pedir); una
+  sola pata de 2 condiciones o más ya se anota. Mis apuestas: cada pata con sus condiciones ✓/✗, "hubo N", "Corregir
+  número" y "corregido a mano (la fuente decía 6)".
+- **Estadísticas:** Crear apuesta y "Con líneas libres" en su propio grupo, fuera de sencillas, folds, la comparación con
+  el fantasma y el avance hacia `dinero_real` (que sigue saliendo solo del fantasma). "Aciertos por condición" (cada
+  condición sola, por mercado), "Por margen entre la línea y el esperado" (a favor = esperado − línea en Más, línea −
+  esperado en Menos; tramos 2 o más, 1 a 2, 0 a 1 y en contra, `apuestas.margenes`; pocos datos con menos de 30) y
+  "Correcciones: N (córners X, …)".
+- **Telegram:** cada pata y sus condiciones con el número real, sin cuotas ("✅ Córners: Más de 6 · hubo 11").
 
 ## Decisiones aprobadas (Fase 5)
 

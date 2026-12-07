@@ -54,7 +54,7 @@ beforeEach(function () {
     $this->apuesta = function (Prediction $p, string $modo = Bet::PRACTICA, ?User $usuario = null) {
         $b = Bet::create(['user_id' => ($usuario ?? $this->admin)->id, 'mode' => $modo, 'units' => 1, 'unit_value' => 10, 'stake' => 10,
             'odd' => 1.87, 'status' => 'pendiente', 'placed_at' => now()->subDays(2)]);
-        $b->selections()->create(['fixture_id' => $p->fixture_id, 'prediction_id' => $p->id, 'market' => '1x2', 'selection' => 'local',
+        pataDePrueba($b, ['fixture_id' => $p->fixture_id, 'prediction_id' => $p->id, 'market' => '1x2', 'selection' => 'local',
             'probability' => 0.78, 'confidence' => 'alta', 'model_version' => $p->model_version, 'odd' => 1.87]);
 
         return $b;
@@ -382,7 +382,7 @@ it('un fold lleva cuántas ganó (sin contar las anuladas) y cada selección con
     foreach ($selecciones as $i => [$l, $v, $mercado, $opcion, $resultado]) {
         [, $p] = ($this->partido)($l, $v, '2026-12-05 0'.($i + 6).':00', [[$mercado, $opcion, 0.80, 'alta', 0.45]], null, 'FT');
         $p->markets()->update(['outcome' => $resultado]);
-        $b->selections()->create(['fixture_id' => $p->fixture_id, 'prediction_id' => $p->id, 'market' => $mercado, 'selection' => $opcion,
+        pataDePrueba($b, ['fixture_id' => $p->fixture_id, 'prediction_id' => $p->id, 'market' => $mercado, 'selection' => $opcion,
             'probability' => 0.8, 'confidence' => 'alta', 'model_version' => $p->model_version, 'odd' => 1.7]);
     }
 

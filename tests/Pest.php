@@ -1,6 +1,8 @@
 <?php
 
 use App\Futbol\Pronostico\VersionDelModelo;
+use App\Models\Bet;
+use App\Models\BetSelection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -52,4 +54,17 @@ function congelarModeloParaPruebas(): void
     config(['modelo.arbitro_en_tarjetas' => true]);
     config(['examenes.congelado.version' => VersionDelModelo::version(),
         'examenes.congelado.huella' => VersionDelModelo::huella()]);
+}
+
+// Una selección de prueba como su propia pata, con su cuota y su resultado (como dejó la migración las de antes)
+function pataDePrueba(Bet $apuesta, array $seleccion): BetSelection
+{
+    $pata = $apuesta->legs()->create([
+        'fixture_id' => $seleccion['fixture_id'] ?? null,
+        'odd' => $seleccion['odd'] ?? 1.5,
+        'outcome' => $seleccion['outcome'] ?? null,
+        'manual' => $seleccion['manual'] ?? false,
+    ]);
+
+    return $pata->conditions()->create($seleccion + ['bet_id' => $apuesta->id]);
 }

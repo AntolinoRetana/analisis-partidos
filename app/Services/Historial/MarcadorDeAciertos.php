@@ -14,10 +14,10 @@ final class MarcadorDeAciertos
     public const FUERA_DE_TIEMPO = 'fuera_de_tiempo';
 
     // No se jugó (o se ganó en la mesa)
-    private const ANULADO = ['CANC', 'ABD', 'AWD', 'WO'];
+    public const ANULADO = ['CANC', 'ABD', 'AWD', 'WO'];
 
     // Aplazado o suspendido: se espera a que se juegue
-    private const EN_ESPERA = ['PST', 'SUSP', 'INT'];
+    public const EN_ESPERA = ['PST', 'SUSP', 'INT'];
 
     public function __construct(
         private HistorialDePatrones $historial,

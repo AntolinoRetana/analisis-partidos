@@ -65,6 +65,20 @@ class RangoDeLineas
         return range((float) $desde, (float) $hasta, 1.0);
     }
 
+    // Total del partido para cualquier línea (Crear apuesta): ['esperado' => total, 'local' => , 'visita' => ,
+    // 'mas' => fn (línea .5) => p], con las mismas fórmulas. Null si el dato no tiene esperados (copas: solo goles).
+    public static function delTotal(Prediction $p, string $dato): ?array
+    {
+        $e = self::esperados($p, $dato);
+
+        if ($e === null) {
+            return null;
+        }
+
+        return ['esperado' => $e['local'] + $e['visita'], 'local' => $e['local'], 'visita' => $e['visita'],
+            'mas' => self::formulas($dato, $e)[0]];
+    }
+
     // Goles y los demás datos esperados de cada equipo, tal como quedaron guardados; null si no están
     private static function esperados(Prediction $p, string $dato): ?array
     {

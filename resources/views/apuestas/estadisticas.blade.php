@@ -98,6 +98,13 @@
             @foreach ($practica['por_tamano'] as $n => $f)
                 @include('apuestas._medida', ['nombre' => "Folds de {$n}", 'f' => $f, 'dinero' => false, 'minimo' => $minimo])
             @endforeach
+            @if ($practica['crear_apuesta']['apuestas'] || $practica['lineas_libres']['apuestas'])
+                <h3 class="pt-2 text-sm font-semibold text-secundario">En su propio grupo</h3>
+                <p class="text-xs text-secundario">No entran en las sencillas, los folds, la comparación con el fantasma ni el avance hacia dinero real.</p>
+                @include('apuestas._medida', ['nombre' => 'Crear apuesta (varias condiciones en un partido)', 'f' => $practica['crear_apuesta'], 'dinero' => false, 'minimo' => $minimo])
+                @include('apuestas._medida', ['nombre' => 'Con líneas libres (sin nivel)', 'f' => $practica['lineas_libres'], 'dinero' => false, 'minimo' => $minimo])
+            @endif
+            @include('apuestas._condiciones', ['d' => $practica])
 
             @include('apuestas._meses', ['meses' => $practica['meses'], 'dinero' => false])
             @include('apuestas._rachas', ['r' => $practica['rachas'], 'apuestas' => $practica['total']['apuestas'], 'dinero' => false, 'banca' => 'de tu banca de práctica'])
@@ -132,6 +139,12 @@
             @foreach ($real['por_tamano'] as $n => $f)
                 @include('apuestas._medida', ['nombre' => "Folds de {$n}", 'f' => $f, 'dinero' => true, 'minimo' => $minimo])
             @endforeach
+            @if ($real['crear_apuesta']['apuestas'] || $real['lineas_libres']['apuestas'])
+                <h3 class="pt-2 text-sm font-semibold text-secundario">En su propio grupo</h3>
+                @include('apuestas._medida', ['nombre' => 'Crear apuesta (varias condiciones en un partido)', 'f' => $real['crear_apuesta'], 'dinero' => true, 'minimo' => $minimo])
+                @include('apuestas._medida', ['nombre' => 'Con líneas libres (sin nivel)', 'f' => $real['lineas_libres'], 'dinero' => true, 'minimo' => $minimo])
+            @endif
+            @include('apuestas._condiciones', ['d' => $real])
             @include('apuestas._meses', ['meses' => $real['meses'], 'dinero' => true])
             @include('apuestas._rachas', ['r' => $real['rachas'], 'apuestas' => $real['total']['apuestas'], 'dinero' => true, 'banca' => 'de tu banca real'])
         </section>

@@ -112,9 +112,16 @@ it('no se guarda, no cambia la huella y no llega a la lista, el fantasma, el his
     $this->actingAs(User::factory()->create())->get('/dashboard?vista=opciones&nivel=baja&casi=0')
         ->assertOk()->assertSee('Más de 2.5')->assertDontSee('Más de 4.5')->assertDontSee('Más de 31.5');
 
-    // Solo la presentación los usa: ni el modelo, ni el fantasma, ni el historial, ni las apuestas, ni los comandos
+    // Solo la presentación los usa: ni el modelo, ni el fantasma, ni el historial, ni los comandos. En las apuestas, solo
+    // LineaLibre (Crear apuesta, 2026-12-06): copia el esperado y la probabilidad de la línea en la apuesta, sin nivel.
     foreach (['app/Futbol', 'app/Evaluacion', 'app/Apuestas', 'app/Services/Historial', 'app/Console', 'app/Jobs'] as $carpeta) {
         foreach (File::allFiles(base_path($carpeta)) as $archivo) {
+            if ($archivo->getRelativePathname() === 'LineaLibre.php' && $carpeta === 'app/Apuestas') {
+                expect(File::get($archivo))->not->toMatch('/prediction_markets|PredictionMarket|->(create|update|save|insert)\\(/');
+
+                continue;
+            }
+
             expect(File::get($archivo))->not->toContain('RangoDeLineas')->not->toContain('rango_de_lineas', $archivo->getRelativePathname());
         }
     }

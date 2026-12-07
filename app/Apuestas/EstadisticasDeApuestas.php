@@ -12,7 +12,8 @@ use App\Models\User;
 use App\Services\Presentacion\TiposDeMercado;
 use Illuminate\Support\Collection;
 
-// Fase 5, paso 7: estadísticas de las apuestas liquidadas de un usuario. Solo lee. La cuota anotada solo mide la
+// Fase 5, paso 7: estadísticas de las apuestas liquidadas de un usuario. Sencilla = 1 pata de 1 condición; fold =
+// varias patas; Crear apuesta (alguna pata con varias condiciones) y líneas libres van en su propio grupo. Solo lee. La cuota anotada solo mide la
 // ganancia: aquí no se lee la cuota, solo la ganancia ya liquidada. Margen = 2 errores estándar agrupando por
 // apuesta (un fold es una sola apuesta).
 final class EstadisticasDeApuestas
@@ -24,7 +25,7 @@ final class EstadisticasDeApuestas
     public function practica(User $usuario): array
     {
         $apuestas = $this->liquidadas($usuario, Bet::PRACTICA);
-        $sencillas = $apuestas->filter(fn (Bet $b) => $b->selections->count() === 1);
+        $sencillas = $apuestas->filter(fn (Bet $b) => self::normal($b) && $b->esSencilla());
         $porTipo = $sencillas->groupBy(fn (Bet $b) => TiposDeMercado::de($b->selections->first()->market ?? '') ?? 'otro');
         $porNivel = $sencillas->groupBy(fn (Bet $b) => $b->selections->first()->confidence);
 
@@ -40,7 +41,7 @@ final class EstadisticasDeApuestas
             // Solo sencillas: los folds tienen mucha más varianza y van aparte
             'contra_fantasma' => $this->contraElFantasma($sencillas),
             'pendientes' => Bet::de($usuario)->where('mode', Bet::PRACTICA)->whereNull('settled_at')->count(),
-        ];
+        ] + $this->condiciones($usuario, Bet::PRACTICA);
     }
 
     // Registro real, en dinero: total, dentro y fuera del sistema, sencillas y folds, folds por tamaño
@@ -54,7 +55,93 @@ final class EstadisticasDeApuestas
             'dentro' => $this->medir($apuestas->filter(fn (Bet $b) => $b->dentroDelSistema()), true),
             'fuera' => $this->medir($apuestas->reject(fn (Bet $b) => $b->dentroDelSistema()), true),
             'pendientes' => Bet::de($usuario)->where('mode', Bet::REAL)->whereNull('settled_at')->count(),
+        ] + $this->condiciones($usuario, Bet::REAL);
+    }
+
+    // Por condición (no por apuesta): cada condición ya decidida (ganada o perdida) de todas las apuestas del modo,
+    // también de las pendientes. 'por_mercado' => [mercado => fila], 'por_margen' => [mercado => [tramo => fila]]
+    // (solo las que tienen línea y esperado: Crear apuesta) y 'correcciones' => ['total' => , 'por_mercado' => [nombre => n]].
+    // Fila: ['condiciones', 'acertadas', 'paso', 'dijo' (promedio de la probabilidad, si la tienen), 'sin_nivel', 'pocos'].
+    public function condiciones(User $usuario, string $modo): array
+    {
+        $todas = BetSelection::whereHas('bet', fn ($q) => $q->where('user_id', $usuario->id)->where('mode', $modo))->get();
+        $decididas = $todas->whereIn('outcome', ['ganada', 'perdida']);
+        $porMercado = $decididas->groupBy(fn (BetSelection $s) => self::mercado($s));
+        $orden = array_values(array_unique([...array_values(TiposDeMercado::TIPOS), 'Remates al arco', 'Otros']));
+        $conMargen = $decididas->filter(fn (BetSelection $s) => $s->dato !== null && $s->line !== null && $s->expected !== null);
+        $corregidas = $todas->where('corrected', true);
+
+        return [
+            'por_condicion' => collect($orden)->filter(fn ($n) => $porMercado->has($n))
+                ->mapWithKeys(fn ($n) => [$n => self::filaDeCondiciones($porMercado[$n])])->all(),
+            'por_margen' => $conMargen->groupBy(fn (BetSelection $s) => self::mercado($s))
+                ->sortBy(fn ($g, $n) => array_search($n, $orden, true))
+                ->map(fn (Collection $g) => collect(self::tramos())
+                    ->map(fn ($tramo, $clave) => self::filaDeCondiciones($g->filter(fn (BetSelection $s) => self::tramo($s) === $clave)))
+                    ->filter(fn ($f) => $f['condiciones'] > 0)->all())->all(),
+            'correcciones' => [
+                'total' => $corregidas->count(),
+                'por_mercado' => $corregidas->groupBy(fn (BetSelection $s) => self::mercado($s))->map->count()->sortDesc()->all(),
+            ],
         ];
+    }
+
+    // Tramos de margen: [clave => nombre]. A favor = esperado − línea en "Más de"; línea − esperado en "Menos de".
+    public static function tramos(): array
+    {
+        [$alto, $medio, $bajo] = config('apuestas.margenes');
+        $n = fn (float $x) => LineaLibre::linea($x);
+
+        return [
+            'alto' => "{$n($alto)} o más a favor",
+            'medio' => "{$n($medio)} a {$n($alto)} a favor",
+            'bajo' => "{$n($bajo)} a {$n($medio)} a favor",
+            'contra' => 'En contra (la línea pasa lo esperado)',
+        ];
+    }
+
+    private static function tramo(BetSelection $s): string
+    {
+        [$alto, $medio, $bajo] = config('apuestas.margenes');
+        $aFavor = $s->side === 'mas' ? $s->expected - $s->line : $s->line - $s->expected;
+
+        return match (true) {
+            $aFavor >= $alto => 'alto',
+            $aFavor >= $medio => 'medio',
+            $aFavor >= $bajo => 'bajo',
+            default => 'contra',
+        };
+    }
+
+    private static function filaDeCondiciones(Collection $g): array
+    {
+        $conP = $g->whereNotNull('probability');
+        $n = $g->count();
+
+        return [
+            'condiciones' => $n,
+            'acertadas' => $g->where('outcome', 'ganada')->count(),
+            'paso' => $n ? $g->where('outcome', 'ganada')->count() / $n : null,
+            'dijo' => $conP->isEmpty() ? null : $conP->avg('probability'),
+            'sin_nivel' => $g->whereNull('confidence')->count(),
+            'pocos' => $n < (int) config('apuestas.condiciones_minimo'),
+        ];
+    }
+
+    // Nombre del mercado de una condición, para agrupar
+    private static function mercado(BetSelection $s): string
+    {
+        if ($s->dato === 'remates_a_puerta' || str_starts_with((string) $s->market, 'remates_a_puerta')) {
+            return 'Remates al arco';
+        }
+
+        return TiposDeMercado::TIPOS[TiposDeMercado::de((string) $s->market)] ?? 'Otros';
+    }
+
+    // Sencillas y folds de opciones del sistema: sin Crear apuesta ni líneas libres, que van en su propio grupo
+    private static function normal(Bet $b): bool
+    {
+        return ! $b->esCrearApuesta() && ! $b->conLineasLibres();
     }
 
     // Tus sencillas de práctica contra las apuestas del fantasma en los partidos de las mismas semanas (lunes a
@@ -123,14 +210,16 @@ final class EstadisticasDeApuestas
     // En orden de su primer partido, para las rachas y los meses
     private function liquidadas(User $usuario, string $modo): Collection
     {
-        return Bet::de($usuario)->where('mode', $modo)->whereNotNull('settled_at')->with('selections.fixture')->get()
+        return Bet::de($usuario)->where('mode', $modo)->whereNotNull('settled_at')->with('selections.fixture', 'legs.conditions')->get()
             ->sortBy(fn (Bet $b) => [self::inicio($b)->getTimestamp(), $b->id])->values();
     }
 
-    // Total, sencillas contra folds, folds por tamaño, por mes (del más nuevo al más viejo) y rachas con caída
+    // Total, sencillas contra folds, folds por tamaño (patas), Crear apuesta y con líneas libres (en su propio grupo),
+    // por mes (del más nuevo al más viejo) y rachas con caída
     private function comunes(Collection $apuestas, bool $dinero, ?float $banca): array
     {
-        $folds = $apuestas->filter(fn (Bet $b) => $b->selections->count() > 1);
+        $normales = $apuestas->filter(fn (Bet $b) => self::normal($b));
+        $folds = $normales->filter(fn (Bet $b) => $b->legs->count() > 1);
         $jugadas = $apuestas->where('status', '!=', 'anulada');
         $rachas = ExamenGanancia::rachas($jugadas->map(fn (Bet $b) => $dinero ? $b->profit : $b->profit / $b->unit_value)->values()->all(), $banca ?? 100.0);
 
@@ -140,10 +229,12 @@ final class EstadisticasDeApuestas
             // Sin banca (real sin banca real), la caída no se da en %
             'rachas' => $banca === null ? ['caida_pct' => null] + $rachas : $rachas,
             'total' => $this->medir($apuestas, $dinero),
-            'sencillas' => $this->medir($apuestas->filter(fn (Bet $b) => $b->selections->count() === 1), $dinero),
+            'sencillas' => $this->medir($normales->filter(fn (Bet $b) => $b->esSencilla()), $dinero),
             'folds' => $this->medir($folds, $dinero),
-            'por_tamano' => $folds->groupBy(fn (Bet $b) => $b->selections->count())->sortKeys()
+            'por_tamano' => $folds->groupBy(fn (Bet $b) => $b->legs->count())->sortKeys()
                 ->map(fn (Collection $g) => $this->medir($g, $dinero))->all(),
+            'crear_apuesta' => $this->medir($apuestas->filter(fn (Bet $b) => $b->esCrearApuesta()), $dinero),
+            'lineas_libres' => $this->medir($apuestas->filter(fn (Bet $b) => $b->conLineasLibres()), $dinero),
         ];
     }
 }

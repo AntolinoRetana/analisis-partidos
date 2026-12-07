@@ -68,9 +68,10 @@
                 </div>
 
                 @if ($p && $porJugar)
-                    <div class="grid grid-cols-2 gap-3 sm:max-w-md">
-                        <a href="{{ route('apuestas.anotar', $partido) }}" class="flex items-center justify-center min-h-boton rounded-fila bg-acento text-fondo font-semibold text-sm hover:brightness-110">Anotar apuesta</a>
-                        <a href="{{ route('apuestas.fold.elegir', $partido) }}" class="flex items-center justify-center min-h-boton rounded-fila border border-acento/60 text-acento font-semibold text-sm hover:bg-acento/10">Agregar al fold</a>
+                    <div class="grid grid-cols-3 gap-2 sm:gap-3 sm:max-w-xl">
+                        <a href="{{ route('apuestas.anotar', $partido) }}" class="flex items-center justify-center text-center min-h-boton px-1 rounded-fila bg-acento text-fondo font-semibold text-sm hover:brightness-110">Anotar apuesta</a>
+                        <a href="{{ route('apuestas.fold.elegir', $partido) }}" class="flex items-center justify-center text-center min-h-boton px-1 rounded-fila border border-acento/60 text-acento font-semibold text-sm hover:bg-acento/10">Agregar al fold</a>
+                        <a href="{{ route('apuestas.crear', $partido) }}" class="flex items-center justify-center text-center min-h-boton px-1 rounded-fila border border-acento/60 text-acento font-semibold text-sm hover:bg-acento/10">Crear apuesta</a>
                     </div>
                 @endif
             </div>

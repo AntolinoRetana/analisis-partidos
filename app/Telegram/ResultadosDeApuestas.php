@@ -2,6 +2,7 @@
 
 namespace App\Telegram;
 
+use App\Apuestas\LineaLibre;
 use App\Models\Bet;
 use App\Models\BetSelection;
 use App\Models\User;
@@ -46,7 +47,7 @@ final class ResultadosDeApuestas
         return Bet::de($duenio)->whereNotNull('settled_at')
             ->where('settled_at', '>=', now()->subDays(config('services.telegram.resultados_dias')))
             ->whereNotIn('id', array_map('intval', $yaAvisadas))
-            ->with('selections.fixture.homeTeam', 'selections.fixture.awayTeam')
+            ->with('legs.conditions.fixture.homeTeam', 'legs.conditions.fixture.awayTeam')
             ->orderBy('settled_at')->orderBy('id')->get();
     }
 
@@ -80,32 +81,61 @@ final class ResultadosDeApuestas
             ->map(fn ($icono, $estado) => "{$cuantas[$estado]} {$icono}")->implode(' ');
     }
 
-    // Sencilla: "✅ <b>Leeds 2-1 Wolves</b>" y la opción debajo. Fold: "❌ <b>Fold de 3</b> · 2 de 3" y cada selección.
+    // Sencilla: "✅ <b>Leeds 2-1 Wolves</b>" y la opción debajo. Crear apuesta sola: el partido y cada condición debajo.
+    // Fold: "❌ <b>Fold de 3</b> · 2 de 3" (patas) y cada pata; una pata de varias condiciones, con ellas debajo.
     private static function apuesta(Bet $apuesta): array
     {
         $icono = self::ICONO[$apuesta->status];
-        $selecciones = $apuesta->selections;
+        $patas = $apuesta->legs;
 
-        if ($selecciones->count() === 1) {
-            [$partido, $opcion] = self::partes($selecciones->first());
+        if ($patas->count() === 1) {
+            $pata = $patas->first();
+            $condiciones = $pata->conditions;
 
-            return array_values(array_filter([
-                "{$icono} <b>".e($partido).'</b>',
-                $opcion !== '' ? '   '.e($opcion) : null,
-            ]));
+            if ($condiciones->count() === 1) {
+                [$partido, $opcion] = self::partes($condiciones->first());
+
+                return array_values(array_filter([
+                    "{$icono} <b>".e($partido).'</b>',
+                    $opcion !== '' ? '   '.e($opcion.self::hubo($condiciones->first())) : null,
+                ]));
+            }
+
+            return ["{$icono} <b>".e(self::partes($condiciones->first())[0]).'</b> · Crear apuesta ('.$condiciones->count().')',
+                ...self::condiciones($condiciones, '   ')];
         }
 
-        // "2 de 3": ganadas de las que cuentan (las anuladas no cuentan en el total)
-        $ganadas = $selecciones->where('outcome', 'ganada')->count();
-        $cuentan = $selecciones->where('outcome', '!=', 'anulada')->count();
-        $renglones = ["{$icono} <b>Fold de {$selecciones->count()}</b> · {$ganadas} de {$cuentan}"];
+        // "2 de 3": patas ganadas de las que cuentan (las anuladas no cuentan en el total)
+        $ganadas = $patas->where('outcome', 'ganada')->count();
+        $cuentan = $patas->where('outcome', '!=', 'anulada')->count();
+        $renglones = ["{$icono} <b>Fold de {$patas->count()}</b> · {$ganadas} de {$cuentan}"];
 
-        foreach ($selecciones as $s) {
-            [$partido, $opcion] = self::partes($s);
-            $renglones[] = '   '.(self::ICONO[$s->outcome] ?? self::ESPERA).' '.e($opcion !== '' ? "{$partido} · {$opcion}" : $partido);
+        foreach ($patas as $pata) {
+            $condiciones = $pata->conditions;
+            $marca = self::ICONO[$pata->outcome] ?? self::ESPERA;
+            [$partido, $opcion] = self::partes($condiciones->first());
+
+            if ($condiciones->count() === 1) {
+                $renglones[] = '   '.$marca.' '.e(($opcion !== '' ? "{$partido} · {$opcion}" : $partido).self::hubo($condiciones->first()));
+            } else {
+                $renglones[] = '   '.$marca.' '.e($partido).' · Crear apuesta ('.$condiciones->count().')';
+                array_push($renglones, ...self::condiciones($condiciones, '      '));
+            }
         }
 
         return $renglones;
+    }
+
+    // "✅ Córners: Más de 6 · hubo 11", una por renglón
+    private static function condiciones(Collection $condiciones, string $sangria): array
+    {
+        return $condiciones->map(fn (BetSelection $s) => $sangria.(self::ICONO[$s->outcome] ?? self::ESPERA).' '.e(self::partes($s)[1].self::hubo($s)))->all();
+    }
+
+    // " · hubo 11" cuando se sabe el número real del partido
+    private static function hubo(BetSelection $s): string
+    {
+        return $s->actual === null ? '' : " · hubo {$s->actual}";
     }
 
     // ["Arsenal 2-1 Chelsea", "Resultado final: Arsenal"] (sin partido guardado: lo que escribió el usuario)
@@ -119,9 +149,11 @@ final class ResultadosDeApuestas
 
         $marcador = $f->home_goals === null || $f->away_goals === null ? 'vs' : "{$f->home_goals}-{$f->away_goals}";
         // "Goles: Más de 1.5" se lee mejor que "Goles · Más/Menos de: Más de 1.5" (como en el resumen)
-        $opcion = $s->market && $s->selection
-            ? str_replace(' · Más/Menos de', '', NombreDeOpcion::texto($s->market, $s->selection, $f->homeTeam->name, $f->awayTeam->name))
-            : $s->description;
+        $opcion = match (true) {
+            $s->free_line => LineaLibre::texto($s->dato, $s->side, $s->line),
+            $s->market && $s->selection => str_replace(' · Más/Menos de', '', NombreDeOpcion::texto($s->market, $s->selection, $f->homeTeam->name, $f->awayTeam->name)),
+            default => $s->description,
+        };
 
         return ["{$f->homeTeam->name} {$marcador} {$f->awayTeam->name}", (string) $opcion];
     }

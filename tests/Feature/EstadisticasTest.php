@@ -65,7 +65,7 @@ beforeEach(function () {
             'settled_at' => Carbon::parse('2026-12-13 12:00', 'UTC')]);
 
         foreach ($selecciones as [$i, $m, $o, $prob, $nivel]) {
-            $b->selections()->create(['fixture_id' => $i === null ? null : $this->partidos[$i]->id, 'prediction_id' => $prob === null ? null : $this->pronosticos[$i]->id,
+            pataDePrueba($b, ['fixture_id' => $i === null ? null : $this->partidos[$i]->id, 'prediction_id' => $prob === null ? null : $this->pronosticos[$i]->id,
                 'market' => $m, 'selection' => $o, 'description' => $m === null ? 'Boca - River, gana Boca' : null, 'probability' => $prob,
                 'confidence' => $nivel, 'odd' => 2.0, 'outcome' => $estado]);
         }

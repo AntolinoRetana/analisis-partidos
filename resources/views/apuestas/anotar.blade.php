@@ -90,7 +90,7 @@
                 <div class="mt-1 grid grid-cols-2 gap-2 text-sm">
                     @foreach (['1' => '1 unidad', '0.5' => 'Media unidad'] as $valor => $nombre)
                         <label class="flex items-center gap-2 rounded-fila border border-borde p-2">
-                            <input type="radio" name="unidades" value="{{ $valor }}" @checked(old('unidades', '1') === $valor)>
+                            <input type="radio" name="unidades" value="{{ $valor }}" @checked(old('unidades', '1') === (string) $valor)>
                             {{ $nombre }} ({{ $dinero($unidad * (float) $valor) }})
                         </label>
                     @endforeach

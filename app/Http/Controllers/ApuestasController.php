@@ -8,6 +8,7 @@ use App\Apuestas\LimitesDePerdida;
 use App\Apuestas\LiquidadorDeApuestas;
 use App\Apuestas\OpcionesParaAnotar;
 use App\Models\Bet;
+use App\Models\BetLeg;
 use App\Models\BetSelection;
 use App\Models\Fixture;
 use Illuminate\Http\RedirectResponse;
@@ -23,7 +24,7 @@ class ApuestasController extends Controller
     {
         $modo = $request->query('modo') === Bet::REAL ? Bet::REAL : Bet::PRACTICA;
         $base = Bet::de($request->user())->where('mode', $modo);
-        $con = ['selections.fixture.homeTeam', 'selections.fixture.awayTeam'];
+        $con = ['legs.fixture.homeTeam', 'legs.fixture.awayTeam', 'legs.conditions.fixture', 'selections.fixture'];
         $pendientes = (clone $base)->whereNull('settled_at')->with($con)->orderByDesc('placed_at')->orderByDesc('id')->get();
         $liquidadas = (clone $base)->whereNotNull('settled_at')->with($con)->orderByDesc('settled_at')->orderByDesc('id')
             ->paginate(30)->withQueryString();
@@ -48,8 +49,9 @@ class ApuestasController extends Controller
                 'saldo' => $g->sum('profit'),
             ], $grupos),
             'enJuego' => $pendientes->sum('stake'),
-            // Selecciones que esperan que el usuario las marque
+            // Condiciones y patas que esperan que el usuario las marque
             'aMano' => $pendientes->flatMap->selections->filter(fn (BetSelection $s) => $liquidador->esperaAlUsuario($s))->pluck('id')->flip()->all(),
+            'patasAMano' => $pendientes->flatMap->legs->filter(fn (BetLeg $l) => $liquidador->pataAMano($l))->pluck('id')->flip()->all(),
             'borrables' => $pendientes->filter(fn (Bet $b) => self::sePuedeBorrar($b))->pluck('id')->flip()->all(),
         ]);
     }
@@ -62,6 +64,29 @@ class ApuestasController extends Controller
         $liquidador->marcarAMano($seleccion, $datos['resultado']);
 
         return redirect()->route('apuestas.index', ['modo' => $seleccion->bet->mode])->with('aviso', 'Resultado guardado.');
+    }
+
+    // "Corregir número" (o escribirlo si la fuente no lo trae) de una condición de línea libre: lo que dijo Bet365
+    public function corregir(Request $request, BetSelection $seleccion, LiquidadorDeApuestas $liquidador): RedirectResponse
+    {
+        abort_unless($seleccion->bet->user_id === $request->user()->id, 404);
+        $datos = $request->validate(['numero' => ['required', 'integer', 'min:0', 'max:999']], [], ['numero' => 'número']);
+        $liquidador->corregir($seleccion, (int) $datos['numero']);
+
+        return redirect()->route('apuestas.index', ['modo' => $seleccion->bet->mode])->with('aviso', 'Número guardado: la apuesta se volvió a liquidar.');
+    }
+
+    // El usuario marca una pata con una condición anulada (Bet365 recalcula la cuota de esa pata)
+    public function marcarPata(Request $request, BetLeg $pata, LiquidadorDeApuestas $liquidador): RedirectResponse
+    {
+        abort_unless($pata->bet->user_id === $request->user()->id, 404);
+        $datos = $request->validate([
+            'resultado' => ['required', Rule::in(LiquidadorDeApuestas::RESULTADOS)],
+            'cuota' => ['required_if:resultado,ganada', 'nullable', 'numeric'],
+        ], [], ['cuota' => 'cuota']);
+        $liquidador->marcarPata($pata, $datos['resultado'], isset($datos['cuota']) ? (float) $datos['cuota'] : null);
+
+        return redirect()->route('apuestas.index', ['modo' => $pata->bet->mode])->with('aviso', 'Resultado de la pata guardado.');
     }
 
     // Solo antes del inicio de todos sus partidos: después, la apuesta queda como está

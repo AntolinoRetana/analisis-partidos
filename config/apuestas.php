@@ -36,6 +36,15 @@ return [
     // Folds de más de esto llevan aviso (en práctica al elegir el máximo; en real, la apuesta queda marcada)
     'fold_sin_aviso' => 3,
 
+    // Crear apuesta: condiciones por partido (pata) como máximo
+    'condiciones_max' => 6,
+
+    // Estadísticas por margen (Crear apuesta): cuánto queda la línea a favor del esperado. A favor = por debajo del
+    // esperado en "Más de" y por encima en "Menos de". Cortes de mayor a menor: 2 o más, 1 a 2, 0 a 1 y en contra.
+    'margenes' => [2, 1, 0],
+    // Estadísticas por condición: con menos de estas, "pocos datos"
+    'condiciones_minimo' => 30,
+
     // Práctica automática (paso 6, el "apostador fantasma"): 1 unidad a cada opción de 1X2 y de más/menos 2.5 con los
     // niveles de la regla, del pronóstico en vivo de cada partido (el último antes del inicio, de la versión más alta).
     // Solo de la versión mínima en adelante (las anteriores son versiones de desarrollo). El avance hacia dinero_real

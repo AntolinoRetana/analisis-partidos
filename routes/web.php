@@ -4,6 +4,7 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AjustesDeApuestasController;
 use App\Http\Controllers\ApuestasController;
 use App\Http\Controllers\BajasController;
+use App\Http\Controllers\CrearApuestaController;
 use App\Http\Controllers\EquivalenciaController;
 use App\Http\Controllers\EstadisticasController;
 use App\Http\Controllers\FoldController;
@@ -28,6 +29,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/apuestas/practica-automatica', PracticaAutomaticaController::class)->name('apuestas.automatica');
     Route::get('/apuestas/estadisticas', EstadisticasController::class)->name('apuestas.estadisticas');
     Route::patch('/apuestas/selecciones/{seleccion}', [ApuestasController::class, 'marcar'])->name('apuestas.marcar')->whereNumber('seleccion');
+    Route::patch('/apuestas/selecciones/{seleccion}/numero', [ApuestasController::class, 'corregir'])->name('apuestas.corregir')->whereNumber('seleccion');
+    Route::patch('/apuestas/patas/{pata}', [ApuestasController::class, 'marcarPata'])->name('apuestas.pata')->whereNumber('pata');
+    Route::get('/partidos/{partido}/crear-apuesta', [CrearApuestaController::class, 'crear'])->name('apuestas.crear')->whereNumber('partido');
+    Route::post('/partidos/{partido}/crear-apuesta', [CrearApuestaController::class, 'guardar'])->name('apuestas.crear.guardar')->whereNumber('partido');
     Route::delete('/apuestas/{apuesta}', [ApuestasController::class, 'borrar'])->name('apuestas.borrar')->whereNumber('apuesta');
     Route::get('/partidos/{partido}/anotar', [ApuestasController::class, 'crear'])->name('apuestas.anotar')->whereNumber('partido');
     Route::post('/partidos/{partido}/anotar', [ApuestasController::class, 'guardar'])->name('apuestas.guardar')->whereNumber('partido');
@@ -36,6 +41,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/apuestas/fold', [FoldController::class, 'index'])->name('apuestas.fold');
     Route::post('/apuestas/fold/sin-pronostico', [FoldController::class, 'agregarSinPronostico'])->name('apuestas.fold.sin_pronostico');
     Route::post('/apuestas/fold/anotar', [FoldController::class, 'anotar'])->name('apuestas.fold.anotar');
+    Route::delete('/apuestas/fold/{clave}/{indice}', [FoldController::class, 'quitarCondicion'])->name('apuestas.fold.quitar_condicion')->whereNumber('indice');
     Route::delete('/apuestas/fold/{clave}', [FoldController::class, 'quitar'])->name('apuestas.fold.quitar');
     Route::delete('/apuestas/fold', [FoldController::class, 'vaciar'])->name('apuestas.fold.vaciar');
     Route::get('/apuestas/real/nueva', [ApuestasController::class, 'crearManual'])->name('apuestas.manual');

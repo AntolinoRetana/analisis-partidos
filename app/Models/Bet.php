@@ -36,15 +36,34 @@ class Bet extends Model
         $q->where('user_id', $usuario->id);
     }
 
-    // Dentro del sistema: todas sus selecciones tienen pronóstico de nivel Media o más
+    // Dentro del sistema: todas sus condiciones tienen pronóstico de nivel Media o más (las líneas libres no tienen nivel)
     public function dentroDelSistema(): bool
     {
         return $this->selections->every(fn (BetSelection $s) => $s->prediction_id !== null && in_array($s->confidence, ['media', 'media_alta', 'alta'], true));
     }
 
+    // Fold = más de una pata (un partido por pata)
     public function esFold(): bool
     {
-        return $this->selections()->count() > 1;
+        return $this->legs()->count() > 1;
+    }
+
+    // Alguna pata con más de una condición (Crear apuesta)
+    public function esCrearApuesta(): bool
+    {
+        return $this->legs->contains(fn (BetLeg $l) => $l->conditions->count() > 1);
+    }
+
+    // Alguna condición con línea libre (sin nivel)
+    public function conLineasLibres(): bool
+    {
+        return $this->selections->contains('free_line', true);
+    }
+
+    // Sencilla = 1 pata de 1 condición
+    public function esSencilla(): bool
+    {
+        return $this->selections->count() === 1;
     }
 
     public function user(): BelongsTo
@@ -52,8 +71,14 @@ class Bet extends Model
         return $this->belongsTo(User::class);
     }
 
+    // Todas las condiciones de todas las patas
     public function selections(): HasMany
     {
-        return $this->hasMany(BetSelection::class);
+        return $this->hasMany(BetSelection::class)->orderBy('id');
+    }
+
+    public function legs(): HasMany
+    {
+        return $this->hasMany(BetLeg::class)->orderBy('id');
     }
 }

@@ -66,40 +66,46 @@
             @forelse ($lista as $b)
                 <article class="bg-tarjeta border border-borde rounded-tarjeta p-4 space-y-2">
                     <div class="flex items-center justify-between gap-2 text-xs text-secundario">
-                        <span>{{ ucfirst($b->placed_at->local()->translatedFormat('D j/n, H:i')) }}{{ $b->selections->count() > 1 ? ' · Fold de '.$b->selections->count() : '' }}</span>
+                        <span>{{ ucfirst($b->placed_at->local()->translatedFormat('D j/n, H:i')) }}{{ $b->legs->count() > 1 ? ' · Fold de '.$b->legs->count() : '' }}</span>
                         <span class="rounded-fila px-2 py-0.5 font-semibold {{ $estado[$b->status][1] }}">{{ $estado[$b->status][0] }}</span>
                     </div>
 
-                    @foreach ($b->selections as $s)
-                        <div class="flex items-start gap-2 text-sm">
-                            <span class="w-4 shrink-0 font-bold {{ $marca[$s->outcome][1] ?? 'text-secundario' }}">{{ $marca[$s->outcome][0] ?? '•' }}</span>
-                            <div class="min-w-0 flex-1">
-                                @if ($s->fixture)
-                                    <p class="text-xs text-secundario">{{ $s->fixture->homeTeam->name }} vs {{ $s->fixture->awayTeam->name }}</p>
-                                    <p class="text-texto">{{ NombreDeOpcion::texto($s->market, $s->selection, $s->fixture->homeTeam->name, $s->fixture->awayTeam->name) }}</p>
-                                @else
-                                    <p class="text-texto">{{ $s->description }}</p>
-                                @endif
-                                <p class="text-xs text-secundario">
-                                    @if ($s->confidence)
-                                        <x-nivel :nivel="Nivel::from($s->confidence)" class="!px-1.5 !py-0.5" />
-                                        {{ \App\Services\Presentacion\Porcentaje::texto($s->probability) }} ·
-                                    @else
-                                        Sin pronóstico ·
+                    @foreach ($b->legs as $leg)
+                        @php($varias = $leg->conditions->count() > 1)
+                        <div class="{{ $b->legs->count() > 1 || $varias ? 'rounded-fila bg-fila/60 p-2 space-y-1' : '' }}" data-pata>
+                            @if ($leg->fixture)
+                                <p class="flex items-center justify-between gap-2 text-xs text-secundario">
+                                    <span>
+                                        @if ($b->legs->count() > 1 || $varias)<span class="font-bold {{ $marca[$leg->outcome][1] ?? 'text-secundario' }}">{{ $marca[$leg->outcome][0] ?? '•' }}</span>@endif
+                                        {{ $leg->fixture->homeTeam->name }} vs {{ $leg->fixture->awayTeam->name }}
+                                        @if ($leg->fixture->home_goals !== null && in_array($leg->fixture->status, \App\Models\Fixture::TERMINADO, true)) · {{ $leg->fixture->home_goals }}-{{ $leg->fixture->away_goals }} @endif
+                                        @if ($varias) · Crear apuesta ({{ $leg->conditions->count() }}) @endif
+                                    </span>
+                                    @if ($b->legs->count() > 1 || $varias)
+                                        <span class="shrink-0 tabular-nums">cuota {{ $num($leg->odd) }}{{ $leg->settled_odd ? ' · pagó '.$num($leg->settled_odd) : '' }}{{ $leg->manual ? ' · marcada a mano' : '' }}</span>
                                     @endif
-                                    cuota {{ $num($s->odd) }}{{ $s->manual ? ' · marcada a mano' : '' }}
                                 </p>
-                                @if (isset($aMano[$s->id]))
-                                    <form method="POST" action="{{ route('apuestas.marcar', $s) }}" class="mt-2 flex gap-2">
-                                        @csrf
-                                        @method('PATCH')
-                                        <span class="text-xs text-secundario self-center">¿Cómo terminó?</span>
-                                        @foreach (['ganada' => 'Ganó', 'perdida' => 'Perdió', 'anulada' => 'Anulada'] as $valor => $texto)
-                                            <button name="resultado" value="{{ $valor }}" class="min-h-boton rounded-fila border border-borde px-3 text-sm font-semibold text-texto hover:border-acento/50">{{ $texto }}</button>
-                                        @endforeach
-                                    </form>
-                                @endif
-                            </div>
+                            @endif
+                            @foreach ($leg->conditions as $s)
+                                @include('apuestas._condicion', ['s' => $s, 'conCuota' => ! ($b->legs->count() > 1 || $varias)])
+                            @endforeach
+                            @if (isset($patasAMano[$leg->id]))
+                                <form method="POST" action="{{ route('apuestas.pata', $leg) }}" class="mt-2 space-y-2" x-data="{ gano: false }">
+                                    @csrf
+                                    @method('PATCH')
+                                    <p class="text-xs text-ambar">Una condición se anuló y las demás ganaron: Bet365 recalcula la cuota de esta pata. ¿Cómo quedó?</p>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <button type="button" @click="gano = true" class="min-h-boton rounded-fila border border-borde px-3 text-sm font-semibold text-texto">Ganó</button>
+                                        <button name="resultado" value="perdida" class="min-h-boton rounded-fila border border-borde px-3 text-sm font-semibold text-texto">Perdió</button>
+                                        <button name="resultado" value="anulada" class="min-h-boton rounded-fila border border-borde px-3 text-sm font-semibold text-texto">Anulada</button>
+                                    </div>
+                                    <div x-show="gano" style="display: none" class="flex items-center gap-2">
+                                        <label for="cuota-pata-{{ $leg->id }}" class="text-xs text-secundario">Cuota que pagó</label>
+                                        <input id="cuota-pata-{{ $leg->id }}" name="cuota" type="number" step="0.01" min="1.01" inputmode="decimal" class="w-24 flex-1 min-w-0 text-sm">
+                                        <button name="resultado" value="ganada" class="shrink-0 min-h-boton rounded-fila bg-acento px-3 text-sm font-semibold text-fondo">Guardar</button>
+                                    </div>
+                                </form>
+                            @endif
                         </div>
                     @endforeach
 

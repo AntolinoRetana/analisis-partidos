@@ -10,7 +10,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-// Anota una apuesta (sencilla o fold) con la copia del pronóstico de ese momento. Si después el pronóstico se
+// Anota una apuesta (sencilla, fold o Crear apuesta: patas de un partido con una o más condiciones) con la copia del pronóstico de ese momento. Si después el pronóstico se
 // recalcula, la apuesta no cambia. La cuota la escribe el usuario: solo se guarda para medir la ganancia.
 // Práctica: Media o más, 1 o 0.5 unidades, bloquea al pasar los límites o el máximo del fold.
 // Real (registro): lo que de verdad se apostó; nada bloquea, lo que pasa de las reglas queda marcado.
@@ -19,13 +19,16 @@ final class AnotadorDeApuestas
     public function __construct(private AjustesDeApuestas $ajustes, private LimitesDePerdida $limites) {}
 
     /**
-     * $selecciones: [['pronostico' => Prediction, 'mercado' => , 'opcion' => , 'cuota' => ], ...]
-     * o, sin pronóstico (solo real): [['descripcion' => , 'cuota' => ]].
+     * $patas: cada una es un partido con su cuota. Formas:
+     * - una opción del pronóstico: ['pronostico' => Prediction, 'mercado' => , 'opcion' => , 'cuota' => ];
+     * - Crear apuesta: ['pronostico' => Prediction, 'cuota' => , 'condiciones' => [['mercado' => , 'opcion' => ]
+     *   o ['dato' => , 'lado' => 'mas'|'menos', 'linea' => ], ...]];
+     * - sin pronóstico (solo real): ['descripcion' => , 'cuota' => ].
      * $cuanto: en práctica, unidades (1 o 0.5); en real, el monto apostado.
      */
-    public function anotar(User $usuario, string $modo, array $selecciones, float $cuanto): Bet
+    public function anotar(User $usuario, string $modo, array $patas, float $cuanto): Bet
     {
-        return DB::transaction(function () use ($usuario, $modo, $selecciones, $cuanto) {
+        return DB::transaction(function () use ($usuario, $modo, $patas, $cuanto) {
             // Dos anotaciones a la vez no pasan juntas el límite
             User::whereKey($usuario->id)->lockForUpdate()->first();
 
@@ -37,8 +40,8 @@ final class AnotadorDeApuestas
             $avisos = [];
             $filas = [];
 
-            foreach ($selecciones as $s) {
-                $filas[] = $this->copia($usuario, $s, $real, $avisos);
+            foreach ($patas as $pata) {
+                $filas[] = $this->pata($usuario, $pata, $real, $avisos);
             }
 
             $this->revisarFold($filas, $real, $ajustes->fold_max, $avisos);
@@ -64,40 +67,76 @@ final class AnotadorDeApuestas
                 'units' => $unidades,
                 'unit_value' => $unidad,
                 'stake' => $monto,
+                // Cuota total = producto de las cuotas de las patas
                 'odd' => round(array_product(array_column($filas, 'odd')), 3),
                 'warnings' => $avisos === [] ? null : array_values(array_unique($avisos)),
                 'placed_at' => now(),
             ]);
-            $apuesta->selections()->createMany($filas);
+
+            foreach ($filas as $f) {
+                $leg = $apuesta->legs()->create(['fixture_id' => $f['fixture_id'], 'odd' => $f['odd']]);
+
+                foreach ($f['condiciones'] as $c) {
+                    // Una pata de una sola condición guarda también su cuota en la condición (como antes)
+                    $leg->conditions()->create($c + ['bet_id' => $apuesta->id, 'odd' => count($f['condiciones']) === 1 ? $f['odd'] : null]);
+                }
+            }
 
             return $apuesta;
         });
     }
 
-    // Copia de una selección: lo que decía el pronóstico guardado al anotarla
-    private function copia(User $usuario, array $s, bool $real, array &$avisos): array
+    // Una pata: ['fixture_id' => , 'odd' => , 'condiciones' => [copia, ...]]
+    private function pata(User $usuario, array $pata, bool $real, array &$avisos): array
     {
-        $cuota = self::cuota($s['cuota']);
+        $cuota = self::cuota($pata['cuota']);
 
-        if (! isset($s['pronostico'])) {
+        if (! isset($pata['pronostico'])) {
             if (! $real) {
                 throw self::error('En práctica solo se anotan opciones del pronóstico.');
             }
 
             $avisos[] = 'sin_pronostico';
 
-            return ['description' => mb_substr(trim($s['descripcion']), 0, 200), 'odd' => $cuota];
+            return ['fixture_id' => null, 'odd' => $cuota, 'condiciones' => [['description' => mb_substr(trim($pata['descripcion']), 0, 200)]]];
         }
 
         /** @var Prediction $p */
-        $p = $s['pronostico'];
+        $p = $pata['pronostico'];
         $partido = $p->fixture;
 
         if (! OpcionesParaAnotar::porJugar($partido)) {
             throw self::error('El partido ya empezó: no se puede anotar.');
         }
 
-        $m = $p->markets()->where('market', $s['mercado'])->where('selection', $s['opcion'])->first()
+        $condiciones = $pata['condiciones'] ?? [['mercado' => $pata['mercado'], 'opcion' => $pata['opcion']]];
+        $maximo = (int) config('apuestas.condiciones_max');
+
+        if ($condiciones === [] || count($condiciones) > $maximo) {
+            throw self::error("Cada partido lleva de 1 a {$maximo} condiciones.");
+        }
+
+        $sola = count($condiciones) === 1;
+        $copias = [];
+
+        foreach ($condiciones as $c) {
+            $copias[] = isset($c['dato'])
+                ? $this->lineaLibre($usuario, $p, $c, $real, $sola, $avisos)
+                : $this->opcion($usuario, $p, $c['mercado'], $c['opcion'], $real, $sola, $avisos);
+        }
+        $claves = array_map(fn ($c) => "{$c['market']}|{$c['selection']}", $copias);
+
+        if (count($claves) !== count(array_unique($claves))) {
+            throw self::error('La misma condición está dos veces en el partido.');
+        }
+
+        return ['fixture_id' => $partido->id, 'odd' => $cuota, 'condiciones' => $copias];
+    }
+
+    // Copia de una opción guardada en el pronóstico: lo que decía al anotarla
+    private function opcion(User $usuario, Prediction $p, string $mercado, string $opcion, bool $real, bool $sola, array &$avisos): array
+    {
+        $m = $p->markets()->where('market', $mercado)->where('selection', $opcion)->first()
             ?? throw self::error('Esa opción ya no está en el pronóstico: vuelve a cargar la página.');
 
         if ($m->confidence === null) {
@@ -106,8 +145,8 @@ final class AnotadorDeApuestas
         }
 
         // En práctica, la misma opción del mismo partido no se anota dos veces mientras siga pendiente (inflaría las
-        // estadísticas). En real sí: es el registro de lo que se apostó.
-        if (! $real && $this->yaAnotada($usuario, $partido->id, $m->market, $m->selection)) {
+        // estadísticas). En real sí: es el registro de lo que se apostó. Dentro de un Crear apuesta sí se puede.
+        if (! $real && $sola && $this->yaAnotada($usuario, $p->fixture_id, $m->market, $m->selection)) {
             throw self::error('Ya anotaste esta opción en práctica.');
         }
 
@@ -120,7 +159,7 @@ final class AnotadorDeApuestas
         }
 
         return [
-            'fixture_id' => $partido->id,
+            'fixture_id' => $p->fixture_id,
             'prediction_id' => $p->id,
             'market' => $m->market,
             'selection' => $m->selection,
@@ -128,7 +167,37 @@ final class AnotadorDeApuestas
             'confidence' => $m->confidence,
             'usual' => $m->usual,
             'model_version' => $p->model_version,
-            'odd' => $cuota,
+        ];
+    }
+
+    // Línea de Crear apuesta. Si el modelo guarda esa misma línea (.5), se enlaza con su opción y su nivel; si no, es
+    // línea libre: sin nivel, con el esperado y la probabilidad de ese momento (las mismas fórmulas del modelo).
+    private function lineaLibre(User $usuario, Prediction $p, array $c, bool $real, bool $sola, array &$avisos): array
+    {
+        $linea = (float) $c['linea'];
+
+        if ($error = LineaLibre::error($c['dato'], $c['lado'], $linea)) {
+            throw self::error($error);
+        }
+
+        $mercado = LineaLibre::mercado($c['dato']);
+        $opcion = LineaLibre::opcion($c['lado'], $linea);
+        $calculo = LineaLibre::calcular($p, $c['dato'], $c['lado'], $linea);
+        $deLaLinea = ['dato' => $c['dato'], 'side' => $c['lado'], 'line' => $linea, 'expected' => $calculo['esperado'] ?? null];
+        $guardada = $p->markets()->where('market', $mercado)->where('selection', $opcion)->whereNotNull('confidence')->exists();
+
+        if ($guardada) {
+            return $this->opcion($usuario, $p, $mercado, $opcion, $real, $sola, $avisos) + $deLaLinea;
+        }
+
+        return $deLaLinea + [
+            'fixture_id' => $p->fixture_id,
+            'prediction_id' => $p->id,
+            'market' => $mercado,
+            'selection' => $opcion,
+            'free_line' => true,
+            'probability' => $calculo['p'] ?? null,
+            'model_version' => $p->model_version,
         ];
     }
 
@@ -140,13 +209,13 @@ final class AnotadorDeApuestas
             ->exists();
     }
 
-    // Un fold: partidos distintos y, en práctica, no más que el máximo de los ajustes
+    // Un fold: patas de partidos distintos y, en práctica, no más que el máximo de los ajustes
     private function revisarFold(array $filas, bool $real, int $maximo, array &$avisos): void
     {
         $partidos = array_filter(array_column($filas, 'fixture_id'));
 
         if (count($partidos) !== count(array_unique($partidos))) {
-            throw self::error('Un fold no puede tener dos opciones del mismo partido.');
+            throw self::error('Un fold no puede tener dos patas del mismo partido: junta sus condiciones en una sola.');
         }
 
         $n = count($filas);

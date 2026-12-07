@@ -76,7 +76,7 @@ it('solo el reporte usa la lectura de cuotas', function () {
 
 // Fase 5: las cuotas que el usuario anota en sus apuestas solo sirven para medir la ganancia
 it('el motor no llega a las apuestas ni a sus cuotas', function () {
-    $apuestas = '/\\bbets\\b|bet_selections|bet_settings|\\bBet\\b|BetSelection|BetSetting/';
+    $apuestas = '/\\bbets\\b|bet_selections|bet_settings|bet_legs|\\bBet\\b|BetSelection|BetSetting|BetLeg/';
 
     foreach (File::allFiles(app_path('Futbol')) as $archivo) {
         expect($archivo->getContents())->not->toMatch($apuestas);
@@ -84,7 +84,7 @@ it('el motor no llega a las apuestas ni a sus cuotas', function () {
 
     // Los modelos que usa el motor tampoco (User sí: cada usuario tiene sus apuestas)
     foreach (File::allFiles(app_path('Models')) as $archivo) {
-        if (! in_array($archivo->getFilename(), ['Bet.php', 'BetSelection.php', 'BetSetting.php', 'User.php'], true)) {
+        if (! in_array($archivo->getFilename(), ['Bet.php', 'BetLeg.php', 'BetSelection.php', 'BetSetting.php', 'User.php'], true)) {
             expect($archivo->getContents())->not->toMatch($apuestas);
         }
     }
@@ -93,11 +93,13 @@ it('el motor no llega a las apuestas ni a sus cuotas', function () {
 it('solo una lista cerrada de clases toca las apuestas, y ninguna junta la cuota con la probabilidad', function () {
     $tocan = collect(File::allFiles(app_path()))
         ->filter(fn ($archivo) => $archivo->getExtension() === 'php'
-            && preg_match('/\\bbets\\b|bet_selections|\\bBet\\b|BetSelection/', $archivo->getContents()));
+            && preg_match('/\\bbets\\b|bet_selections|bet_legs|\\bBet\\b|BetSelection|BetLeg/', $archivo->getContents()));
 
     // Se agrega a propósito cada clase nueva de la Fase 5 que lea o guarde apuestas
     expect($tocan->map(fn ($archivo) => $archivo->getFilename())->sort()->values()->all())
-        ->toBe(['AjustesDeApuestas.php', 'AnotadorDeApuestas.php', 'ApuestasController.php', 'Bet.php', 'BetSelection.php',
+        ->toBe(['AjustesDeApuestas.php', 'AnotadorDeApuestas.php', 'ApuestasController.php', 'Bet.php', 'BetLeg.php', 'BetSelection.php',
+            // Crear apuesta (patas con varias condiciones, 2026-12-06)
+            'CrearApuestaController.php',
             'EstadisticasDeApuestas.php', 'FoldController.php', 'LimitesDePerdida.php', 'LiquidadorDeApuestas.php',
             // Fase 6A: el aviso de resultados por Telegram (solo lee el resultado, nunca la cuota)
             'ResultadosDeApuestas.php', 'User.php']);
@@ -155,14 +157,14 @@ it('la práctica automática no la usa el motor, solo escribe en su tabla y no j
 it('cubre todas las clases y vistas de la Fase 5', function () {
     $fase5 = [
         'Apuestas/AjustesDeApuestas.php', 'Apuestas/AnotadorDeApuestas.php', 'Apuestas/EstadisticasDeApuestas.php',
-        'Apuestas/FoldEnArmado.php', 'Apuestas/LimitesDePerdida.php', 'Apuestas/LiquidadorDeApuestas.php',
+        'Apuestas/FoldEnArmado.php', 'Apuestas/LimitesDePerdida.php', 'Apuestas/LineaLibre.php', 'Apuestas/LiquidadorDeApuestas.php',
         'Apuestas/OpcionesParaAnotar.php',
         'Console/Commands/LiquidarApuestas.php', 'Console/Commands/PracticaAutomaticaCommand.php',
         'Evaluacion/AvanceHaciaDineroReal.php', 'Evaluacion/PracticaAutomatica.php', 'Evaluacion/ReglasDelFantasma.php',
         'Evaluacion/ResumenDePracticaAutomatica.php', 'Http/Controllers/AjustesDeApuestasController.php', 'Http/Controllers/ApuestasController.php',
-        'Http/Controllers/EstadisticasController.php', 'Http/Controllers/FoldController.php',
+        'Http/Controllers/CrearApuestaController.php', 'Http/Controllers/EstadisticasController.php', 'Http/Controllers/FoldController.php',
         'Http/Controllers/PracticaAutomaticaController.php',
-        'Models/Bet.php', 'Models/BetSelection.php', 'Models/BetSetting.php',
+        'Models/Bet.php', 'Models/BetLeg.php', 'Models/BetSelection.php', 'Models/BetSetting.php',
         'Services/Historial/PronosticosEnVivo.php',
     ];
 
@@ -191,6 +193,17 @@ it('cubre todas las clases y vistas de la Fase 5', function () {
     foreach (File::allFiles(app_path('Futbol')) as $archivo) {
         expect($archivo->getContents())->not->toMatch('/App\\\\Apuestas|App\\\\Evaluacion|PronosticosEnVivo|practica_automatica/');
     }
+});
+
+// Crear apuesta: la probabilidad de una línea libre sale solo de los esperados guardados y las fórmulas del modelo
+it('las líneas libres de Crear apuesta no leen cuotas', function () {
+    foreach (['Apuestas/LineaLibre.php', 'Services/Presentacion/RangoDeLineas.php'] as $archivo) {
+        expect(File::get(app_path($archivo)))->not->toMatch('/\bodds?\b|odds_reference|OddsReference|cuota|\bBet\b|bet_/i');
+    }
+
+    // La página arma su tabla con LineaLibre::tabla (esperados y probabilidades), nunca con la cuota de la pata
+    $vista = File::get(resource_path('views/apuestas/crear.blade.php'));
+    expect($vista)->toContain("'tabla' => \$tabla")->not->toMatch('/CuotasDeReferencia|odds_reference/');
 });
 
 // Fase 6A: los avisos de Telegram nunca muestran cuotas y no las pueden leer

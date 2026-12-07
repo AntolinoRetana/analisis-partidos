@@ -41,12 +41,22 @@ it('agrega desde el reporte, siempre de partidos distintos, y muestra la cuota y
 
     ($this->agregar)(0, '1x2|local')->assertRedirect(route('apuestas.fold'))->assertSessionHas('aviso', 'Agregada al fold: Resultado final: Real Madrid.');
     ($this->agregar)(1, 'goles|mas_1.5');
-    ($this->agregar)(0, 'goles|mas_1.5')->assertSessionHasErrors(['apuesta' => 'Ya tienes una opción de este partido en el fold: un fold es siempre de partidos distintos.']);
     ($this->agregar)(2, 'marcador|1-0')->assertSessionHasErrors('apuesta');
 
     $this->actingAs($this->yo)->get(route('apuestas.fold'))->assertOk()
         ->assertSeeInOrder(['Resultado final: Real Madrid', 'Celta vs Getafe', 'Cuota total:', 'Probabilidad del sistema de acertar todas:', '48 %',
             'Cada selección que agregas baja la probabilidad de acertar todas.'])
+        ->assertSeeText('Mi fold (2)');
+
+    // Otra opción de un partido que ya está: se suma a su pata como otra condición (Crear apuesta) y pide la cuota de nuevo
+    $clave = session('fold')[0]['clave'];
+    ($this->agregar)(0, 'goles|mas_1.5')->assertSessionHas('aviso', 'Sumada a la pata de este partido (Crear apuesta): Goles · Más/Menos de: Más de 1.5. Vuelve a escribir su cuota.');
+    ($this->agregar)(0, 'goles|mas_1.5')->assertSessionHasErrors(['apuesta' => 'Esa opción ya está en Mi fold.']);
+    expect(session('fold'))->toHaveCount(2)
+        ->and(session('fold')[0]['condiciones'])->toBe([['opcion' => '1x2|local'], ['opcion' => 'goles|mas_1.5']])
+        ->and(session('fold')[0]['clave'])->not->toBe($clave);
+    $this->actingAs($this->yo)->get(route('apuestas.fold'))
+        ->assertSeeInOrder(['Crear apuesta (2)', 'Resultado final: Real Madrid', 'Goles · Más/Menos de: Más de 1.5', 'Todas a la vez: 48 % (aproximada)', 'Cuota Bet365 de la pata'])
         ->assertSeeText('Mi fold (2)');
 });
 
@@ -106,7 +116,7 @@ it('en real anota cualquier tamaño, con Baja y sin pronóstico, y lo deja marca
     $this->actingAs($this->yo)->post(route('apuestas.fold.sin_pronostico'), ['descripcion' => 'Boca - River, gana Boca'])
         ->assertSessionHas('aviso', 'Agregada al fold (sin pronóstico: solo para real).');
 
-    $this->actingAs($this->yo)->get(route('apuestas.fold'))->assertSee('sin dato')->assertSee('Hay selecciones sin pronóstico.');
+    $this->actingAs($this->yo)->get(route('apuestas.fold'))->assertSee('sin dato')->assertSee('Hay selecciones sin pronóstico o sin dato del modelo.');
 
     ($this->anotar)(['modo' => 'real', 'monto' => '10'], ['5', '1.8', '1.3', '2'])->assertSessionHasNoErrors();
     $b = Bet::de($this->yo)->sole();

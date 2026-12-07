@@ -22,7 +22,7 @@ beforeEach(function () {
     $this->apuesta = fn (User $u, array $partidos) => tap(Bet::create(['user_id' => $u->id, 'mode' => Bet::PRACTICA, 'units' => 1,
         'unit_value' => 5, 'stake' => 5, 'odd' => 1.8, 'placed_at' => now()]), function (Bet $bet) use ($partidos) {
             foreach ($partidos as $i) {
-                $bet->selections()->create(['fixture_id' => $this->partidos[$i]->id, 'prediction_id' => $this->pronosticos[$i]->id,
+                pataDePrueba($bet, ['fixture_id' => $this->partidos[$i]->id, 'prediction_id' => $this->pronosticos[$i]->id,
                     'market' => '1x2', 'selection' => 'local', 'probability' => 0.6, 'confidence' => 'media', 'usual' => 0.45,
                     'model_version' => '2.6.1', 'odd' => 1.8]);
             }
@@ -42,7 +42,7 @@ it('guarda la apuesta con la copia del pronóstico y cada usuario ve solo las su
         ->and(Bet::de($yo)->first()->status)->toBe('pendiente');
 });
 
-it('no deja dos selecciones del mismo partido en un fold', function () {
+it('no deja dos patas del mismo partido en un fold', function () {
     expect(fn () => ($this->apuesta)(User::factory()->create(), [0, 0]))->toThrow(QueryException::class);
 });
 

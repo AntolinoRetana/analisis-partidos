@@ -25,7 +25,7 @@
 
         @if ($n === 0)
             <section class="bg-tarjeta border border-borde rounded-tarjeta p-4 text-sm text-secundario">
-                El fold está vacío. Entra a un partido y toca "Agregar al fold".
+                El fold está vacío. Entra a un partido y toca "Agregar al fold" o "Crear apuesta".
                 <a href="{{ route('dashboard') }}" class="underline">Ver partidos</a>.
             </section>
         @else
@@ -41,26 +41,46 @@
 
                 <section class="bg-tarjeta border border-borde rounded-tarjeta divide-y divide-borde">
                     @foreach ($filas as $f)
-                        <div class="p-3 space-y-2">
+                        @php($varias = count($f['condiciones']) > 1)
+                        <div class="p-3 space-y-2" data-pata>
                             <div class="flex items-start justify-between gap-2">
-                                <div class="min-w-0">
+                                <div class="min-w-0 space-y-1">
                                     @if ($f['partido'])
-                                        <p class="text-xs text-secundario">{{ $f['partido']->homeTeam->name }} vs {{ $f['partido']->awayTeam->name }} · {{ $f['partido']->kickoff_at->local()->translatedFormat('D j/n H:i') }}</p>
+                                        <p class="text-xs text-secundario">{{ $f['partido']->homeTeam->name }} vs {{ $f['partido']->awayTeam->name }} · {{ $f['partido']->kickoff_at->local()->translatedFormat('D j/n H:i') }}
+                                            @if ($varias) · <span class="text-acento font-semibold">Crear apuesta ({{ count($f['condiciones']) }})</span> @endif</p>
                                     @endif
-                                    <p class="text-sm text-texto">{{ $f['texto'] }}</p>
-                                    <p class="text-xs text-secundario">
-                                        @if ($f['nivel'])
-                                            <x-nivel :nivel="$f['nivel']" class="!px-1.5 !py-0.5" /> {{ Porcentaje::texto($f['p']) }}
-                                            @if ($f['nivel'] === Nivel::Baja) · solo para real @endif
-                                        @else
-                                            Sin pronóstico · solo para real
-                                        @endif
-                                    </p>
+                                    @foreach ($f['condiciones'] as $i => $c)
+                                        <div class="flex items-start justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <p class="text-sm text-texto">{{ $c['texto'] }}</p>
+                                                <p class="text-xs text-secundario">
+                                                    @if ($c['nivel'])
+                                                        <x-nivel :nivel="$c['nivel']" class="!px-1.5 !py-0.5" /> {{ Porcentaje::texto($c['p']) }}
+                                                        @if ($c['nivel'] === Nivel::Baja) · solo para real @endif
+                                                    @elseif ($c['libre'])
+                                                        Sin nivel · {{ $c['p'] === null ? 'sin dato del modelo' : Porcentaje::texto($c['p']) }}
+                                                        @if ($c['esperado'] !== null) · esperado {{ number_format($c['esperado'], 1) }} @endif
+                                                    @else
+                                                        Sin pronóstico · solo para real
+                                                    @endif
+                                                </p>
+                                            </div>
+                                            @if ($varias)
+                                                <form method="POST" action="{{ route('apuestas.fold.quitar_condicion', [$f['clave'], $i]) }}" class="shrink-0">
+                                                    @csrf @method('DELETE')
+                                                    <button class="min-h-boton px-1 text-xs text-peligro underline" aria-label="Quitar esta condición">Quitar</button>
+                                                </form>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                    @if ($varias)
+                                        <p class="text-xs text-secundario">Todas a la vez: {{ $f['p'] === null ? 'sin dato' : Porcentaje::texto($f['p']).' (aproximada)' }}</p>
+                                    @endif
                                 </div>
-                                <button form="quitar-{{ $f['clave'] }}" class="shrink-0 min-h-boton px-1 text-xs font-semibold text-peligro underline">Quitar</button>
+                                <button form="quitar-{{ $f['clave'] }}" class="shrink-0 min-h-boton px-1 text-xs font-semibold text-peligro underline">{{ $varias ? 'Quitar pata' : 'Quitar' }}</button>
                             </div>
                             <div class="flex items-center gap-2">
-                                <label for="cuota-{{ $f['clave'] }}" class="text-xs text-secundario">Cuota Bet365</label>
+                                <label for="cuota-{{ $f['clave'] }}" class="text-xs text-secundario">{{ $varias ? 'Cuota Bet365 de la pata' : 'Cuota Bet365' }}</label>
                                 <input id="cuota-{{ $f['clave'] }}" name="cuotas[{{ $f['clave'] }}]" type="number" step="0.01" min="1.01" inputmode="decimal" required
                                        x-model="cuotas['{{ $f['clave'] }}']" class="w-28 border-borde rounded-fila text-sm">
                             </div>
@@ -76,7 +96,7 @@
                         <span class="text-2xl font-bold text-texto tabular-nums">{{ $todas === null ? 'sin dato' : Porcentaje::texto($todas) }}</span></p>
                     <p class="text-xs text-secundario">
                         Cada selección que agregas baja la probabilidad de acertar todas.
-                        {{ $todas === null ? 'Hay selecciones sin pronóstico.' : 'Es aproximada: supone que las selecciones no dependen unas de otras.' }}
+                        {{ $todas === null ? 'Hay selecciones sin pronóstico o sin dato del modelo.' : 'Es aproximada: supone que las selecciones no dependen unas de otras.' }}
                     </p>
                     <p class="text-xs text-secundario">
                         En los exámenes (2024/25 y 2025/26) las combinadas ganaron menos de lo que decía este producto:
@@ -99,12 +119,12 @@
                             <div class="grid grid-cols-2 gap-2 text-sm">
                                 @foreach (['1' => '1 unidad', '0.5' => 'Media unidad'] as $valor => $nombre)
                                     <label class="flex items-center gap-2 rounded-fila border border-borde p-2">
-                                        <input type="radio" name="unidades" value="{{ $valor }}" @checked(old('unidades', '1') === $valor)> {{ $nombre }} ({{ $dinero($unidad * (float) $valor) }})
+                                        <input type="radio" name="unidades" value="{{ $valor }}" @checked(old('unidades', '1') === (string) $valor)> {{ $nombre }} ({{ $dinero($unidad * (float) $valor) }})
                                     </label>
                                 @endforeach
                             </div>
                             <p class="text-xs {{ $n > $ajustes->fold_max ? 'text-ambar font-semibold' : 'text-secundario' }}">
-                                En práctica: hasta {{ $ajustes->fold_max }} selecciones, solo Media o más. Llevas {{ $n }}.
+                                En práctica: hasta {{ $ajustes->fold_max }} patas (partidos); las opciones del modelo, Media o más; las líneas libres van sin nivel. Llevas {{ $n }}.
                             </p>
                         @else
                             <p class="text-xs text-ambar">Antes, guarda tus <a href="{{ route('apuestas.ajustes') }}" class="underline">ajustes de apuestas</a>.</p>

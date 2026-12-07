@@ -48,6 +48,32 @@ final class OpcionesParaAnotar
         return NombreDeOpcion::texto($mercado, $opcion, $partido->homeTeam->name, $partido->awayTeam->name);
     }
 
+    // Una condición lista para mostrar (Mi fold, Crear apuesta): ['texto' => , 'nivel' => ?Nivel, 'p' => ?float,
+    // 'libre' => bool, 'esperado' => ?float]. Una línea .5 que el modelo guarda lleva su nivel; las demás, sin nivel.
+    public static function condicion(Fixture $partido, ?Prediction $p, array $c): array
+    {
+        if (isset($c['opcion'])) {
+            [$mercado, $opcion] = self::separar($c['opcion']);
+            $m = $p ? self::mercado($p, $c['opcion']) : null;
+
+            return ['texto' => self::texto($partido, $mercado, $opcion), 'nivel' => $m?->confidence ? Nivel::from($m->confidence) : null,
+                'p' => $m?->probability, 'libre' => false, 'esperado' => null];
+        }
+
+        $linea = (float) $c['linea'];
+        $calculo = $p ? LineaLibre::calcular($p, $c['dato'], $c['lado'], $linea) : null;
+        $m = $p ? $p->markets()->where('market', LineaLibre::mercado($c['dato']))
+            ->where('selection', LineaLibre::opcion($c['lado'], $linea))->whereNotNull('confidence')->first() : null;
+
+        return [
+            'texto' => LineaLibre::texto($c['dato'], $c['lado'], $linea),
+            'nivel' => $m ? Nivel::from($m->confidence) : null,
+            'p' => $m?->probability ?? $calculo['p'] ?? null,
+            'libre' => $m === null,
+            'esperado' => $calculo['esperado'] ?? null,
+        ];
+    }
+
     // [tipo => ['nombre' => , 'opciones' => [['valor' => 'mercado|opción', 'texto' => , 'p' => , 'nivel' => Nivel]]]]
     public static function de(Fixture $partido, Prediction $p): array
     {
