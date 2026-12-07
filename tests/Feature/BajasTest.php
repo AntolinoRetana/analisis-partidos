@@ -3,15 +3,25 @@
 use App\Futbol\Confianza\Nivel;
 use App\Futbol\Pronostico\Pronosticador;
 use App\Models\Absence;
+use App\Models\AbsenceDoubt;
+use App\Models\ApiResponse;
 use App\Models\Competition;
 use App\Models\Fixture;
 use App\Models\Prediction;
 use App\Models\Scorer;
+use App\Models\SquadPlayer;
 use App\Models\Team;
+use App\Models\TeamAlias;
 use App\Models\User;
+use App\Services\Equipos\Plantillas;
 use App\Services\Historial\TablasDelHistorial;
+use App\Services\Presentacion\JugadoresDeLaBaja;
 use App\Services\Pronosticos\GuardadorDePronosticos;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 
 // Liga de 6 equipos con dos temporadas jugadas y un partido por jugar, con su pronóstico sin bajas
 beforeEach(function () {
@@ -94,12 +104,12 @@ it('una baja clave baja los goles, quita al jugador del goleador, baja un nivel 
 });
 
 it('un defensa de impacto alto sube los goles del rival y no se marca sin impacto', function () {
-    ($this->marcar)(['equipo' => 'visita', 'jugador' => 'Central', 'puesto' => 'defensa'])->assertSessionHasErrors('impacto');
+    ($this->marcar)(['equipo' => 'visita', 'jugador' => 'Central', 'confirmar' => 1, 'puesto' => 'defensa'])->assertSessionHasErrors('impacto');
     // Atacante que no está en la tabla de goleadores: también hay que elegir el impacto
-    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Mediocampista', 'puesto' => 'ataque'])->assertSessionHasErrors('impacto');
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Mediocampista', 'confirmar' => 1, 'puesto' => 'ataque'])->assertSessionHasErrors('impacto');
     expect(Absence::count())->toBe(0);
 
-    ($this->marcar)(['equipo' => 'visita', 'jugador' => 'Central', 'puesto' => 'defensa', 'impacto' => 'alto'])->assertSessionHasNoErrors();
+    ($this->marcar)(['equipo' => 'visita', 'jugador' => 'Central', 'confirmar' => 1, 'puesto' => 'defensa', 'impacto' => 'alto'])->assertSessionHasNoErrors();
     $p = Prediction::first();
 
     expect($p->expected_home)->toEqualWithDelta($this->sinBajas->expected_home * 1.12, 0.002)
@@ -107,7 +117,7 @@ it('un defensa de impacto alto sube los goles del rival y no se marca sin impact
 });
 
 it('una baja de impacto bajo no es clave: la confianza no baja por ella', function () {
-    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Mediocampista', 'puesto' => 'ataque', 'impacto' => 'bajo'])->assertSessionHasNoErrors();
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Mediocampista', 'confirmar' => 1, 'puesto' => 'ataque', 'impacto' => 'bajo'])->assertSessionHasNoErrors();
     $p = Prediction::with('markets')->first();
 
     expect($p->expected_home)->toEqualWithDelta($this->sinBajas->expected_home * 0.97, 0.002)
@@ -147,7 +157,7 @@ it('"Bajas revisadas" cambia el aviso y no cambia ninguna probabilidad', functio
 it('después del inicio las bajas no se pueden cambiar', function () {
     $this->travelTo('2026-12-03 21:00');
 
-    ($this->marcar)(['equipo' => 'visita', 'jugador' => 'Central', 'puesto' => 'defensa', 'impacto' => 'alto'])->assertForbidden();
+    ($this->marcar)(['equipo' => 'visita', 'jugador' => 'Central', 'confirmar' => 1, 'puesto' => 'defensa', 'impacto' => 'alto'])->assertForbidden();
     $this->actingAs($this->admin)->post("/partidos/{$this->partido->id}/bajas-revisadas")->assertForbidden();
 
     expect(Absence::count())->toBe(0)->and(Prediction::first()->absences)->toBe('sin_revisar');
@@ -155,7 +165,7 @@ it('después del inicio las bajas no se pueden cambiar', function () {
 
 it('solo el administrador marca bajas', function () {
     $this->actingAs(User::factory()->create())->post("/partidos/{$this->partido->id}/bajas",
-        ['equipo' => 'visita', 'jugador' => 'Central', 'puesto' => 'defensa', 'impacto' => 'alto'])->assertForbidden();
+        ['equipo' => 'visita', 'jugador' => 'Central', 'confirmar' => 1, 'puesto' => 'defensa', 'impacto' => 'alto'])->assertForbidden();
 
     expect(Absence::count())->toBe(0);
 });
@@ -165,7 +175,7 @@ it('si el pronóstico no se puede recalcular, la baja no se guarda', function ()
     $falla->shouldReceive('guardar')->andThrow(new RuntimeException('El partido ya empezó: su pronóstico no se cambia.'));
     app()->instance(GuardadorDePronosticos::class, $falla);
 
-    ($this->marcar)(['equipo' => 'visita', 'jugador' => 'Central', 'puesto' => 'defensa', 'impacto' => 'alto'])->assertSessionHasErrors('bajas');
+    ($this->marcar)(['equipo' => 'visita', 'jugador' => 'Central', 'confirmar' => 1, 'puesto' => 'defensa', 'impacto' => 'alto'])->assertSessionHasErrors('bajas');
 
     expect(Absence::count())->toBe(0);
 });
@@ -185,4 +195,131 @@ it('el historial compara con ajuste contra sin ajuste y revisados contra no revi
         ->and($revision['con_bajas']['opciones'])->toBe(2)
         ->and($revision['revisadas']['paso'])->toEqual(1)
         ->and($revision['sin_revisar']['paso'])->toEqual(0);
+});
+
+// Plantillas (2026-12-06): elegir al jugador de una lista. Solo cambia cómo se elige; el cálculo es el mismo.
+function plantillaDePrueba(int $equipo, array $jugadores): void
+{
+    foreach ($jugadores as [$id, $nombre, $pos]) {
+        SquadPlayer::create(['team_id' => $equipo, 'source_id' => $id, 'name' => $nombre, 'position' => $pos, 'fetched_at' => now()]);
+    }
+}
+
+it('elegir un jugador de la plantilla da el mismo pronóstico que escribir su nombre exacto', function () {
+    $local = $this->partido->home_team_id;
+    // En la plantilla se llama distinto que en la tabla de goleadores: se guarda el nombre de la tabla (mismo id)
+    plantillaDePrueba($local, [[1, 'El Goleador', 'DEL'], [2, 'Segundo', 'MED'], [50, 'Portero Uno', 'POR']]);
+    $foto = fn () => Prediction::with('markets')->latest('id')->first()->markets
+        ->mapWithKeys(fn ($m) => ["{$m->market}|{$m->selection}" => [$m->probability, $m->confidence]])->all();
+
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'El Goleador', 'jugador_id' => 1, 'puesto' => 'ataque'])->assertSessionHasNoErrors();
+    expect(Absence::sole()->player_name)->toBe('Goleador');
+    $deLaLista = $foto();
+
+    $this->actingAs($this->admin)->delete("/partidos/{$this->partido->id}/bajas/".Absence::sole()->id);
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Goleador', 'puesto' => 'ataque'])->assertSessionHasNoErrors();
+
+    expect($foto())->toBe($deLaLista)->and($deLaLista)->not->toBe($this->sinBajasPorOpcion->map(fn ($m) => [$m->probability, $m->confidence])->all());
+
+    // Un jugador que no es de ese equipo no se acepta
+    ($this->marcar)(['equipo' => 'visita', 'jugador' => 'El Goleador', 'jugador_id' => 1, 'puesto' => 'ataque'])
+        ->assertSessionHasErrors(['jugador' => 'Ese jugador no está en la plantilla del equipo.']);
+});
+
+it('"Duda" solo se muestra: no cambia el pronóstico ni lo recalcula', function () {
+    $antes = Prediction::count();
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Goleador', 'marca' => 'duda', 'puesto' => 'ataque'])
+        ->assertSessionHas('aviso', 'Goleador en duda: solo se muestra, el pronóstico no cambia.');
+
+    $p = Prediction::with('markets')->latest('id')->first();
+    expect(Prediction::count())->toBe($antes)->and(Absence::count())->toBe(0)
+        ->and(AbsenceDoubt::sole()->player_name)->toBe('Goleador')
+        ->and($p->markets->mapWithKeys(fn ($m) => ["{$m->market}|{$m->selection}" => $m->probability])->all())
+        ->toBe($this->sinBajasPorOpcion->map->probability->all());
+
+    // Se ve como chip ámbar en el reporte y en la tarjeta de la lista
+    $this->actingAs($this->admin)->get("/partidos/{$this->partido->id}")->assertSee('Goleador ⚠️');
+    $this->actingAs($this->admin)->get('/dashboard')->assertSee('Goleador ⚠️');
+
+    // Si después se marca de baja, deja de estar en duda
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Goleador', 'puesto' => 'ataque'])->assertSessionHasNoErrors();
+    expect(AbsenceDoubt::count())->toBe(0);
+    $this->actingAs($this->admin)->get('/dashboard')->assertSee('Goleador ❌');
+
+    // El pronóstico no lee dudas ni plantillas
+    foreach (File::allFiles(app_path('Futbol')) as $archivo) {
+        expect($archivo->getContents())->not->toMatch('/AbsenceDoubt|absence_doubts|SquadPlayer|squad_players|JugadoresDeLaBaja/');
+    }
+});
+
+it('con plantilla sale el buscador y "Ver plantilla"; sin plantilla, el campo de texto de siempre', function () {
+    $this->actingAs($this->admin)->get("/partidos/{$this->partido->id}")
+        ->assertSee('list="jugadores-local"', false)->assertDontSee('Ver plantilla');
+
+    plantillaDePrueba($this->partido->home_team_id, [[1, 'Goleador', 'DEL'], [50, 'Portero Uno', 'POR'], [51, 'Central Uno', 'DEF']]);
+    $this->actingAs($this->admin)->get("/partidos/{$this->partido->id}")
+        ->assertSee('Ver plantilla (3)')->assertSee('Porteros (1)')->assertSee('66.7 % G+A')
+        ->assertDontSee('list="jugadores-local"', false)->assertSee('list="jugadores-visita"', false);
+});
+
+it('un nombre escrito que no está en la tabla de goleadores no se guarda en silencio: sugiere el más parecido', function () {
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'goleadór', 'puesto' => 'ataque'])
+        ->assertSessionHasErrors(['jugador' => 'No está en la tabla de goleadores. ¿Quisiste decir Goleador?'])
+        ->assertSessionHas('sugerencia', ['lado' => 'local', 'escrito' => 'goleadór', 'nombre' => 'Goleador']);
+    expect(Absence::count())->toBe(0);
+
+    // "Usar Goleador": cuenta por su parte, igual que escribirlo bien
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'goleadór', 'usar' => 'Goleador', 'puesto' => 'ataque'])->assertSessionHasNoErrors();
+    expect(Absence::sole()->player_name)->toBe('Goleador');
+
+    expect(JugadoresDeLaBaja::sugerencia('kane', ['Harry Kane', 'Alphonso Davies']))->toBe('Harry Kane')
+        ->and(JugadoresDeLaBaja::sugerencia('Muller', ['Thomas Müller', 'Harry Kane']))->toBe('Thomas Müller')
+        ->and(JugadoresDeLaBaja::sugerencia('Zzzz', ['Harry Kane']))->toBeNull();
+});
+
+it('la descarga de plantillas guarda solo nombre, posición y equipo, sigue los fichajes y avisa de una baja que se fue', function () {
+    [$local, $visita] = [$this->partido->home_team_id, $this->partido->away_team_id];
+    TeamAlias::create(['source' => 'football_data_org', 'external_id' => '10', 'name' => 'Equipo 1 FC', 'team_id' => $local, 'status' => 'auto']);
+    TeamAlias::create(['source' => 'football_data_org', 'external_id' => '20', 'name' => 'Equipo 2 FC', 'team_id' => $visita, 'status' => 'auto']);
+    $jugador = fn (int $id, string $pos) => ['id' => $id, 'name' => "Jugador {$id}", 'position' => $pos, 'dateOfBirth' => '2000-01-01', 'nationality' => 'Spain'];
+    $plantilla = fn (int $desde, int $n) => array_map(fn ($i) => $jugador($i, ['Goalkeeper', 'Defence', 'Midfield', 'Offence', 'Centre-Back', ''][$i % 6]), range($desde, $desde + $n - 1));
+    $respuesta = ['teams' => [
+        ['id' => 10, 'name' => 'Equipo 1 FC', 'squad' => $plantilla(100, 12)],
+        ['id' => 20, 'name' => 'Equipo 2 FC', 'squad' => $plantilla(200, 12)],
+        ['id' => 30, 'name' => 'Sin Emparejar FC', 'squad' => $plantilla(300, 12)],
+        ['id' => 10, 'name' => 'Equipo 1 FC', 'squad' => []],
+    ]];
+    $r = app(Plantillas::class)->guardar($respuesta);
+
+    expect([$r['equipos'], $r['jugadores'], $r['sin_emparejar'], $r['incompletas']])->toBe([2, 24, ['Sin Emparejar FC'], ['Equipo 1 FC']])
+        ->and(SquadPlayer::where('team_id', $local)->count())->toBe(12)
+        ->and(SquadPlayer::where('source_id', 100)->first()->only(['name', 'position', 'shirt_number']))->toBe(['name' => 'Jugador 100', 'position' => 'DEF', 'shirt_number' => null])
+        ->and(SquadPlayer::whereIn('source_id', [101, 102, 103, 104, 105])->orderBy('source_id')->pluck('position')->all())
+        ->toBe([null, 'POR', 'DEF', 'MED', 'DEL'])
+        ->and(Schema::getColumnListing('squad_players'))->not->toContain('date_of_birth')->not->toContain('nationality');
+
+    // Baja de un jugador de la plantilla; en enero se va al otro equipo
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Jugador 101', 'jugador_id' => 101, 'puesto' => 'defensa', 'impacto' => 'medio'])->assertSessionHasNoErrors();
+    $enero = ['teams' => [
+        ['id' => 10, 'name' => 'Equipo 1 FC', 'squad' => array_values(array_filter($plantilla(100, 12), fn ($j) => $j['id'] !== 101))],
+        ['id' => 20, 'name' => 'Equipo 2 FC', 'squad' => [...$plantilla(200, 12), $jugador(101, 'Defence')]],
+    ]];
+    $r = app(Plantillas::class)->guardar($enero);
+    expect($r['cambiaron'])->toBe(1)->and(SquadPlayer::where('source_id', 101)->value('team_id'))->toBe($visita)
+        ->and(Plantillas::fueraDeLaPlantilla()->pluck('jugador')->all())->toBe(['Jugador 101'])
+        // La baja sigue contando: solo se avisa
+        ->and(Absence::sole()->player_name)->toBe('Jugador 101');
+    $this->actingAs($this->admin)->get("/partidos/{$this->partido->id}")->assertSee('Jugador 101 ya no está en la plantilla de su equipo');
+});
+
+it('plantillas:actualizar hace una consulta por competición, no guarda la respuesta cruda y no repite las de hoy', function () {
+    config(['services.football_data_org.key' => 'clave-de-prueba', 'fuentes.plantillas.codigos' => ['CL', 'PL']]);
+    Http::fake(['*/competitions/*/teams' => Http::response(['teams' => []])]);
+
+    $this->artisan('plantillas:actualizar')->assertSuccessful()->expectsOutputToContain('CL: 0 equipos');
+    $this->artisan('plantillas:actualizar')->assertSuccessful()->expectsOutputToContain('PL: ya se descargó hoy.');
+
+    Http::assertSentCount(2);
+    expect(ApiResponse::where('key', 'like', '%teams%')->count())->toBe(0)
+        ->and(DB::table('api_usage')->where('api', 'football-data-org')->value('requests'))->toBe(2);
 });

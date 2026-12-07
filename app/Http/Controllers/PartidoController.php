@@ -21,6 +21,7 @@ use App\Services\Presentacion\DueloDirecto;
 use App\Services\Presentacion\EsperadosPasados;
 use App\Services\Presentacion\FormaDelEquipo;
 use App\Services\Presentacion\FuerzaDelRival;
+use App\Services\Presentacion\JugadoresDeLaBaja;
 use App\Services\Presentacion\LoDestacado;
 use App\Services\Presentacion\MejoresOpciones;
 use App\Services\Presentacion\ResumenDelPartido;
@@ -53,7 +54,7 @@ class PartidoController extends Controller
         $faltan = $request->query('faltan') === '1';
         $desde = now()->local()->startOfDay()->utc();
 
-        $partidos = Fixture::with(['homeTeam', 'awayTeam', 'season.competition', 'predictions.markets'])
+        $partidos = Fixture::with(['homeTeam', 'awayTeam', 'season.competition', 'predictions.markets', 'absences', 'absenceDoubts'])
             ->deCompeticionesSeguidas()
             ->whereBetween('kickoff_at', [$desde, $desde->copy()->addDays($dias)])
             ->whereNotIn('status', ['PST', 'CANC'])
@@ -189,9 +190,17 @@ class PartidoController extends Controller
             'sinPronostico' => ! $p && $this->porJugar($partido) ? app(SinPronostico::class)->motivo($partido) : null,
             'bajas' => $partido->absences()->orderBy('id')->get(),
             // Para el formulario del administrador: jugadores de la tabla de goleadores con su parte
-            'jugadores' => request()->user()->esAdmin() && $this->porJugar($partido)
+            'jugadores' => $jugadores = request()->user()->esAdmin() && $this->porJugar($partido)
                 ? ['local' => $partes->delEquipo($partido, $partido->home_team_id), 'visita' => $partes->delEquipo($partido, $partido->away_team_id)]
                 : [],
+            // Plantilla de cada equipo para el buscador (vacía: queda el campo de texto)
+            'plantillas' => $jugadores ? [
+                'local' => JugadoresDeLaBaja::plantilla($partido->home_team_id, $jugadores['local']),
+                'visita' => JugadoresDeLaBaja::plantilla($partido->away_team_id, $jugadores['visita']),
+            ] : [],
+            'dudas' => $partido->absenceDoubts()->orderBy('id')->get(),
+            // "Kane ❌ · Davies ⚠️"
+            'chipsDeBajas' => JugadoresDeLaBaja::chips($partido->load('absences', 'absenceDoubts')),
             'arbitros' => $competicion->type === 'liga' ? $this->arbitros($competicion) : [],
             // Las cuotas se leen al final y solo se muestran
             'cuotas' => $cuotas->de($partido),

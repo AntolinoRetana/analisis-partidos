@@ -39,7 +39,7 @@ beforeEach(function () {
     };
 });
 
-const TODAS = ['csv:importar', 'datos:actualizar', 'csv:proximos', 'csv:recientes', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar',
+const TODAS = ['csv:importar', 'datos:actualizar', 'plantillas:actualizar', 'csv:proximos', 'csv:recientes', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar',
     'practica:automatica', 'resultados:recientes'];
 // Las diarias de medianoche y la de cada hora (resultados:recientes). csv:recientes es de la mañana (desde las 6:00).
 const DIARIAS = ['datos:actualizar', 'csv:proximos', 'pronosticos:generar', 'historial:marcar', 'apuestas:liquidar', 'resultados:recientes'];

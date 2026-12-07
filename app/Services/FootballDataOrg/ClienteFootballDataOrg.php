@@ -27,11 +27,18 @@ class ClienteFootballDataOrg
         return "competitions/{$codigo}/scorers?limit=500";
     }
 
+    // Plantillas de los equipos de una competición (nombre, posición y número de cada jugador)
+    public static function rutaPlantillas(string $codigo): string
+    {
+        return "competitions/{$codigo}/teams";
+    }
+
     // Devuelve la respuesta guardada si es de hoy. $fresca: consulta aunque haya una de hoy (resultados del momento).
-    public function get(string $ruta, bool $fresca = false): array
+    // $guardar = false: no se guarda la respuesta cruda (plantillas: traen fecha de nacimiento y nacionalidad).
+    public function get(string $ruta, bool $fresca = false, bool $guardar = true): array
     {
         $llave = "fdo:{$ruta}";
-        $guardada = $fresca ? null : ApiResponse::where('key', $llave)->first();
+        $guardada = $fresca || ! $guardar ? null : ApiResponse::where('key', $llave)->first();
 
         if ($guardada?->fetched_at->isSameDay(now())) {
             return $guardada->payload;
@@ -70,7 +77,10 @@ class ClienteFootballDataOrg
         }
 
         $datos = $this->sinCuotas($respuesta->json());
-        ApiResponse::updateOrCreate(['key' => $llave], ['payload' => $datos, 'fetched_at' => now()]);
+
+        if ($guardar) {
+            ApiResponse::updateOrCreate(['key' => $llave], ['payload' => $datos, 'fetched_at' => now()]);
+        }
 
         return $datos;
     }

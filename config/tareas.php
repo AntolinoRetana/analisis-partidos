@@ -17,6 +17,7 @@ return [
     'lista' => [
         'csv:importar' => ['cada' => 'semana', 'depende' => []],
         'datos:actualizar' => ['cada' => 'dia', 'depende' => []],
+        'plantillas:actualizar' => ['cada' => 'semana', 'depende' => []],
         'csv:proximos' => ['cada' => 'dia', 'depende' => []],
         // Córners, tarjetas y remates de los partidos ya jugados, cada mañana (desde las 6:00), para que el historial
         // y las apuestas los marquen al día siguiente sin esperar a csv:importar. Sin pendientes no descarga nada.

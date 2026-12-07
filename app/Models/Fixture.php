@@ -89,6 +89,12 @@ class Fixture extends Model
         return $this->hasMany(Absence::class);
     }
 
+    // Jugadores en duda: solo se muestran, el pronóstico no los lee
+    public function absenceDoubts(): HasMany
+    {
+        return $this->hasMany(AbsenceDoubt::class);
+    }
+
     public function stats(): HasMany
     {
         return $this->hasMany(FixtureStat::class);

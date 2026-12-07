@@ -248,7 +248,7 @@ de las cuotas. No copiar colores ni logos de Bet365.
 ### Tareas programadas: ponerse al día (2026-12-03)
 - La laptop no siempre está encendida: el scheduler corre `ponerse-al-dia` cada hora (y una vez al arrancar el
   contenedor `scheduler`, con `--al-arrancar`, que suelta el candado de una corrida cortada por un apagado). En orden: `csv:importar` (semanal, desde el martes 00:00), `datos:actualizar`,
-  `csv:proximos`, `csv:recientes` (diaria, desde las 6:00), `pronosticos:generar`, `telegram:resumen` (diaria, desde
+  `plantillas:actualizar` (semanal; ver "Plantillas y elegir al jugador de la baja"), `csv:proximos`, `csv:recientes` (diaria, desde las 6:00), `pronosticos:generar`, `telegram:resumen` (diaria, desde
   las 6:00; ver "Fase 6A"), `historial:marcar` y
   `apuestas:liquidar` (diarias, desde las 00:00) y
   `practica:automatica` (semanal; vuelve a correr si `csv:importar` termina bien después), `resultados:recientes`
@@ -285,7 +285,7 @@ de las cuotas. No copiar colores ni logos de Bet365.
 - Las consultas a API-Football siguen pasando por el contador (bloquea al límite del día). Con el plan gratis estas
   tareas no gastan consultas de API-Football. Las de football-data.org también pasan por el contador (api
   `football-data-org`, freno propio de 200 al día en `FOOTBALL_DATA_ORG_DAILY_LIMIT`; la fuente solo pide 10 por
-  minuto): `datos:actualizar` usa 14 al día y `resultados:recientes` una por hora con partidos pendientes. El panel de
+  minuto): `datos:actualizar` usa 14 al día, `plantillas:actualizar` 6 a la semana y `resultados:recientes` una por hora con partidos pendientes. El panel de
   administración muestra las dos cuentas.
 - A mano: `php artisan ponerse-al-dia` (`--ver` solo muestra el estado). Registro en `storage/logs/ponerse-al-dia.log`.
 - Todos los contenedores tienen `restart: unless-stopped`: arrancan solos cuando arranca Docker.
@@ -685,6 +685,23 @@ Decisiones:
   Botón "Bajas revisadas, sin novedades" (`fixtures.absences_reviewed_at`): no cambia probabilidades. Cada pronóstico
   guarda `predictions.absences` ('sin_revisar', 'revisadas', 'con_bajas'). `/historial` compara el Brier con ajuste
   contra sin ajuste (partidos con baja) y "dijo contra pasó" de revisados contra no revisados.
+- **Plantillas y elegir al jugador de la baja (2026-12-06):** solo cambia cómo se elige al jugador; el cálculo de la
+  baja es el mismo (elegir de la lista da lo mismo que escribir el nombre exacto: `BajasTest`).
+  - `plantillas:actualizar` (semanal en `ponerse-al-dia`, o a mano): una consulta `competitions/{código}/teams` de
+    football-data.org por competición (`fuentes.plantillas.codigos`: CL, PD, PL, SA, BL1, FL1 = 6 a la semana, con el
+    contador y su freno de 200; no se guarda la respuesta cruda). Tabla `squad_players`: solo nombre, posición (POR,
+    DEF, MED, DEL; la fuente da una general), número (la fuente no lo trae) y equipo, emparejado por `team_aliases`.
+    Una plantilla con menos de 11 jugadores no se guarda. Cada descarga mueve al jugador a su equipo nuevo (fichajes)
+    y quita a los que ya no están; si un jugador marcado de baja o en duda ya no está, avisa en el comando y en el
+    reporte ("ya no está en la plantilla de su equipo… La baja sigue contando: revísala"), sin fallar.
+  - Reporte, "Marcar una baja": buscador con la plantilla ("kan" → "Harry Kane · DEL" y su % de G+A si está en la
+    tabla de goleadores) y "Ver plantilla" por posición (plegable). Elegir a un jugador llena el tipo (POR y DEF:
+    defensa o portero; MED y DEL: atacante o mediocampista; se puede cambiar). Equipo sin plantilla: el campo de
+    texto de antes. Un nombre escrito que no está en la tabla de goleadores ni en la plantilla no se guarda en
+    silencio: "No está en la tabla de goleadores. ¿Quisiste decir Harry Kane?" (sin tildes ni mayúsculas), con
+    "Usar …" o "Guardar así" (`JugadoresDeLaBaja::sugerencia`).
+  - **Duda ⚠️:** tabla `absence_doubts`, aparte de `absences`: solo se muestra, no recalcula ni cambia nada.
+  - Chips "Kane ❌ · Davies ⚠️" arriba de Bajas y en la tarjeta de la lista (`partidos/_chips_de_bajas`).
 - Estadísticas por tamaño de fold: en la Fase 5.
 - Paso 2 hecho: `app/Futbol/Confianza`, columnas `confidence`, `signals` y `reasons` en `prediction_markets` (versión
   2.2). Competiciones con tope por tipo (amistosos, femeninas, asiáticas): `config/ligas.php`,
@@ -1325,9 +1342,9 @@ Estado al 2026-12-04. El plan gratis de API-Football solo permite las temporadas
 
 | Competición | Temporada actual con plan gratis | Solo con API-Football Pro |
 |---|---|---|
-| LaLiga, Premier | CSV: resultados, remates, córners, faltas, tarjetas, xG. Árbitro solo en Premier. football-data.org: calendario (hora, jornada), resultados del día, goleadores y asistencias | Lesionados y alineaciones (falta programarlo) |
-| Serie A, Bundesliga, Ligue 1 | CSV: resultados, remates, córners, faltas, tarjetas. football-data.org: calendario, goleadores y asistencias. Activas desde el cierre de la Fase 4 (se pronostican; no son de calibración) | Lesionados y alineaciones (falta programarlo) |
-| Champions | football-data.org: resultados, goles y goleadores | Córners, faltas, tarjetas, remates, lesionados (automático) |
+| LaLiga, Premier | CSV: resultados, remates, córners, faltas, tarjetas, xG. Árbitro solo en Premier. football-data.org: calendario (hora, jornada), resultados del día, goleadores, asistencias y plantillas | Lesionados y alineaciones (falta programarlo) |
+| Serie A, Bundesliga, Ligue 1 | CSV: resultados, remates, córners, faltas, tarjetas. football-data.org: calendario, goleadores, asistencias y plantillas. Activas desde el cierre de la Fase 4 (se pronostican; no son de calibración) | Lesionados y alineaciones (falta programarlo) |
+| Champions | football-data.org: resultados, goles, goleadores y plantillas | Córners, faltas, tarjetas, remates, lesionados (automático) |
 | Europa League, Conference | Sin fuente | Partidos, córners, faltas, tarjetas, remates, lesionados (automático) |
 | Brasileirão | football-data.org: resultados, goles y goleadores. CSV `new/BRA`: resultados | Córners, tarjetas, remates (falta programarlo) |
 | Liga MX, MLS, Argentina | CSV `new/MEX`, `new/USA`, `new/ARG`: solo resultados | Falta programarlo |

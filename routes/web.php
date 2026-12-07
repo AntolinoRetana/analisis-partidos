@@ -66,6 +66,7 @@ Route::middleware(['auth', 'verified', 'admin'])->group(function () {
     Route::patch('/partidos/{partido}/arbitro', [PartidoController::class, 'arbitro'])->name('partidos.arbitro')->whereNumber('partido');
     Route::post('/partidos/{partido}/bajas', [BajasController::class, 'store'])->name('partidos.bajas.store')->whereNumber('partido');
     Route::delete('/partidos/{partido}/bajas/{baja}', [BajasController::class, 'destroy'])->name('partidos.bajas.destroy')->whereNumber(['partido', 'baja']);
+    Route::delete('/partidos/{partido}/dudas/{duda}', [BajasController::class, 'quitarDuda'])->name('partidos.dudas.destroy')->whereNumber(['partido', 'duda']);
     Route::post('/partidos/{partido}/bajas-revisadas', [BajasController::class, 'revisadas'])->name('partidos.bajas.revisadas')->whereNumber('partido');
 });
 

@@ -199,6 +199,8 @@
                                 @if ($rotaciones[$f->id] ?? false)
                                     <x-rotaciones class="-mt-1.5" />
                                 @endif
+                                {{-- Bajas y dudas marcadas: "Kane ❌ · Davies ⚠️" --}}
+                                @include('partidos._chips_de_bajas', ['chips' => \App\Services\Presentacion\JugadoresDeLaBaja::chips($f), 'clase' => '-mt-1'])
 
                                 @if ($c)
                                     <div class="space-y-2">

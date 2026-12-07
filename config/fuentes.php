@@ -21,6 +21,11 @@ return [
     // Ligas con CSV (LaLiga, Premier, Serie A, Bundesliga, Ligue 1): los partidos salen de los CSV, los goleadores de aquí.
     'goleadores' => [2 => 'CL', 71 => 'BSA', 140 => 'PD', 39 => 'PL', 135 => 'SA', 78 => 'BL1', 61 => 'FL1'],
 
+    // Plantillas de football-data.org (plantillas:actualizar, una vez por semana): una consulta por código.
+    // Solo para elegir al jugador de una baja. Una plantilla con menos jugadores que el mínimo se toma como incompleta
+    // y no se guarda (el equipo sigue con el campo de texto).
+    'plantillas' => ['codigos' => ['CL', 'PD', 'PL', 'SA', 'BL1', 'FL1'], 'minimo_jugadores' => 11],
+
     // Partidos que API-Football trae mal y que no se pueden detectar solos: id del partido => datos correctos.
     // Se aplican también al reaplicar las respuestas guardadas.
     'correcciones_api_football' => [

@@ -151,4 +151,36 @@ Alpine.data('crearApuesta', (d) => ({
     },
 }));
 
+// Baja: buscador con la plantilla del equipo ("kan" → "Harry Kane · DEL"). Al elegir, el tipo se llena solo según la
+// posición (se puede cambiar). Solo ayuda a elegir: el cálculo de la baja lo hace el servidor como siempre.
+Alpine.data('buscadorDeJugadores', (d) => ({
+    plantilla: d.plantilla,
+    q: d.nombre,
+    id: null,
+    puesto: d.puesto,
+    abierto: false,
+    plantillaAbierta: false,
+    limpio(x) {
+        return String(x).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    },
+    resultados() {
+        const q = this.limpio(this.q.trim());
+        if (q.length < 2 || this.id) return [];
+        return this.plantilla.filter((j) => this.limpio(j.nombre).includes(q)).slice(0, 12);
+    },
+    elegir(j) {
+        this.q = j.nombre;
+        this.id = j.id;
+        this.abierto = false;
+        // Portero y defensa: "defensa o portero"; medio y delantero: "atacante o mediocampista"
+        if (j.pos) this.puesto = ['POR', 'DEF'].includes(j.pos) ? 'defensa' : 'ataque';
+    },
+    elegido() {
+        return this.id ? this.plantilla.find((j) => j.id === this.id) : null;
+    },
+    parte(j) {
+        return j.parte === null ? 'sin G+A' : (100 * j.parte).toFixed(1) + ' % de G+A';
+    },
+}));
+
 Alpine.start();

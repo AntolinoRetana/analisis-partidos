@@ -6,7 +6,9 @@ use App\Futbol\Bajas\ParteDelJugador;
 use App\Futbol\Pronostico\Pronosticador;
 use App\Futbol\Pronostico\SinDatosParaPronosticar;
 use App\Models\Absence;
+use App\Models\AbsenceDoubt;
 use App\Models\Fixture;
+use App\Services\Presentacion\JugadoresDeLaBaja;
 use App\Services\Pronosticos\GuardadorDePronosticos;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,25 +29,89 @@ class BajasController extends Controller
         $datos = $request->validate([
             'equipo' => ['required', Rule::in(['local', 'visita'])],
             'jugador' => ['required', 'string', 'max:120'],
+            // Elegido de la plantilla (id de la fuente); vacío si se escribió a mano
+            'jugador_id' => ['nullable', 'integer'],
+            // "Usar" el nombre sugerido o "guardar como lo escribí"
+            'usar' => ['nullable', 'string', 'max:120'],
+            'confirmar' => ['nullable', 'boolean'],
+            'marca' => ['nullable', Rule::in(['baja', 'duda'])],
             'puesto' => ['required', Rule::in(['ataque', 'defensa'])],
             'impacto' => ['nullable', Rule::in(['bajo', 'medio', 'alto'])],
         ]);
-        $equipo = $datos['equipo'] === 'local' ? $partido->home_team_id : $partido->away_team_id;
-        $nombre = trim($datos['jugador']);
-        $enLaTabla = isset($partes->delEquipo($partido, $equipo)[$nombre]);
+        $lado = $datos['equipo'];
+        $equipo = $lado === 'local' ? $partido->home_team_id : $partido->away_team_id;
+        $tabla = $partes->delEquipo($partido, $equipo);
+        $nombre = $this->nombre($datos, $equipo, $tabla);
+
+        // Duda: solo se muestra (chip ámbar). No entra al cálculo ni recalcula el pronóstico.
+        if (($datos['marca'] ?? 'baja') === 'duda') {
+            if ($partido->absences()->where(['team_id' => $equipo, 'player_name' => $nombre])->exists()) {
+                throw ValidationException::withMessages(['jugador' => "{$nombre} ya está marcado de baja."]);
+            }
+
+            AbsenceDoubt::firstOrCreate(['fixture_id' => $partido->id, 'team_id' => $equipo, 'player_name' => $nombre], ['user_id' => $request->user()->id]);
+
+            return back()->with('aviso', "{$nombre} en duda: solo se muestra, el pronóstico no cambia.");
+        }
+
+        $enLaTabla = isset($tabla[$nombre]);
 
         // Defensa o portero, o atacante que no está en la tabla de goleadores: hay que elegir el impacto
         if (empty($datos['impacto']) && ($datos['puesto'] === 'defensa' || ! $enLaTabla)) {
             throw ValidationException::withMessages(['impacto' => 'Elige el impacto: el jugador no está en la tabla de goleadores o es defensa o portero.']);
         }
 
-        // Un atacante de la tabla cuenta por su parte de goles + asistencias, salvo que se elija un impacto
-        $this->conRecalculo($partido, fn () => Absence::updateOrCreate(
-            ['fixture_id' => $partido->id, 'team_id' => $equipo, 'player_name' => $nombre],
-            ['position' => $datos['puesto'], 'impact' => $datos['impacto'] ?? null, 'user_id' => $request->user()->id],
-        ));
+        // Un atacante de la tabla cuenta por su parte de goles + asistencias, salvo que se elija un impacto.
+        // Si estaba en duda, deja de estarlo: ahora es baja.
+        $this->conRecalculo($partido, function () use ($partido, $equipo, $nombre, $datos, $request) {
+            Absence::updateOrCreate(
+                ['fixture_id' => $partido->id, 'team_id' => $equipo, 'player_name' => $nombre],
+                ['position' => $datos['puesto'], 'impact' => $datos['impacto'] ?? null, 'user_id' => $request->user()->id],
+            );
+            $partido->absenceDoubts()->where(['team_id' => $equipo, 'player_name' => $nombre])->delete();
+        });
 
         return back()->with('aviso', "Baja de {$nombre} guardada. El pronóstico ya está recalculado.");
+    }
+
+    // El nombre que se guarda: el del jugador elegido de la plantilla (con su nombre de la tabla de goleadores), el
+    // sugerido que se eligió, o el escrito. Escrito a mano y fuera de la tabla de goleadores: no se guarda en
+    // silencio; se sugiere el más parecido y el administrador elige.
+    private function nombre(array $datos, int $equipo, array $tabla): string
+    {
+        if (! empty($datos['jugador_id'])) {
+            return JugadoresDeLaBaja::nombreElegido($equipo, (int) $datos['jugador_id'], $tabla)
+                ?? throw ValidationException::withMessages(['jugador' => 'Ese jugador no está en la plantilla del equipo.']);
+        }
+
+        $nombre = trim($datos['usar'] ?? '') !== '' ? trim($datos['usar']) : trim($datos['jugador']);
+
+        if (isset($tabla[$nombre]) || ! empty($datos['confirmar'])) {
+            return $nombre;
+        }
+
+        $deLaPlantilla = array_column(JugadoresDeLaBaja::plantilla($equipo, $tabla), 'nombre');
+
+        // Escrito igual que en la plantilla (sin tocar la lista): es ese jugador
+        if (in_array($nombre, $deLaPlantilla, true)) {
+            return $nombre;
+        }
+
+        $candidatos = array_values(array_unique([...array_keys($tabla), ...$deLaPlantilla]));
+        $sugerido = JugadoresDeLaBaja::sugerencia($nombre, $candidatos);
+        session()->flash('sugerencia', ['lado' => $datos['equipo'], 'escrito' => $nombre, 'nombre' => $sugerido]);
+
+        throw ValidationException::withMessages(['jugador' => 'No está en la tabla de goleadores.'.($sugerido ? " ¿Quisiste decir {$sugerido}?" : '')]);
+    }
+
+    // Quita una duda (no cambia el pronóstico)
+    public function quitarDuda(Fixture $partido, AbsenceDoubt $duda): RedirectResponse
+    {
+        $this->antesDelInicio($partido);
+        abort_unless($duda->fixture_id === $partido->id, 404);
+        $duda->delete();
+
+        return back()->with('aviso', "{$duda->player_name} ya no está en duda.");
     }
 
     public function destroy(Fixture $partido, Absence $baja): RedirectResponse
