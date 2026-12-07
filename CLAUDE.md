@@ -702,6 +702,9 @@ Decisiones:
     "Usar …" o "Guardar así" (`JugadoresDeLaBaja::sugerencia`).
   - **Duda ⚠️:** tabla `absence_doubts`, aparte de `absences`: solo se muestra, no recalcula ni cambia nada.
   - Chips "Kane ❌ · Davies ⚠️" arriba de Bajas y en la tarjeta de la lista (`partidos/_chips_de_bajas`).
+  - Varias bajas por partido y por equipo (una fila por jugador; el ajuste las suma con su tope). Guardar, quitar o un
+    error vuelven a la tarjeta de Bajas (`#bajas`) con el mensaje ahí mismo; "Quitar" pide confirmación; si el recálculo
+    falla, nada cambia y el motivo queda en el log (2026-12-07).
 - Estadísticas por tamaño de fold: en la Fase 5.
 - Paso 2 hecho: `app/Futbol/Confianza`, columnas `confidence`, `signals` y `reasons` en `prediction_markets` (versión
   2.2). Competiciones con tope por tipo (amistosos, femeninas, asiáticas): `config/ligas.php`,

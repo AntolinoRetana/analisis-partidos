@@ -13,6 +13,7 @@ use App\Services\Pronosticos\GuardadorDePronosticos;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -46,19 +47,19 @@ class BajasController extends Controller
         // Duda: solo se muestra (chip ámbar). No entra al cálculo ni recalcula el pronóstico.
         if (($datos['marca'] ?? 'baja') === 'duda') {
             if ($partido->absences()->where(['team_id' => $equipo, 'player_name' => $nombre])->exists()) {
-                throw ValidationException::withMessages(['jugador' => "{$nombre} ya está marcado de baja."]);
+                throw $this->error('jugador', "{$nombre} ya está marcado de baja.");
             }
 
             AbsenceDoubt::firstOrCreate(['fixture_id' => $partido->id, 'team_id' => $equipo, 'player_name' => $nombre], ['user_id' => $request->user()->id]);
 
-            return back()->with('aviso', "{$nombre} en duda: solo se muestra, el pronóstico no cambia.");
+            return $this->volver("{$nombre} en duda: solo se muestra, el pronóstico no cambia.");
         }
 
         $enLaTabla = isset($tabla[$nombre]);
 
         // Defensa o portero, o atacante que no está en la tabla de goleadores: hay que elegir el impacto
         if (empty($datos['impacto']) && ($datos['puesto'] === 'defensa' || ! $enLaTabla)) {
-            throw ValidationException::withMessages(['impacto' => 'Elige el impacto: el jugador no está en la tabla de goleadores o es defensa o portero.']);
+            throw $this->error('impacto', 'Elige el impacto: el jugador no está en la tabla de goleadores o es defensa o portero.');
         }
 
         // Un atacante de la tabla cuenta por su parte de goles + asistencias, salvo que se elija un impacto.
@@ -71,7 +72,7 @@ class BajasController extends Controller
             $partido->absenceDoubts()->where(['team_id' => $equipo, 'player_name' => $nombre])->delete();
         });
 
-        return back()->with('aviso', "Baja de {$nombre} guardada. El pronóstico ya está recalculado.");
+        return $this->volver("Baja de {$nombre} guardada. El pronóstico ya está recalculado.");
     }
 
     // El nombre que se guarda: el del jugador elegido de la plantilla (con su nombre de la tabla de goleadores), el
@@ -81,7 +82,7 @@ class BajasController extends Controller
     {
         if (! empty($datos['jugador_id'])) {
             return JugadoresDeLaBaja::nombreElegido($equipo, (int) $datos['jugador_id'], $tabla)
-                ?? throw ValidationException::withMessages(['jugador' => 'Ese jugador no está en la plantilla del equipo.']);
+                ?? throw $this->error('jugador', 'Ese jugador no está en la plantilla del equipo.');
         }
 
         $nombre = trim($datos['usar'] ?? '') !== '' ? trim($datos['usar']) : trim($datos['jugador']);
@@ -101,7 +102,7 @@ class BajasController extends Controller
         $sugerido = JugadoresDeLaBaja::sugerencia($nombre, $candidatos);
         session()->flash('sugerencia', ['lado' => $datos['equipo'], 'escrito' => $nombre, 'nombre' => $sugerido]);
 
-        throw ValidationException::withMessages(['jugador' => 'No está en la tabla de goleadores.'.($sugerido ? " ¿Quisiste decir {$sugerido}?" : '')]);
+        throw $this->error('jugador', 'No está en la tabla de goleadores.'.($sugerido ? " ¿Quisiste decir {$sugerido}?" : ''));
     }
 
     // Quita una duda (no cambia el pronóstico)
@@ -111,7 +112,7 @@ class BajasController extends Controller
         abort_unless($duda->fixture_id === $partido->id, 404);
         $duda->delete();
 
-        return back()->with('aviso', "{$duda->player_name} ya no está en duda.");
+        return $this->volver("{$duda->player_name} ya no está en duda.");
     }
 
     public function destroy(Fixture $partido, Absence $baja): RedirectResponse
@@ -120,7 +121,7 @@ class BajasController extends Controller
         abort_unless($baja->fixture_id === $partido->id, 404);
         $this->conRecalculo($partido, fn () => $baja->delete());
 
-        return back()->with('aviso', "Baja de {$baja->player_name} quitada. El pronóstico ya está recalculado.");
+        return $this->volver("Baja de {$baja->player_name} quitada. El pronóstico ya está recalculado.");
     }
 
     // "Bajas revisadas, sin novedades": no cambia ninguna probabilidad, solo el estado de la revisión
@@ -136,7 +137,7 @@ class BajasController extends Controller
             }
         });
 
-        return back()->with('aviso', 'Bajas revisadas, sin novedades.');
+        return $this->volver('Bajas revisadas, sin novedades.');
     }
 
     private function antesDelInicio(Fixture $partido): void
@@ -153,7 +154,21 @@ class BajasController extends Controller
                 $this->guardador->guardar($partido, $this->pronosticador->pronosticar($partido->fresh('season.competition'), $ahora->getTimestamp()), $ahora);
             });
         } catch (SinDatosParaPronosticar|RuntimeException $e) {
-            throw ValidationException::withMessages(['bajas' => 'No se guardó: '.$e->getMessage()]);
+            // Queda anotado: si un cambio no se guarda, se sabe por qué
+            Log::warning("Bajas: no se pudo recalcular el partido {$partido->id}: ".$e->getMessage());
+
+            throw $this->error('bajas', 'No se guardó: '.$e->getMessage());
         }
+    }
+
+    // De vuelta al reporte, en la tarjeta de Bajas, con el aviso a la vista
+    private function volver(string $aviso): RedirectResponse
+    {
+        return back()->with('aviso', $aviso)->with('aviso_bajas', $aviso)->withFragment('bajas');
+    }
+
+    private function error(string $campo, string $mensaje): ValidationException
+    {
+        return ValidationException::withMessages([$campo => $mensaje])->redirectTo(url()->previous().'#bajas');
     }
 }

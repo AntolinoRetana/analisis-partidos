@@ -323,3 +323,77 @@ it('plantillas:actualizar hace una consulta por competición, no guarda la respu
     expect(ApiResponse::where('key', 'like', '%teams%')->count())->toBe(0)
         ->and(DB::table('api_usage')->where('api', 'football-data-org')->value('requests'))->toBe(2);
 });
+
+// Varias bajas en el mismo partido (2026-12-07): cada una es su propia fila y el ajuste las suma
+it('dos bajas del mismo equipo (de la plantilla y escrita a mano) quedan las dos y el ajuste las suma con su tope', function () {
+    $local = $this->partido->home_team_id;
+    plantillaDePrueba($local, [[1, 'Goleador', 'DEL'], [2, 'Segundo', 'MED']]);
+
+    // Segundo (de la lista): 4 de 12 G+A × 0.5 = 16.7 %; Mediocampista (a mano), impacto medio: 7 %
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Segundo', 'jugador_id' => 2, 'puesto' => 'ataque'])->assertSessionHasNoErrors();
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Mediocampista', 'confirmar' => 1, 'puesto' => 'ataque', 'impacto' => 'medio'])->assertSessionHasNoErrors();
+
+    $p = Prediction::first();
+    expect(Absence::orderBy('id')->pluck('player_name')->all())->toBe(['Segundo', 'Mediocampista'])
+        ->and(collect($p->details['bajas']['jugadores'])->pluck('nombre')->all())->toBe(['Segundo', 'Mediocampista'])
+        ->and($p->expected_home)->toEqualWithDelta($this->sinBajas->expected_home * (1 - 4 / 12 * 0.5 - 0.07), 0.002);
+
+    // Con el goleador también: 33.3 + 16.7 + 7 = 57 %, el tope deja 30 %
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Goleador', 'jugador_id' => 1, 'puesto' => 'ataque'])->assertSessionHasNoErrors();
+    expect(Absence::count())->toBe(3)
+        ->and(Prediction::first()->expected_home)->toEqualWithDelta($this->sinBajas->expected_home * 0.70, 0.002);
+
+    // Los dos chips en el reporte y en la tarjeta de la lista
+    $this->actingAs($this->admin)->get("/partidos/{$this->partido->id}")->assertSeeInOrder(['Segundo ❌', 'Mediocampista ❌', 'Goleador ❌']);
+    $this->actingAs($this->admin)->get('/dashboard')->assertSeeInOrder(['Segundo ❌', 'Mediocampista ❌', 'Goleador ❌']);
+});
+
+it('una baja en cada equipo: cada una cambia los goles de su lado', function () {
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Segundo', 'puesto' => 'ataque'])->assertSessionHasNoErrors();
+    ($this->marcar)(['equipo' => 'visita', 'jugador' => 'Central', 'confirmar' => 1, 'puesto' => 'defensa', 'impacto' => 'alto'])->assertSessionHasNoErrors();
+
+    $p = Prediction::first();
+    // Local: −16.7 % de ataque y ×1.12 por el defensa que le falta al rival
+    expect(Absence::count())->toBe(2)
+        ->and($p->expected_home)->toEqualWithDelta($this->sinBajas->expected_home * (1 - 4 / 12 * 0.5) * 1.12, 0.002)
+        ->and($p->expected_away)->toBe($this->sinBajas->expected_away);
+});
+
+it('una baja y una duda del mismo equipo conviven, y la duda no entra al cálculo', function () {
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Segundo', 'puesto' => 'ataque'])->assertSessionHasNoErrors();
+    $conLaBaja = Prediction::first()->expected_home;
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Goleador', 'marca' => 'duda', 'puesto' => 'ataque'])->assertSessionHasNoErrors();
+
+    expect(Absence::sole()->player_name)->toBe('Segundo')
+        ->and(AbsenceDoubt::sole()->player_name)->toBe('Goleador')
+        ->and(Prediction::first()->expected_home)->toBe($conLaBaja);
+    $this->actingAs($this->admin)->get("/partidos/{$this->partido->id}")->assertSeeInOrder(['Segundo ❌', 'Goleador ⚠️']);
+});
+
+it('quitar una baja no borra las otras', function () {
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Segundo', 'puesto' => 'ataque']);
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Mediocampista', 'confirmar' => 1, 'puesto' => 'ataque', 'impacto' => 'medio']);
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Goleador', 'marca' => 'duda', 'puesto' => 'ataque']);
+    $segundo = Absence::where('player_name', 'Segundo')->sole();
+
+    $this->actingAs($this->admin)->from("/partidos/{$this->partido->id}")
+        ->delete("/partidos/{$this->partido->id}/bajas/{$segundo->id}")
+        ->assertRedirect("/partidos/{$this->partido->id}#bajas");
+
+    expect(Absence::pluck('player_name')->all())->toBe(['Mediocampista'])
+        ->and(AbsenceDoubt::sole()->player_name)->toBe('Goleador')
+        ->and(Prediction::first()->expected_home)->toEqualWithDelta($this->sinBajas->expected_home * 0.93, 0.002);
+});
+
+it('una baja que no se guarda deja las de antes igual y avisa en la tarjeta de Bajas', function () {
+    ($this->marcar)(['equipo' => 'local', 'jugador' => 'Segundo', 'puesto' => 'ataque'])->assertSessionHasNoErrors();
+    // Atacante fuera de la tabla de goleadores sin impacto: no se guarda
+    $this->actingAs($this->admin)->from("/partidos/{$this->partido->id}")
+        ->post("/partidos/{$this->partido->id}/bajas", ['equipo' => 'local', 'jugador' => 'Mediocampista', 'confirmar' => 1, 'puesto' => 'ataque'])
+        ->assertRedirect("/partidos/{$this->partido->id}#bajas")->assertSessionHasErrors('impacto');
+
+    expect(Absence::sole()->player_name)->toBe('Segundo');
+    $this->actingAs($this->admin)->get("/partidos/{$this->partido->id}")
+        ->assertSee('id="bajas"', false)->assertSee('Segundo ❌')
+        ->assertSee('confirm(', false);
+});

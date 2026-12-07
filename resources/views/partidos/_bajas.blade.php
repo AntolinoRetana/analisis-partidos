@@ -6,7 +6,17 @@
     $puestos = ['ataque' => 'Atacante o mediocampista', 'defensa' => 'Defensa o portero'];
 @endphp
 
-<x-tarjeta titulo="Bajas">
+<x-tarjeta titulo="Bajas" id="bajas" class="scroll-mt-28">
+    {{-- Lo que pasó al guardar o quitar, aquí mismo (la página vuelve a esta tarjeta) --}}
+    @if (session('aviso_bajas'))
+        <p class="mb-3 p-2 rounded-fila bg-acento/[.14] text-acento text-sm" data-aviso-bajas>{{ session('aviso_bajas') }}</p>
+    @endif
+    @if ($errors->hasAny(['jugador', 'impacto', 'bajas', 'puesto', 'equipo']))
+        <p class="mb-3 p-2 rounded-fila bg-peligro/10 text-peligro text-sm" data-error-bajas>
+            {{ $errors->first('jugador') ?: $errors->first('impacto') ?: $errors->first('bajas') ?: $errors->first('puesto') ?: $errors->first('equipo') }}
+            No se guardó nada: las bajas de antes siguen igual.
+        </p>
+    @endif
     @include('partidos._chips_de_bajas', ['chips' => $chipsDeBajas, 'clase' => 'mb-3'])
     @foreach (collect($chipsDeBajas)->where('fuera', true) as $c)
         <p class="mb-2 p-2 rounded-fila bg-ambar/10 text-ambar text-xs">⚠️ {{ $c['nombre'] }} ya no está en la plantilla de su equipo (¿se fue en el mercado?). {{ $c['marca'] === 'baja' ? 'La baja sigue contando: revísala.' : 'Revisa la duda.' }}</p>
@@ -54,17 +64,18 @@
                     @foreach ($bajas as $b)
                         <li class="py-1 flex items-center justify-between gap-2">
                             <span>❌ {{ $b->player_name }} <span class="text-xs text-secundario">({{ $b->team_id === $partido->home_team_id ? $local : $visita }} · {{ $puestos[$b->position] }}{{ $b->impact ? " · {$b->impact}" : '' }})</span></span>
-                            <form method="POST" action="{{ route('partidos.bajas.destroy', [$partido, $b]) }}">
+                            <form method="POST" action="{{ route('partidos.bajas.destroy', [$partido, $b]) }}"
+                                  onsubmit="return confirm(@js("¿Quitar la baja de {$b->player_name}? El pronóstico se recalcula."))">
                                 @csrf
                                 @method('DELETE')
-                                <button class="min-h-boton px-2 text-xs font-semibold text-peligro underline">Quitar</button>
+                                <button class="min-h-boton px-2 text-xs font-semibold text-peligro underline" aria-label="Quitar la baja de {{ $b->player_name }}">Quitar</button>
                             </form>
                         </li>
                     @endforeach
-                    @foreach ($dudas as $d)
+                    @foreach ($dudas as $duda)
                         <li class="py-1 flex items-center justify-between gap-2">
-                            <span>⚠️ {{ $d->player_name }} <span class="text-xs text-secundario">({{ $d->team_id === $partido->home_team_id ? $local : $visita }} · en duda, no cambia el pronóstico)</span></span>
-                            <form method="POST" action="{{ route('partidos.dudas.destroy', [$partido, $d]) }}">
+                            <span>⚠️ {{ $duda->player_name }} <span class="text-xs text-secundario">({{ $duda->team_id === $partido->home_team_id ? $local : $visita }} · en duda, no cambia el pronóstico)</span></span>
+                            <form method="POST" action="{{ route('partidos.dudas.destroy', [$partido, $duda]) }}">
                                 @csrf
                                 @method('DELETE')
                                 <button class="min-h-boton px-2 text-xs font-semibold text-peligro underline">Quitar</button>
