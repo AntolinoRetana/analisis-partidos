@@ -278,6 +278,10 @@ de las cuotas. No copiar colores ni logos de Bet365.
 - Se descargan una vez por semana. Las columnas de cuotas se ignoran (excepto las de Bet365, que van a `odds_reference`).
 - Ahorran consultas: córners, remates y tarjetas salen de aquí cuando la liga está cubierta.
 
+### Fuentes descartadas
+- UEFA.com no se usa como fuente: sus términos prohíben recopilar su contenido en bases de datos, bajarlo con programas
+  automáticos y usarlo para desarrollar modelos (revisado el 07/12/2026).
+
 ### Tareas programadas: ponerse al día (2026-12-03)
 - La laptop no siempre está encendida: el scheduler corre `ponerse-al-dia` cada hora (y una vez al arrancar el
   contenedor `scheduler`, con `--al-arrancar`, que suelta el candado de una corrida cortada por un apagado). En orden: `csv:importar` (semanal, desde el martes 00:00), `datos:actualizar`,
@@ -1415,6 +1419,11 @@ Todo lo que se deje para después se anota aquí, en la sección de su fase.
 - Bajas desde la API: llenar las bajas con los lesionados y las alineaciones de API-Football, emparejar los nombres con
   la tabla de goleadores (football-data.org) y dejar que el administrador solo revise y elija el impacto de defensas y
   porteros.
+- Estadísticas de copa (febrero de 2027, al comprar el mes de Pro): córners, tarjetas, remates y faltas de la Champions
+  desde API-Football, en una tabla aparte (por ejemplo `estadisticas_de_copa`, con columna `fuente`; nunca en
+  `fixture_stats`). Solo presentación ("En esta Champions" y "Cómo llegan", en vez de los "—"), con una prueba que vigile
+  que el modelo no la lee (como la de EnSuLiga). La tarea va en `ponerse-al-dia`; si falla o tarda, se salta y se
+  reintenta la hora siguiente. Su uso en el modelo se decide después, con examen.
 
 ### Pendientes para la Fase 2 (cerrada el 2026-12-03)
 
