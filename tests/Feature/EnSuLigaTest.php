@@ -185,6 +185,49 @@ it('en PC, las tarjetas de copa van debajo de "Confianza por mercado"; los conte
     $ver()->assertSee('Lesionados y sancionados (marcadas a mano: 3)')->assertSee('No cuenta las bajas marcadas.');
 });
 
+it('"En esta Champions": conteo de sus partidos en esta copa con goles a los 90 minutos, también un 0-0 y sin medio tiempo', function () {
+    // A1 ya tiene B2 1-2 A1 (MT 0-1). Se suman un 0-0 y un 0-2 sin medio tiempo y un 2-0 con medio tiempo
+    $copa = fn ($l, $v, $fecha, $gl, $gv, $mt = [null, null]) => Fixture::create(['season_id' => $this->copa->id,
+        'home_team_id' => $this->e[$l]->id, 'away_team_id' => $this->e[$v]->id, 'kickoff_at' => $fecha, 'status' => 'FT',
+        'home_goals' => $gl, 'away_goals' => $gv, 'home_goals_ht' => $mt[0], 'away_goals_ht' => $mt[1]]);
+    $copa('A1', 'A3', '2026-11-20 20:00', 0, 0);
+    $copa('C1', 'A1', '2026-11-25 20:00', 2, 0);
+    $copa('A1', 'A2', '2026-11-28 20:00', 2, 0, [1, 0]);
+    // Después del partido: no cuenta
+    $copa('A1', 'A3', '2026-12-10 20:00', 5, 5);
+
+    // Visto desde A1: 2-1, 0-0, 0-2, 2-0
+    $r = app(EnEstaCopa::class)->de($this->ab);
+    expect($r['local']['n'])->toBe(4)
+        ->and(array_column($r['local']['conteos'], 'veces', 'texto'))->toBe(['Más de 1.5 goles' => 3, 'Más de 2.5' => 1,
+            'Ambos marcaron' => 1, 'Marcó' => 2, 'No recibió gol' => 2])
+        // B1 no ha jugado en esta copa: sin conteo
+        ->and($r['visita']['n'])->toBe(0)->and($r['visita']['conteos'])->toBeNull();
+
+    $html = $this->actingAs($this->admin)->get("/partidos/{$this->ab->id}")->assertOk()->getContent();
+    $texto = preg_replace('/\s+/u', ' ', strip_tags($html));
+    expect($texto)->toContain('Más de 1.5 goles: 3 de 4 · Más de 2.5: 1 de 4 · Ambos marcaron: 1 de 4 · Marcó: 2 de 4 · No recibió gol: 2 de 4')
+        ->toContain('Solo información: no cambia las probabilidades ni el nivel.')
+        ->toContain('Córners, remates y tarjetas: — (sin datos de copa en el plan gratis).')
+        // Solo una línea: la de A1 (con N = 0 no sale)
+        ->and(substr_count($html, 'data-conteos-copa'))->toBe(1)
+        ->and($texto)->toContain('Todavía no ha jugado en esta Champions.');
+});
+
+it('el conteo de "En esta Champions" no lo lee nada del modelo, el historial, Telegram, las apuestas ni los comandos', function () {
+    $carpetas = ['Futbol', 'Services/Historial', 'Services/Pronosticos', 'Evaluacion', 'Telegram', 'Apuestas', 'Console', 'Jobs'];
+
+    foreach ($carpetas as $carpeta) {
+        foreach (File::allFiles(app_path($carpeta)) as $archivo) {
+            expect($archivo->getContents())->not->toContain('EnEstaCopa');
+        }
+    }
+    // Solo el reporte lo usa
+    $usan = collect(File::allFiles(app_path()))->filter(fn ($a) => str_contains($a->getContents(), 'EnEstaCopa'))
+        ->map(fn ($a) => $a->getRelativePathname())->values()->all();
+    expect($usan)->toEqualCanonicalizing(['Http/Controllers/PartidoController.php', 'Services/Presentacion/EnEstaCopa.php']);
+});
+
 it('la referencia y "En su liga" no entran en nada del modelo, el historial, el fantasma, Telegram ni las apuestas', function () {
     $carpetas = ['Futbol', 'Services/Historial', 'Services/Pronosticos', 'Evaluacion', 'Telegram', 'Apuestas'];
 

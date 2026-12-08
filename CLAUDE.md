@@ -175,7 +175,10 @@ de las cuotas. No copiar colores ni logos de Bet365.
       solo goles (LASK, Bodø/Glimt, Viking) y 4 sin liga (Sabah, Shakhtar, Slavia, Slovan).
     - "En esta Champions" (`EnEstaCopa`, `partidos/_en_esta_copa`; el nombre corto de la copa): sus partidos anteriores
       en esa competición y temporada (G/E/P, marcador, rival, casa/fuera/neutral, MT, fecha) y goles por partido.
-      Córners y remates: "—" (sin datos de copa en el plan gratis).
+      Córners y remates: "—" (sin datos de copa en el plan gratis). Arriba de la lista de cada equipo (2026-12-07),
+      "Más de 1.5 goles: X de N · Más de 2.5 · Ambos marcaron · Marcó · No recibió gol" con el marcador de 90 minutos
+      de esos mismos partidos (N = los de la tarjeta; con N = 0 no sale) y al pie "Solo información: no cambia las
+      probabilidades ni el nivel." Nada fuera del reporte lee `EnEstaCopa` (`EnSuLigaTest`).
     - "Si jugaran como en sus ligas" (`ReferenciaDeLigas`, `partidos/_referencia_ligas`): cada equipo = (lo que hace a
       favor en su liga + lo que recibe el rival en la suya) / 2, con el local en casa y la visita fuera; el total, la suma.
       Goles, córners, remates, al arco y tarjetas. Sin nivel, sin probabilidades, sin "+", con "Referencia sin ajuste

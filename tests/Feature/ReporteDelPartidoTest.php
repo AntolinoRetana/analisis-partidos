@@ -223,6 +223,7 @@ it('una página de liga no cambia con los ajustes de copa; solo "Datos que falta
         ->not->toContain('xl:grid-rows-[auto_1fr]')->not->toContain('xl:row-span-2')
         ->not->toContain('data-copa-abajo')->not->toContain('data-conteos-sin-datos')
         ->not->toContain('data-referencia-ligas')->not->toContain('sin datos de copa')
+        ->not->toContain('data-en-esta-copa')->not->toContain('data-conteos-copa')->not->toContain('Más de 1.5 goles:')
         // Cada conteo sigue con su tarjeta ("Sin datos." en estos datos) y "Esta temporada" en su lugar
         ->and(substr_count($html, 'Sin datos.'))->toBeGreaterThanOrEqual(4)
         ->and($html)->toContain('Tiros de esquina</h3>')->toContain('Tarjetas (amarillas y rojas)</h3>')

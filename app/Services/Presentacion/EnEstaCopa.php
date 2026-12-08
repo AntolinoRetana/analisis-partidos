@@ -7,7 +7,8 @@ use App\Models\Fixture;
 use Illuminate\Support\Collection;
 
 // "En esta Champions" (o la copa que sea): los partidos anteriores de cada equipo en esta misma competición y
-// temporada, con el promedio de goles. Córners y remates no hay (sin datos de copa en el plan gratis).
+// temporada, con el promedio de goles y cuántos pasaron de 1.5, 2.5, etc. Córners y remates no hay (sin datos de copa
+// en el plan gratis).
 // Solo presentación: lee fixtures.
 final class EnEstaCopa
 {
@@ -18,7 +19,7 @@ final class EnEstaCopa
     /**
      * ['local' => equipo, 'visita' => equipo]. Equipo: ['partidos' => [['fecha', 'rival', 'favor', 'contra',
      * 'mt_favor', 'mt_contra', 'donde' => 'casa'|'fuera'|'neutral', 'resultado' => 'G'|'E'|'P']] (el más reciente
-     * arriba), 'goles' => ['favor', 'contra'] o null].
+     * arriba), 'goles' => ['favor', 'contra'] o null, 'conteos' => [['texto', 'veces']] o null, 'n' => partidos].
      */
     public function de(Fixture $partido): array
     {
@@ -56,6 +57,22 @@ final class EnEstaCopa
         return [
             'partidos' => $filas->all(),
             'goles' => $filas->isEmpty() ? null : ['favor' => round($filas->avg('favor'), 1), 'contra' => round($filas->avg('contra'), 1)],
+            'conteos' => $filas->isEmpty() ? null : self::conteos($filas),
+            'n' => $filas->count(),
+        ];
+    }
+
+    // Cuántos de sus partidos en esta copa cumplieron cada cosa (marcador de 90 minutos). Solo información.
+    private static function conteos(Collection $filas): array
+    {
+        $cuantos = fn (callable $si) => $filas->filter(fn (array $x) => $si($x['favor'], $x['contra']))->count();
+
+        return [
+            ['texto' => 'Más de 1.5 goles', 'veces' => $cuantos(fn ($a, $b) => $a + $b >= 2)],
+            ['texto' => 'Más de 2.5', 'veces' => $cuantos(fn ($a, $b) => $a + $b >= 3)],
+            ['texto' => 'Ambos marcaron', 'veces' => $cuantos(fn ($a, $b) => $a > 0 && $b > 0)],
+            ['texto' => 'Marcó', 'veces' => $cuantos(fn ($a, $b) => $a > 0)],
+            ['texto' => 'No recibió gol', 'veces' => $cuantos(fn ($a, $b) => $b < 1)],
         ];
     }
 }

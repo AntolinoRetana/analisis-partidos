@@ -1,5 +1,6 @@
 {{-- En esta copa (por ejemplo, "En esta Champions"): los partidos anteriores de cada equipo en esta misma competición
-     y temporada, el más reciente arriba, con el promedio de goles. Sin córners ni remates: no hay datos de copa. --}}
+     y temporada, el más reciente arriba, con el promedio de goles y los conteos. Sin córners ni remates: no hay datos
+     de copa. --}}
 @php
     $copa = config('presentacion.calendario.nombres_cortos')[$competicion->name] ?? $competicion->name;
     $cuadrito = fn (string $r) => match ($r) {
@@ -24,6 +25,14 @@
                     </p>
                 @endif
             </div>
+            {{-- Conteo de sus partidos en esta copa (goles a los 90 minutos); sin partidos, no sale --}}
+            @if ($e['conteos'])
+                <p class="mt-1.5 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-secundario tabular-nums" data-conteos-copa>
+                    @foreach ($e['conteos'] as $c)
+                        <span class="whitespace-nowrap">{{ $c['texto'] }}: <b class="font-semibold text-texto">{{ $c['veces'] }} de {{ $e['n'] }}</b>@unless ($loop->last) ·@endunless</span>
+                    @endforeach
+                </p>
+            @endif
             @if (! $e['partidos'])
                 <p class="mt-1 text-xs text-secundario">Todavía no ha jugado en esta {{ $copa }}.</p>
             @else
@@ -46,4 +55,5 @@
     <p class="mt-2 text-xs text-apagado">
         Marcador a los 90 minutos, visto desde cada equipo. Córners, remates y tarjetas: — (sin datos de copa en el plan gratis).
     </p>
+    <p class="mt-1 text-xs text-apagado">Solo información: no cambia las probabilidades ni el nivel.</p>
 </x-tarjeta>
