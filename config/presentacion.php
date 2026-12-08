@@ -168,4 +168,9 @@ return [
         'opciones_por_tarjeta' => 6,
     ],
 
+    // PDF "Forma reciente" de los partidos de copa de un día (reporte:forma). Solo presentación.
+    'reportes' => [
+        'carpeta' => storage_path('app/reportes'),
+    ],
+
 ];

@@ -12,10 +12,11 @@ class FormaDelEquipo
     // Partidos que no se jugaron
     private const SIN_JUGAR = ['PST', 'CANC', 'ABD', 'SUSP'];
 
-    // Del más reciente al más antiguo
-    public function ultimos(Team $equipo, Carbon $antes, int $cuantos = 5): array
+    // Del más reciente al más antiguo. $tipo ('liga' o 'copa'): solo partidos de ese tipo de competición.
+    public function ultimos(Team $equipo, Carbon $antes, int $cuantos = 5, ?string $tipo = null): array
     {
         return $this->deEquipo($equipo)->where('kickoff_at', '<', $antes)
+            ->when($tipo, fn ($q) => $q->whereHas('season.competition', fn ($c) => $c->where('type', $tipo)))
             ->whereIn('status', Fixture::TERMINADO)->whereNotNull('home_goals')
             ->with(['homeTeam', 'awayTeam', 'season.competition', 'stats', 'predictions'])
             ->orderByDesc('kickoff_at')->limit($cuantos)->get()

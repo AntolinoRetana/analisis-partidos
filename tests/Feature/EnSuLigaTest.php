@@ -222,10 +222,11 @@ it('el conteo de "En esta Champions" no lo lee nada del modelo, el historial, Te
             expect($archivo->getContents())->not->toContain('EnEstaCopa');
         }
     }
-    // Solo el reporte lo usa
+    // Solo lo usan el reporte y el PDF de "Forma reciente" (presentación)
     $usan = collect(File::allFiles(app_path()))->filter(fn ($a) => str_contains($a->getContents(), 'EnEstaCopa'))
         ->map(fn ($a) => $a->getRelativePathname())->values()->all();
-    expect($usan)->toEqualCanonicalizing(['Http/Controllers/PartidoController.php', 'Services/Presentacion/EnEstaCopa.php']);
+    expect($usan)->toEqualCanonicalizing(['Http/Controllers/PartidoController.php', 'Services/Presentacion/EnEstaCopa.php',
+        'Services/Presentacion/FormaReciente.php']);
 });
 
 it('la referencia y "En su liga" no entran en nada del modelo, el historial, el fantasma, Telegram ni las apuestas', function () {

@@ -197,6 +197,15 @@ de las cuotas. No copiar colores ni logos de Bet365.
       datos de copa. Mira «Si jugaran como en sus ligas»" (enlace a `#referencia-ligas`). Con bajas marcadas, la
       referencia dice "No cuenta las bajas marcadas." Las páginas de liga no cambian (`ReporteDelPartidoTest`).
     - "Datos que faltan" (liga y copa): con bajas marcadas a mano, "Lesionados y sancionados (marcadas a mano: N)".
+    - **PDF "Forma reciente"** (2026-12-07, `php artisan reporte:forma AAAA-MM-DD`; `FormaReciente`,
+      `reportes/forma`, dompdf): los partidos de copa de ese día (hora de El Salvador), uno por página y por hora. De
+      cada equipo, sus últimos 5 de liga (como "Cómo llegan": fecha, rival, casa/fuera, marcador y córners, tarjetas,
+      remates y al arco a favor – en contra; `FormaDelEquipo::ultimos` con `tipo` = 'liga') y sus últimos 5 en esta copa
+      (como "En esta Champions": marcador y MT; córners, remates y tarjetas "—"), con el promedio de cada tabla (entre
+      paréntesis, partidos con el dato si faltó en alguno). Ligas `new/`: "—" y "su liga solo trae el marcador". Sin
+      cuotas, probabilidades ni niveles; sin consultas a ninguna API. Se guarda en `storage/app/reportes/forma-AAAA-MM-DD.pdf`
+      (`presentacion.reportes.carpeta`, en `.gitignore`); sin partidos de copa ese día, no genera nada. Nada del modelo,
+      el historial, Telegram ni las apuestas lo lee (`ReporteFormaTest`).
   - Debajo, "Más datos del partido" (en PC, 3 columnas): xG, tabla, fuerza o tipo de cambio, goles, córners, tarjetas,
     remates, remates al arco, goleadores, patrones, rachas, datos que faltan y árbitro (administrador).
   - **Rango completo de líneas** (2026-12-04, `Services/Presentacion/RangoDeLineas`, parcial `partidos/_rango_de_lineas`):

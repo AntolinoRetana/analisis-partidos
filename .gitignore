@@ -17,6 +17,8 @@ auth.json
 
 # Datos y copias de seguridad
 /backups
+# Reportes en PDF generados (reporte:forma)
+/storage/app/reportes
 *.sql
 *.dump
 
