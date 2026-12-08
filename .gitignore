@@ -19,6 +19,8 @@ auth.json
 /backups
 # Reportes en PDF generados (reporte:forma)
 /storage/app/reportes
+# Respaldos a mano de la base (pg_dump)
+/storage/app/respaldos
 *.sql
 *.dump
 

@@ -1544,6 +1544,21 @@ Quedan abiertos:
   sistema, y siempre muestra una pantalla para confirmar o corregir antes de guardar. La cuota leída va solo a las
   tablas de apuestas.
 
+### Despliegue temporal en Railway (2026-12-08, mientras se monta la Pi)
+- `railway/Dockerfile` (FrankenPHP, un solo contenedor; `APP_ENV=production`, `APP_DEBUG=false` y `LOG_CHANNEL=stderr`
+  por defecto) y `.dockerignore` (sin `.env`, respaldos, `storage/app` ni `.git`). Variable `RAILWAY_DOCKERFILE_PATH`.
+  La laptop y la Pi siguen con docker-compose.
+- Servicio `web`: arranca con `railway/init-app.sh` (migrate --force y cachés; va en el arranque porque el pre-deploy de
+  Railway corre en otro contenedor y no guarda archivos) y FrankenPHP en `PORT`. Servicio `worker-cron`:
+  `sh railway/run-worker-cron.sh` (ponerse-al-dia al arrancar, `queue:work` y `schedule:work` juntos; si uno cae, sale
+  con error y Railway lo reinicia; con TERM se apaga limpio). Probado en local con la imagen y una copia restaurada.
+- Candado de toda la página: `ClaveDeAcceso` (HTTP Basic Auth) con `ACCESO_USUARIO` y `ACCESO_CLAVE`; sin las dos, no
+  hace nada; con una sola, no entra nadie; `/up` libre. Los archivos estáticos (`public/build`) no pasan por él.
+  `TRUSTED_PROXIES=*` para los enlaces con https detrás del proxy (`ClaveDeAccesoTest`).
+- Sin `BACKUP_DIR` allí: `base:copia` falla y Telegram avisa una vez al día ("La copia de la base falló" y "No hay
+  ninguna copia"). Mientras Railway esté activo, el scheduler y la cola de la laptop van detenidos (si no, los avisos
+  de Telegram y las consultas a football-data.org salen dos veces). Al volver, se copia la base de Railway a la Pi.
+
 ### Pendientes para la Fase 7
 
 - Copias de seguridad en la Pi: poner en `BACKUP_DIR` la carpeta del disco externo (en la laptop ya funcionan).
