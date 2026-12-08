@@ -2,6 +2,23 @@
     <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
 
+    {{-- Modo prueba (MODO_PRUEBA=true): entrar sin contraseña como uno de los dos usuarios de prueba --}}
+    @if (config('prueba.activo'))
+        <div class="mb-6 rounded-fila border border-ambar/40 bg-ambar/10 p-4" data-modo-prueba>
+            <p class="text-sm font-semibold text-ambar">Modo prueba</p>
+            <p class="mt-1 text-xs text-secundario">Entra sin contraseña con una cuenta de prueba (solo práctica, sin administración).</p>
+            <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                @foreach (config('prueba.usuarios') as $numero => $u)
+                    <form method="POST" action="{{ route('prueba.entrar', $numero) }}">
+                        @csrf
+                        <x-secondary-button type="submit" class="w-full">Entrar como {{ $u['nombre'] }}</x-secondary-button>
+                    </form>
+                @endforeach
+            </div>
+        </div>
+        <p class="mb-3 text-xs text-secundario">O con tu cuenta:</p>
+    @endif
+
     <form method="POST" action="{{ route('login') }}">
         @csrf
 

@@ -101,6 +101,8 @@ it('solo una lista cerrada de clases toca las apuestas, y ninguna junta la cuota
             // Crear apuesta (patas con varias condiciones, 2026-12-06)
             'CrearApuestaController.php',
             'EstadisticasDeApuestas.php', 'FoldController.php', 'LimitesDePerdida.php', 'LiquidadorDeApuestas.php',
+            // Modo prueba: prueba:quitar solo cuenta y borra las apuestas de los usuarios de prueba (no lee la cuota)
+            'PruebaQuitar.php',
             // Fase 6A: el aviso de resultados por Telegram (solo lee el resultado, nunca la cuota)
             'ResultadosDeApuestas.php', 'User.php']);
 

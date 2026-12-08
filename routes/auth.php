@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\ConfirmablePasswordController;
 use App\Http\Controllers\Auth\EmailVerificationNotificationController;
 use App\Http\Controllers\Auth\EmailVerificationPromptController;
+use App\Http\Controllers\Auth\EntrarComoPruebaController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
@@ -12,6 +13,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
     // Sin registro abierto (/register da 404): las cuentas las crea el administrador (admin:crear o tinker)
+
+    // Modo prueba (MODO_PRUEBA): entrar como Usuario 1 o 2, solo por POST; con el modo apagado, 404
+    Route::post('entrar-prueba/{numero}', EntrarComoPruebaController::class)
+        ->name('prueba.entrar')->whereIn('numero', ['1', '2'])->middleware('throttle:prueba');
+    Route::get('entrar-prueba/{numero}', fn () => abort(404))->whereIn('numero', ['1', '2']);
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');

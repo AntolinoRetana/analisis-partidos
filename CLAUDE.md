@@ -1572,6 +1572,16 @@ Quedan abiertos:
   Ninguna pantalla muestra el token ni los chats de Telegram ni claves; los avisos al log tapan el token
   (`ClienteTelegram::sinToken`); nginx solo sirve `public/` y niega los archivos que empiezan con punto.
 
+### Modo prueba (temporal, 2026-12-08)
+- `MODO_PRUEBA` en el `.env` (apagado por defecto, `config/prueba.php`). Encendido: en el login, "Entrar como Usuario 1"
+  y "Entrar como Usuario 2" (POST con CSRF a `/entrar-prueba/{1|2}`, `EntrarComoPruebaController`, límite de 10 por
+  minuto). Apagado: esas rutas dan 404 y los botones no salen. El formulario normal sigue.
+- Solo entra como los dos de prueba: se buscan por la columna `users.prueba` (1 o 2; del navegador solo cuenta el
+  número de la ruta) y nunca si alguno fuera administrador. Son usuarios normales: administración da 403.
+- `prueba:usuarios` los crea (correos `prueba1@` y `prueba2@prueba.local`, verificados, contraseña aleatoria larga que no
+  se muestra). `prueba:quitar` muestra cuántos registros borra (usuarios, apuestas, patas, condiciones, ajustes,
+  sesiones), pide confirmación y borra solo eso (`ModoPruebaTest`).
+
 ### Pendientes para la Fase 7
 
 - Copias de seguridad en la Pi: poner en `BACKUP_DIR` la carpeta del disco externo (en la laptop ya funcionan).

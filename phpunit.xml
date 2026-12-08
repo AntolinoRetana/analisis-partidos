@@ -43,6 +43,7 @@
         <!-- El candado de acceso se prueba aparte (ClaveDeAccesoTest) -->
         <env name="ACCESO_ACTIVO" value="false" force="true"/>
         <env name="ACCESO_USUARIO" value="" force="true"/>
+        <env name="MODO_PRUEBA" value="false" force="true"/>
         <env name="ACCESO_CLAVE" value="" force="true"/>
         <env name="TRUSTED_PROXIES" value="" force="true"/>
     </php>
