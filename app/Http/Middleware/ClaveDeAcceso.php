@@ -7,22 +7,21 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
 
-// Pide usuario y clave (HTTP Basic Auth) antes de mostrar cualquier página, si ACCESO_USUARIO y ACCESO_CLAVE están
-// puestos. Si solo hay uno de los dos, no deja pasar a nadie (mejor cerrado que abierto por un olvido).
-// /up queda libre: es la revisión de salud del servidor y no muestra datos.
+// Pide usuario y clave (HTTP Basic Auth) antes de cualquier página, también /up. Si ACCESO_USUARIO o ACCESO_CLAVE
+// están vacíos no entra nadie (mejor cerrado que abierto por un olvido). Solo ACCESO_ACTIVO=false lo apaga.
 class ClaveDeAcceso
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $usuario = config('acceso.usuario');
-        $clave = config('acceso.clave');
-
-        if (($usuario === '' && $clave === '') || $request->is('up')) {
+        if (! config('acceso.activo')) {
             return $next($request);
         }
 
+        $usuario = config('acceso.usuario');
+        $clave = config('acceso.clave');
+
         if ($usuario === '' || $clave === '') {
-            Log::warning('Candado de acceso a medias: falta ACCESO_USUARIO o ACCESO_CLAVE. No entra nadie.');
+            Log::warning('Candado de acceso sin usuario o clave (ACCESO_USUARIO, ACCESO_CLAVE): no entra nadie.');
 
             return $this->pedirClave();
         }

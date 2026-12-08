@@ -38,6 +38,8 @@
         <env name="TELEGRAM_CANAL_ID" value="" force="true"/>
         <env name="FOOTBALL_DATA_ORG_KEY" value="" force="true"/>
         <env name="API_FOOTBALL_KEY" value="" force="true"/>
+        <!-- El candado de acceso se prueba aparte (ClaveDeAccesoTest) -->
+        <env name="ACCESO_ACTIVO" value="false" force="true"/>
         <env name="ACCESO_USUARIO" value="" force="true"/>
         <env name="ACCESO_CLAVE" value="" force="true"/>
         <env name="TRUSTED_PROXIES" value="" force="true"/>

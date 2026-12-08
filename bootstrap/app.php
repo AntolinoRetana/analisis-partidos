@@ -14,11 +14,11 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias(['admin' => SoloAdmin::class]);
-        // Usuario y clave para toda la página al publicarla (solo si ACCESO_USUARIO y ACCESO_CLAVE están puestos)
+        // Usuario y clave para toda la página (ACCESO_USUARIO y ACCESO_CLAVE; sin ellos no entra nadie)
         $middleware->prepend(ClaveDeAcceso::class);
-        // Detrás de un proxy con HTTPS (Railway): TRUSTED_PROXIES=* para que los enlaces salgan con https y se vea la IP
-        // real de cada visitante. Sin la variable, igual que antes. (Variable del sistema, no del .env: sirve con caché.)
-        $middleware->trustProxies(at: env('TRUSTED_PROXIES') ?: null);
+        // Proxies de confianza: la red interna (nginx de Docker, que recibe lo de Tailscale Funnel). Así los enlaces y
+        // los estilos salen con https y se ve la IP real de cada visitante. TRUSTED_PROXIES lo cambia (Railway: *).
+        $middleware->trustProxies(at: env('TRUSTED_PROXIES') ?: ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

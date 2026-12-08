@@ -1552,18 +1552,29 @@ Quedan abiertos:
   Railway corre en otro contenedor y no guarda archivos) y FrankenPHP en `PORT`. Servicio `worker-cron`:
   `sh railway/run-worker-cron.sh` (ponerse-al-dia al arrancar, `queue:work` y `schedule:work` juntos; si uno cae, sale
   con error y Railway lo reinicia; con TERM se apaga limpio). Probado en local con la imagen y una copia restaurada.
-- Candado de toda la página: `ClaveDeAcceso` (HTTP Basic Auth) con `ACCESO_USUARIO` y `ACCESO_CLAVE`; sin las dos, no
-  hace nada; con una sola, no entra nadie; `/up` libre. Los archivos estáticos (`public/build`) no pasan por él.
-  `TRUSTED_PROXIES=*` para los enlaces con https detrás del proxy (`ClaveDeAccesoTest`).
+- Candado de toda la página: ver "Abierta a internet" (abajo). En Railway: `TRUSTED_PROXIES=*` y sin Healthcheck Path
+  (`/up` también pide clave).
 - Sin `BACKUP_DIR` allí: `base:copia` falla y Telegram avisa una vez al día ("La copia de la base falló" y "No hay
   ninguna copia"). Mientras Railway esté activo, el scheduler y la cola de la laptop van detenidos (si no, los avisos
   de Telegram y las consultas a football-data.org salen dos veces). Al volver, se copia la base de Railway a la Pi.
 
+### Abierta a internet: candado y proxy (2026-12-08, Tailscale Funnel)
+- `ClaveDeAcceso` (middleware global, `config/acceso.php`): HTTP Basic Auth en todas las rutas, también `/up`, con
+  `ACCESO_USUARIO` y `ACCESO_CLAVE` del `.env` (comparadas con `hash_equals`). Encendido por defecto: si falta uno de
+  los dos, no entra nadie. Solo `ACCESO_ACTIVO=false` lo quita (phpunit.xml lo apaga; `ClaveDeAccesoTest` lo prueba
+  encendido). Va antes del login de siempre. Los archivos de `public/build` (estilos) los sirve nginx sin pasar por él.
+- Proxies de confianza (`bootstrap/app.php`): la red interna (127.0.0.1 y rangos privados: el nginx de Docker que
+  recibe lo de Funnel), o `TRUSTED_PROXIES` si está puesto. Funnel manda `X-Forwarded-Proto: https`, `-Host` y `-For`
+  (reemplaza lo que mande el visitante), así que los enlaces y estilos salen con https y se ve la IP real (límite de
+  intentos por visitante).
+- Mientras esté pública: `APP_ENV=production`, `APP_DEBUG=false` y `APP_URL` con la dirección de Funnel en el `.env`.
+  Ninguna pantalla muestra el token ni los chats de Telegram ni claves; los avisos al log tapan el token
+  (`ClienteTelegram::sinToken`); nginx solo sirve `public/` y niega los archivos que empiezan con punto.
+
 ### Pendientes para la Fase 7
 
 - Copias de seguridad en la Pi: poner en `BACKUP_DIR` la carpeta del disco externo (en la laptop ya funcionan).
-- Configurar el proxy de confianza para Tailscale Funnel. Sin eso, la app ve a todos los visitantes con la misma IP
-  y comparten los límites de intentos.
+- ~~Configurar el proxy de confianza para Tailscale Funnel~~: hecho el 2026-12-08 (ver "Abierta a internet").
 - Probar las imágenes Docker en ARM64 (solo se probaron en amd64).
 - Configurar un servicio SMTP real (en desarrollo se usa Mailpit).
 - Crear el administrador en la Pi con `php artisan admin:crear`.
