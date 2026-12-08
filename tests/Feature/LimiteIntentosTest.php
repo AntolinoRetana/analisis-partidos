@@ -26,22 +26,6 @@ it('limita a una IP que prueba muchos correos distintos', function () {
     expect(session('errors')->first('email'))->toContain('Demasiados intentos');
 });
 
-it('limita los registros desde una misma IP', function () {
-    // Datos incompletos: cuentan como intento y no inician sesión
-    foreach (range(1, 10) as $i) {
-        $this->post('/register', []);
-    }
-
-    $this->post('/register', [
-        'name' => 'Prueba',
-        'email' => 'prueba@example.com',
-        'password' => 'clave-segura-123',
-        'password_confirmation' => 'clave-segura-123',
-    ])->assertSessionHasErrors('email');
-
-    expect(User::count())->toBe(0);
-});
-
 it('limita los pedidos de recuperar contraseña', function () {
     foreach (range(1, 5) as $i) {
         $this->post('/forgot-password', ['email' => 'nadie@example.com']);

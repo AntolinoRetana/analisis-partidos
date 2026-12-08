@@ -1,19 +1,22 @@
 <?php
 
-test('registration screen can be rendered', function () {
-    $response = $this->get('/register');
+use App\Models\User;
 
-    $response->assertStatus(200);
+// El registro está cerrado: las cuentas las crea el administrador
+test('/register da 404 y no crea cuentas', function () {
+    $this->get('/register')->assertNotFound();
+
+    $this->post('/register', [
+        'name' => 'Prueba',
+        'email' => 'prueba@example.com',
+        'password' => 'clave-segura-123',
+        'password_confirmation' => 'clave-segura-123',
+    ])->assertNotFound();
+
+    $this->assertGuest();
+    expect(User::count())->toBe(0);
 });
 
-test('new users can register', function () {
-    $response = $this->post('/register', [
-        'name' => 'Test User',
-        'email' => 'test@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
-    ]);
-
-    $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+test('la portada y el login no enlazan al registro', function () {
+    $this->get('/login')->assertOk()->assertDontSee('/register');
 });

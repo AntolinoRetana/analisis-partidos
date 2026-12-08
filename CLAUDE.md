@@ -604,7 +604,8 @@ Reglas de tope:
 
 ## Usuarios y seguridad
 
-- Registro abierto con verificación por correo. Roles: `admin` y `usuario`.
+- Registro cerrado desde el 2026-12-08 (`/register` da 404): las cuentas las crea el administrador (`admin:crear` o
+  tinker, sin dejar nombres en el código). Roles: `admin` y `usuario`.
 - Todos ven los mismos pronósticos; cada usuario tiene su propio registro de apuestas, unidades, folds y Telegram.
 - Límite de intentos (rate limiting) en login y registro.
 - Copias de seguridad automáticas de PostgreSQL (hechas, ver "Copias de seguridad"; en la Pi, a un disco externo).

@@ -2,14 +2,8 @@
 
 use App\Models\User;
 
-it('crea cuentas nuevas con rol usuario', function () {
-    $this->post('/register', [
-        'name' => 'Prueba',
-        'email' => 'prueba@example.com',
-        'password' => 'clave-segura-123',
-        'password_confirmation' => 'clave-segura-123',
-        'role' => 'admin',
-    ]);
+it('una cuenta nueva queda con rol usuario aunque se pida admin', function () {
+    User::create(['name' => 'Prueba', 'email' => 'prueba@example.com', 'password' => 'clave-segura-123', 'role' => 'admin']);
 
     expect(User::sole()->role)->toBe('usuario');
 });

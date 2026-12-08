@@ -34,7 +34,6 @@ class AppServiceProvider extends ServiceProvider
 
         // Límites por IP para las pantallas de acceso
         $this->limitarPorIp('login', Limit::perMinute(20));
-        $this->limitarPorIp('registro', Limit::perHour(10));
         $this->limitarPorIp('recuperar', Limit::perMinute(5));
     }
 

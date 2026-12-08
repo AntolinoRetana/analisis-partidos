@@ -281,7 +281,9 @@
                     @include('partidos._duelo_directo', ['plegado' => true])
                 @endif
 
-                @if ($p->model === 'liga')
+                {{-- Fuerza o tipo de cambio: solo si el pronóstico guardó esos datos (si faltan, la tarjeta no sale; nunca un error) --}}
+                @if (! isset($d['local']['ataque'], $d['visita']['ataque']))
+                @elseif ($p->model === 'liga')
                     <x-tarjeta titulo="Fuerza de cada equipo" class="min-w-0">
                         <table class="w-full text-sm text-center tabular-nums">
                             <thead>
@@ -293,7 +295,7 @@
                                 @endforeach
                             </tbody>
                         </table>
-                        <p class="mt-2 text-xs text-apagado">×1.00 es un equipo promedio de la liga. Jugar en casa multiplica los goles por {{ number_format($d['localia'], 2) }}.</p>
+                        <p class="mt-2 text-xs text-apagado">×1.00 es un equipo promedio de la liga. Jugar en casa multiplica los goles por {{ isset($d['localia']) ? number_format($d['localia'], 2) : '—' }}.</p>
                     </x-tarjeta>
                 @else
                     <x-tarjeta titulo="Tipo de cambio entre ligas" class="min-w-0">
@@ -341,7 +343,9 @@
                                 @include('partidos._rango_de_lineas', ['tabla' => $rango[$dato][$lado], 'titulo' => $equipo, 'mercado' => "{$dato}_{$lado}"])
                             @endforeach
                             @if ($dato === 'tarjetas')
-                                <div class="mt-2"><x-fila-prob nombre="Ambos equipos recibirán tarjetas: Sí" :p="$m['tarjetas_ambos']['si']" /></div>
+                                @isset($m['tarjetas_ambos']['si'])
+                                    <div class="mt-2"><x-fila-prob nombre="Ambos equipos recibirán tarjetas: Sí" :p="$m['tarjetas_ambos']['si']" /></div>
+                                @endisset
                                 @php($t = $d['conteos']['tarjetas'] ?? [])
                                 <p class="mt-1 text-xs text-apagado">
                                     {{-- Desde la 2.6.1 el árbitro no entra en las tarjetas: solo se muestra su historial --}}
@@ -354,8 +358,8 @@
                                     @endif
                                 </p>
                                 @include('partidos._arbitro_temporada')
-                            @else
-                                <p class="mt-2 text-xs text-apagado">Mayor número: {{ $local }} {{ $pct($m["{$dato}_quien_mas"]['local']) }} · empate {{ $pct($m["{$dato}_quien_mas"]['iguales']) }} · {{ $visita }} {{ $pct($m["{$dato}_quien_mas"]['visita']) }}</p>
+                            @elseif (isset($m["{$dato}_quien_mas"]))
+                                <p class="mt-2 text-xs text-apagado">Mayor número: {{ $local }} {{ $pct($m["{$dato}_quien_mas"]['local'] ?? null) }} · empate {{ $pct($m["{$dato}_quien_mas"]['iguales'] ?? null) }} · {{ $visita }} {{ $pct($m["{$dato}_quien_mas"]['visita'] ?? null) }}</p>
                             @endif
                         @endif
                     </x-tarjeta>

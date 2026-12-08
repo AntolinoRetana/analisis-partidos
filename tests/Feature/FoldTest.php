@@ -36,7 +36,7 @@ beforeEach(function () {
 });
 
 it('agrega desde el reporte, siempre de partidos distintos, y muestra la cuota y la probabilidad por separado', function () {
-    $this->actingAs($this->yo)->get(route('partidos.show', $this->partidos[0]))->assertSee('Agregar al fold');
+    $this->actingAs($this->yo)->get(route('partidos.show', $this->partidos[0]))->assertOk()->assertSee('Agregar al fold');
     $this->actingAs($this->yo)->get(route('apuestas.fold.elegir', $this->partidos[0]))->assertOk()->assertSee('Resultado final: Betis · 20 % · Baja (solo real)');
 
     ($this->agregar)(0, '1x2|local')->assertRedirect(route('apuestas.fold'))->assertSessionHas('aviso', 'Agregada al fold: Resultado final: Real Madrid.');

@@ -96,7 +96,7 @@ it('calcula la probabilidad de cualquier línea: "Más de 6" es 7 o más y "Meno
 });
 
 it('crea una apuesta de 4 condiciones desde la página: una pata, su cuota, el esperado y la probabilidad de cada línea', function () {
-    $this->actingAs($this->yo)->get(route('partidos.show', $this->partidos[0]))->assertSee('Crear apuesta');
+    $this->actingAs($this->yo)->get(route('partidos.show', $this->partidos[0]))->assertOk()->assertSee('Crear apuesta');
     $this->actingAs($this->yo)->get(route('apuestas.crear', $this->partidos[0]))->assertOk()
         ->assertSee('Crear apuesta')->assertSee('Anotar apuesta')->assertSee('Agregar a Mi fold');
 
